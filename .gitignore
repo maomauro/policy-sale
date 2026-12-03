@@ -1,0 +1,37 @@
+# Secretos y entorno
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Go
+orchestrator/bin/
+simulator/**/bin/
+*.test
+*.out
+coverage.*
+
+# .NET
+issuing-service/**/bin/
+issuing-service/**/obj/
+*.user
+
+# Node / Next.js
+console/node_modules/
+console/.next/
+console/out/
+npm-debug.log*
+
+# Terraform
+infra/terraform/**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+
+# IDE / SO
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
