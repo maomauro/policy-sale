@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Detecta qué servicios ya tienen código, para que el pipeline
+  # no falle mientras la estructura base aún está vacía.
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      orchestrator: ${{ steps.d.outputs.orchestrator }}
+      simulator: ${{ steps.d.outputs.simulator }}
+      issuing: ${{ steps.d.outputs.issuing }}
+      console: ${{ steps.d.outputs.console }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: d
+        run: |
+          [ -f orchestrator/go.mod ] && echo "orchestrator=true" >> "$GITHUB_OUTPUT" || echo "orchestrator=false" >> "$GITHUB_OUTPUT"
+          [ -f simulator/go.mod ] && echo "simulator=true" >> "$GITHUB_OUTPUT" || echo "simulator=false" >> "$GITHUB_OUTPUT"
+          [ -n "$(find issuing-service -name '*.csproj' -print -quit)" ] && echo "issuing=true" >> "$GITHUB_OUTPUT" || echo "issuing=false" >> "$GITHUB_OUTPUT"
+          [ -f console/package.json ] && echo "console=true" >> "$GITHUB_OUTPUT" || echo "console=false" >> "$GITHUB_OUTPUT"
+
+  go:
+    needs: detect
+    if: needs.detect.outputs.orchestrator == 'true' || needs.detect.outputs.simulator == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [orchestrator, simulator]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar si el servicio tiene código
+        id: has
+        run: '[ -f "${{ matrix.service }}/go.mod" ] && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"'
+      - if: steps.has.outputs.ok == 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ matrix.service }}/go.mod
+          cache-dependency-path: ${{ matrix.service }}/go.sum
+      - if: steps.has.outputs.ok == 'true'
+        name: Lint (vet)
+        working-directory: ${{ matrix.service }}
+        run: go vet ./...
+      - if: steps.has.outputs.ok == 'true'
+        name: Pruebas
+        working-directory: ${{ matrix.service }}
+        run: go test -race ./...
+
+  dotnet:
+    needs: detect
+    if: needs.detect.outputs.issuing == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restaurar
+        working-directory: issuing-service
+        run: dotnet restore
+      - name: Lint (formato)
+        working-directory: issuing-service
+        run: dotnet format --verify-no-changes --no-restore
+      - name: Pruebas
+        working-directory: issuing-service
+        run: dotnet test --no-restore
+
+  console:
+    needs: detect
+    if: needs.detect.outputs.console == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - name: Instalar
+        working-directory: console
+        run: npm ci
+      - name: Lint
+        working-directory: console
+        run: npm run lint --if-present
+      - name: Pruebas
+        working-directory: console
+        run: npm test --if-present
+      - name: Build
+        working-directory: console
+        run: npm run build --if-present
