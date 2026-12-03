@@ -33,7 +33,7 @@ Otras carpetas: `review/` (informe de code review), `lead/` (liderazgo técnico)
 ## Convenciones
 
 - Idioma: documentación y mensajes de commit en español; identificadores de código en inglés.
-- Commits: Conventional Commits. SemVer. Estrategia de ramas por definir (ADR).
+- Commits: Conventional Commits. SemVer. Ramas: trunk-based, `tipo/descripcion-corta` desde `main` y PR hacia `main` (ver "Commits y ramas").
 - Correlation-id en todas las llamadas y registros.
 - Placa y documento: cifrados en reposo, hash para búsqueda y máscara al mostrar.
 - Webhooks: firma HMAC con rotación de doble secreto.
@@ -52,13 +52,19 @@ Aún no hay código. Esta sección se completa a medida que existan los servicio
 - Levantar el entorno local: `cp .env.example .env` y `docker compose up --build` (hasta que haya código, solo `docker compose up postgres`).
 - Pruebas del orquestador (`go test ./...`), de emisión (`dotnet test`) y de la consola (`npm test`): por definir.
 
-## Commits
+## Commits y ramas
+
+Reglas completas en la wiki (fuente única): [Convención de commits y ramas](https://dev.azure.com/maomauroc/policy-sale/_wiki/wikis/policy-sale.wiki?pagePath=/Proceso/Convencion-de-commits). Aquí solo el resumen operativo.
 
 - Historial real, descriptivo e incremental: un cambio lógico por commit. Nunca un único "initial commit" ni commits gigantes.
 - Todo commit generado con Claude debe tener estructura y claridad.
 - Formato: `tipo(alcance): resumen en imperativo` (hasta 72 caracteres, sin punto final). Tipos: feat, fix, docs, refactor, test, chore, ci, build.
 - Si el cambio no es trivial, el cuerpo explica qué cambia y por qué.
-- Pie: referencia al elemento de trabajo (`AB#id`) y la atribución de IA (`Co-Authored-By`).
+- Pie: `AB#id` cuando el cambio corresponda a una historia, y la atribución de IA (`Co-Authored-By` y `Claude-Session`).
+- Ramas: trunk-based. `main` siempre estable; ramas cortas `tipo/descripcion-corta` (id de la historia opcional); un PR por rama hacia `main`; se borra al fusionar.
+- Integración: merge commit o rebase, no squash, para conservar los commits.
+- PR: título con el formato de commit y descripción con la plantilla `.github/pull_request_template.md`. Al cerrar un bloque de trabajo, entregar el título y la descripción listos para pegar en GitHub.
+- Code review (fork): nunca abrir un PR contra el repositorio original; los PR del review van dentro del fork.
 
 ## Qué no hacer
 
