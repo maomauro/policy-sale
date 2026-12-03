@@ -2,12 +2,14 @@
 
 Documentación como código: vive y se versiona junto al código.
 
-| Carpeta | Contenido |
+**Fuente única: la wiki del proyecto.** Los documentos se editan allí y se copian a esta carpeta. Cada archivo copiado lleva al inicio la página de origen y la fecha de sincronización. La verificación de que ambas coinciden se hace antes de cada entrega (revisión final).
+
+| Carpeta o archivo | Contenido |
 |---|---|
 | `arc42/` | Arquitectura en las 12 secciones de arc42 |
-| `adr/` | Decisiones de arquitectura (una por archivo, `NNNN-titulo.md`) |
+| `adr/` | Decisiones de arquitectura (una por archivo, `NNNN-titulo.md`), índice y registro de decisiones y renuncias |
 | `diagramas/` | Fuentes editables de los diagramas C4, BPMN y UML (`.drawio`) |
-| `seguridad/` | Checklist OWASP Top 10, gestión de secretos y autenticación |
-| `operacion/` | Runbook, observabilidad y SLOs |
-
-Pendiente de definir: si la fuente de verdad es esta carpeta o la wiki del proyecto.
+| `seguridad/` | Checklist OWASP Top 10, gestión de secretos y datos personales |
+| `operacion/` | Runbook, observabilidad y SLOs (pendiente) |
+| `architecture.md` | Mapa de los diagramas por categoría |
+| `casos-de-uso.md` | Casos de uso del sistema |

@@ -1,0 +1,23 @@
+# Checklist de seguridad
+
+> Fuente: wiki del proyecto, página `/Seguridad/Checklist-de-seguridad`. Sincronizado el 2026-12-03. La wiki es la fuente única: se edita allí y se copia aquí.
+
+Sección fija del proyecto, no opcional.
+
+## OWASP Top 10
+- [ ] A01 Control de acceso roto: acciones de operador con `X-Operator` y auditoría
+- [ ] A02 Fallos criptográficos: placa y documento cifrados, con hash y máscara
+- [ ] A03 Inyección: consultas parametrizadas, validación de entrada
+- [ ] A04 Diseño inseguro: idempotencia, límites y circuit breaker
+- [ ] A05 Configuración incorrecta: servicio de emisión privado, WAF en el ALB
+- [ ] A06 Componentes vulnerables: análisis de dependencias en CI
+- [ ] A07 Autenticación: definir mecanismo para la consola
+- [ ] A08 Integridad: webhooks con firma HMAC
+- [ ] A09 Registro y monitoreo: correlation-id y alertas por SLO
+- [ ] A10 SSRF: llamadas salientes solo a destinos configurados
+
+## Secretos
+Secrets Manager, rotación con doble secreto para HMAC, rotación anual de claves KMS, rotación gestionada de credenciales de RDS. Ningún secreto en el repositorio.
+
+## Datos personales
+Ley 1581 de 2012: registro de solicitudes de borrado y aplicación sobre la base de datos y sus copias de seguridad.
