@@ -1,0 +1,57 @@
+# Decisiones y renuncias
+
+> Fuente: wiki del proyecto, página `/Decisiones/Decisiones-y-renuncias`. Sincronizado el 2026-12-03. La wiki es la fuente única: se edita allí y se copia aquí.
+
+Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se recorta alcance funcional, no calidad: priorizar bien vale más que entregar todo a medias. Las decisiones de arquitectura de mayor peso tienen su propio [ADR](README.md).
+
+## Renuncias (confirmadas)
+
+| Renuncia | Motivo y alcance |
+|---|---|
+| App móvil y notificaciones al cliente, incluido el prototipo React Native opcional | Fuera del alcance construido. Sí se entregan por documento el memorando de decisión de librería y las respuestas de arquitectura móvil (B3). |
+| Telemetría vehicular opcional (validar vehículo activo antes de cotizar) | No se construye. Se menciona como extensión en [arc42](../arc42/arc42.md): si la telemetría falla, se cotiza igual y la orden queda marcada como sin validar. |
+| Peajes y asistencias | Contexto de la plataforma; no se construyen. |
+| Datos y analítica | Contexto de la plataforma; no se construyen. |
+| SQS en esta versión | La cola es el outbox en PostgreSQL. Ruta de crecimiento: el relay publica en SQS ([ADR-0001](0001-outbox-en-postgresql.md)). |
+| Reembolsos automáticos | Una orden pagada que no se puede emitir pasa a REFUND_REQUIRED y la resuelve una persona ([ADR-0003](0003-sin-reembolsos-automaticos.md)). |
+| Redis o caché | Innecesario para el pico de 50 rps ([ADR-0001](0001-outbox-en-postgresql.md)). |
+
+## Decisiones tomadas
+
+### Producto y proceso
+- El nombre de la solución es **policy-sale** (venta de póliza).
+- **FAILED:** la orden pasa a FAILED por pago rechazado o por cotización fallida. El estado vive en el orquestador; el simulador solo provoca la falla.
+- **Cotización:** se reintenta con backoff antes de pasar a FAILED (el cotizador falla cerca del 5 % y puede superar los 3 s).
+- **Vigencia:** `valid_until` se valida antes de crear el pago; si venció, FAILED. Un pago aprobado después de vencer igual se emite con el precio cotizado.
+- Diagramas as-is y to-be cerrados, con 13 hallazgos y sus soluciones. UML (casos de uso, estados, dominio y 5 secuencias) y C4 incluidos. Ver [Diagramas](../architecture.md).
+- **Ramas:** trunk-based, ramas cortas `tipo/descripcion-corta` y PR hacia `main`. Ver [CONTRIBUTING.md](../../CONTRIBUTING.md).
+
+### API y consola
+- **Estado hacia el cliente:** `GET /orders/{id}`; la consola se actualiza por SSE.
+- **Operador:** usuario simple enviado en la cabecera `X-Operator` y guardado en `OPS_ACTIONS.operator`; sin login ni tabla de usuarios.
+- **Acciones del operador:** `POST /orders/{id}/actions` (propuesta).
+- **Control del caos:** `POST /chaos` en el simulador. Permite activar caída del emisor, «timeout pero sí emitió», porcentaje de duplicados, pago rechazado y cotización fallida.
+- **Simulador:** en Go.
+
+### Datos
+- **Placa y documento:** se guardan cifrados, con hash para búsqueda y versión enmascarada para mostrar y para los registros.
+- **ORDERS** guarda `vehicle_year`, `city_code` y `customer_ref` (hash con clave del documento).
+- **Cola:** tabla outbox en PostgreSQL con el relay dentro del orquestador; sin caché ni Redis.
+- **Habeas data:** el borrado cubre PostgreSQL y los backups, con una tabla de solicitudes de borrado.
+
+### Resiliencia
+- **Reconciliación:** cubre órdenes atascadas en ISSUING (consulta al emisor por referencia) y en PAYMENT_PENDING (consulta del estado del pago en la pasarela).
+- **Tiempos:** el timeout hacia el emisor y el umbral de orden atascada quedan por encima de 8 s.
+- **Primer cuello de botella:** el emisor legado; se detecta por la edad del mensaje más antiguo del outbox.
+
+### Infraestructura y seguridad
+- **AWS:** ECS Fargate (orquestador, emisión y consola); RDS PostgreSQL Multi-AZ con cifrado KMS; ALB con WAF; emisión privada. Región us-east-1 y Multi-AZ.
+- **IaC:** Terraform para la base RDS.
+- **Secretos:** Secrets Manager con rotación; webhooks HMAC con doble secreto; llave KMS con rotación anual.
+- **Objetivos de calidad (SLO):** disponibilidad de `POST /orders` 99,9 %; de PAID a ISSUED en menos de 5 minutos al 99 %; 0 órdenes atascadas más de 30 minutos.
+- **Escala:** 10.000 órdenes al día y picos de 50 rps, argumentado en [arc42 §10](../arc42/arc42.md).
+
+## Pendiente
+
+- Estimación de costo de AWS, como total anual y con precios oficiales.
+- Parámetros del job de reconciliación (intervalo, umbrales y reintentos): sin definir.

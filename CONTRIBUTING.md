@@ -40,7 +40,7 @@ SemVer (`MAJOR.MINOR.PATCH`) con tags sobre `main`. Los cambios relevantes se re
 - Linter y análisis estático sin errores.
 - El pipeline de CI está en verde.
 - Sin secretos en el código y con las revisiones de seguridad aplicables.
-- Documentación actualizada (arc42, ADR o README según corresponda).
+- Documentación actualizada (arc42, ADR o README según corresponda); si cambia la arquitectura, se actualiza primero la wiki y se sincroniza `docs/`.
 - Revisada mediante pull request.
 
 ## Decisiones de arquitectura
