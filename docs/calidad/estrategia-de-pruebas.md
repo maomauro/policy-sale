@@ -1,0 +1,59 @@
+# Estrategia de pruebas
+
+> Fuente: wiki del proyecto, página `/Proceso/Estrategia-de-pruebas`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
+
+Estado: borrador. Aún no hay código de servicios, por eso las carpetas `tests/chaos`, `tests/contract` y `tests/e2e` están vacías. Este documento define qué se prueba y cómo se comprueba el DoD cuando lleguen los servicios.
+
+## 1. Niveles
+| Nivel | Dónde | Qué cubre | Dónde corre |
+|---|---|---|---|
+| Unitarias | Dentro de cada servicio | Dominio: máquina de estados, vigencia, idempotencia, clasificación de resultados | CI, en cada push y PR |
+| Integración con PostgreSQL | Dentro del orquestador | Restricciones de unicidad, outbox con `SKIP LOCKED`, estado y mensaje en una transacción | CI, con una base PostgreSQL de servicio (por definir) |
+| Contrato | `tests/contract` | Resultados tipados entre orquestador y emisión; respuestas del webhook | CI (por definir) |
+| E2E | `tests/e2e` | Compra exitosa de punta a punta con `docker compose` | Local; paso a CI por decidir |
+| Caos | `tests/chaos` | Fallos de terceros provocados con `POST /chaos` | Local; paso a CI por decidir |
+
+## 2. Reglas críticas con prueba obligatoria
+Cada fila debe tener al menos una prueba cuyo nombre incluya su identificador (RC-01, RC-02...), para poder revisarla en el PR.
+
+| ID | Regla | Fuente | Nivel |
+|---|---|---|---|
+| RC-01 | Misma `Idempotency-Key` devuelve el resultado guardado y no crea otra orden | ADR-0006 | Integración, e2e |
+| RC-02 | Un webhook duplicado no cambia el estado | ADR-0006, secuencia 8b | Unitaria, contrato |
+| RC-03 | Un webhook fuera de orden se guarda y se reaplica al llegar a PAYMENT_PENDING | Secuencia 8b | Unitaria, caos |
+| RC-04 | Firma o formato inválidos no cambian la orden (`401` o `400`) | Secuencia 8b | Contrato |
+| RC-05 | Un timeout del emisor no reemite: se consulta por `externalRef` antes de reintentar | ADR-0005, secuencia 8c | Caos, contrato |
+| RC-06 | El circuit breaker se abre tras fallos repetidos y se cierra al recuperarse el emisor | Secuencia 8d | Caos |
+| RC-07 | Reintentos agotados mandan el mensaje a la DLQ y la orden a REFUND_REQUIRED | ADR-0003, secuencia 8d | Caos |
+| RC-08 | Una orden no retrocede de estado; solo REFUND_REQUIRED vuelve a ISSUING, por acción de un operador | Diagrama de estados | Unitaria |
+| RC-09 | Cotización vencida pasa a FAILED; un pago aprobado tras vencer igual se emite con el precio cotizado | Decisiones y renuncias | Unitaria |
+| RC-10 | Placa y documento no aparecen en claro en logs ni en respuestas | ADR-0007 | Unitaria, e2e |
+| RC-11 | El operador registrado sale de la sesión, no de una cabecera enviada por el cliente | ADR-0008 | Contrato |
+| RC-12 | Dos réplicas del relay no publican el mismo mensaje | arc42 §10 | Integración |
+| RC-13 | La reconciliación consulta al emisor antes de reintentar una orden atascada | ADR-0005 | Integración, caos |
+
+## 3. Cómo se verifica el DoD
+- **Pruebas con cobertura en las reglas críticas:** en el PR se revisa que cada regla que toca el cambio tenga su prueba RC. La cobertura de líneas se puede reportar con las herramientas de cada lenguaje (`go test -cover`, `dotnet test --collect:"XPlat Code Coverage"` y la de la consola); el umbral numérico está por decidir.
+- **Linter y análisis estático:** ya los ejecuta el CI (`go vet`, `dotnet format --verify-no-changes`, `npm run lint`).
+- **Análisis de dependencias (OWASP A06):** hoy el CI no lo ejecuta. Se agrega cuando exista código; opciones: `govulncheck`, `dotnet list package --vulnerable` y `npm audit`.
+
+## 4. Checklist OWASP: cómo se comprobará cada ítem
+| Ítem | Control | Comprobación |
+|---|---|---|
+| A01 | Operador desde la sesión, con auditoría | RC-11 |
+| A02 | Placa y documento cifrados, con hash y máscara | RC-10 |
+| A03 | Consultas parametrizadas y validación de entrada | Unitarias del repositorio y de los adaptadores de entrada |
+| A04 | Idempotencia, límites y circuit breaker | RC-01, RC-06 |
+| A05 | Emisión privada y WAF | Revisión de configuración al desplegar |
+| A06 | Análisis de dependencias | Job de CI por agregar |
+| A07 | Autenticación de la consola | RC-11 y pruebas de inicio de sesión |
+| A08 | Firma HMAC del webhook | RC-04 |
+| A09 | Correlation-id y alertas por SLO | Revisión de logs; alertas pendientes (arc42 §10) |
+| A10 | Llamadas salientes solo a destinos configurados | Revisión de configuración |
+
+Ningún ítem está marcado todavía: no hay código que lo evidencie.
+
+## 5. Pendiente
+- Umbral de cobertura.
+- Si los niveles de integración, E2E y caos corren en CI o solo en local.
+- Datos de prueba y operador inicial (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)).

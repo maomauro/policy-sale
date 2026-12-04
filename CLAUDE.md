@@ -52,7 +52,7 @@ Otras carpetas: `review/` (informe de code review), `lead/` (liderazgo técnico)
 Aún no hay código. Esta sección se completa a medida que existan los servicios y los pipelines:
 
 - Levantar el entorno local: `cp .env.example .env` y `docker compose up --build` (hasta que haya código, solo `docker compose up postgres`).
-- Pruebas del orquestador (`go test ./...`), de emisión (`dotnet test`) y de la consola (`npm test`): por definir.
+- Pruebas del orquestador (`go test ./...`), de emisión (`dotnet test`) y de la consola (`npm test`): qué se prueba y cómo se verifica el DoD está en `docs/calidad/estrategia-de-pruebas.md`.
 
 ## Commits y ramas
 
