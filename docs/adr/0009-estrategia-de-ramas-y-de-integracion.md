@@ -1,6 +1,6 @@
 # ADR-0009: Estrategia de ramas y de integración en Git
 
-> Fuente: wiki del proyecto, página `/Decisiones/ADR-0009-Estrategia-de-ramas-y-de-integracion`. Sincronizado el 2026-12-03. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Decisiones/ADR-0009-Estrategia-de-ramas-y-de-integracion`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
 
 **Estado:** Aceptada · **Fecha:** 3 dic 2026 · **Responsable:** Edgar Mauricio Cifuentes Acosta
 
@@ -24,9 +24,10 @@ Opción B.
 
 ## Consecuencias
 - **Buenas:** flujo simple y ligero. El historial se conserva completo. Cada cambio queda asociado a un pull request.
-- **Malas:** hoy `main` no tiene protección activada (ítem P-25 del backlog: proteger `main`), así que depende de la disciplina de quien integra. Con una sola persona, la "revisión" del pull request es limitada.
+- **Malas:** `main` no tiene protección de rama en GitHub, porque el repositorio es privado en un plan gratuito y GitHub no aplica esas reglas (decisión del 4 dic 2026). Depende de la disciplina de quien integra: PR y CI en verde en cada cambio. Con una sola persona, la "revisión" del pull request es limitada.
 
 ## Criterios de reversión
 - Si se suman más personas al equipo, se activa la protección de `main` y se exige revisión antes de integrar.
+- Si el repositorio pasa a público o a un plan de pago, se activa la protección de `main` (PR obligatorio y CI en verde).
 - Si hay que mantener varias versiones publicadas a la vez, se evalúan ramas de versión.
 - Si `main` se rompe con frecuencia, se refuerzan las puertas automáticas (pruebas y análisis) antes de integrar.
