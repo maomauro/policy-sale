@@ -45,7 +45,7 @@ Otras carpetas: `review/` (informe de code review), `lead/` (liderazgo técnico)
 
 ## Documentación
 
-`docs/` contiene arc42, ADR, diagramas C4/BPMN/UML (`.drawio` editable), seguridad y operación. Si cambias una decisión o un contrato, actualiza la documentación en el mismo PR.
+`docs/` contiene arc42, ADR, diagramas C4/BPMN/UML (`.drawio` editable), seguridad y operación. Si cambias una decisión o un contrato, edita primero la wiki (fuente única) y copia el cambio a `docs/` en el mismo PR.
 
 ## Comandos
 
@@ -62,7 +62,7 @@ Reglas completas en la wiki (fuente única): [Convención de commits y ramas](ht
 - Todo commit generado con Claude debe tener estructura y claridad.
 - Formato: `tipo(alcance): resumen en imperativo` (hasta 72 caracteres, sin punto final). Tipos: feat, fix, docs, refactor, test, chore, ci, build.
 - Si el cambio no es trivial, el cuerpo explica qué cambia y por qué.
-- Pie: `AB#id` cuando el cambio corresponda a una historia, y la atribución de IA (`Co-Authored-By` y `Claude-Session`).
+- Pie: `AB#id`, obligatorio cuando el commit implementa o cierra una historia del tablero y opcional en cambios de proceso o documentación general; y la atribución de IA (`Co-Authored-By` y `Claude-Session`).
 - Ramas: trunk-based. `main` siempre estable; ramas cortas `tipo/descripcion-corta` (id de la historia opcional); un PR por rama hacia `main`; se borra al fusionar.
 - Integración: merge commit o rebase, no squash, para conservar los commits.
 - PR: título con el formato de commit y descripción con la plantilla `.github/pull_request_template.md`. Al cerrar un bloque de trabajo, entregar el título y la descripción listos para pegar en GitHub.
