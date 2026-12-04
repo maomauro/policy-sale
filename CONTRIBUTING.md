@@ -1,6 +1,6 @@
 # Guía de contribución
 
-Resumen de las reglas de trabajo. Las reglas completas están en la wiki del proyecto (fuente única): [Convención de commits y ramas](https://dev.azure.com/maomauroc/policy-sale/_wiki/wikis/policy-sale.wiki?pagePath=/Proceso/Convencion-de-commits).
+Resumen de las reglas de trabajo. Las reglas completas están en la wiki del proyecto (fuente única): [Convención de commits y ramas](https://dev.azure.com/maomauroc/policy-sale/_wiki/wikis/policy-sale.wiki?pagePath=/Proceso/Convencion%20de%20commits).
 
 ## Flujo de trabajo
 

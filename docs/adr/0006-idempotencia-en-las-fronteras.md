@@ -1,0 +1,34 @@
+# ADR-0006: Idempotencia en las fronteras del sistema
+
+> Fuente: wiki del proyecto, página `/Decisiones/ADR-0006-Idempotencia-en-las-fronteras`. Sincronizado el 2026-12-03. La wiki es la fuente única: se edita allí y se copia aquí.
+
+**Estado:** Aceptada · **Fecha:** 3 dic 2026 · **Responsable:** Edgar Mauricio Cifuentes Acosta
+
+## Contexto
+Una misma operación puede llegar más de una vez: el usuario hace doble clic, la aplicación reintenta tras una falla de red, la pasarela de pagos reenvía el mismo aviso o el sistema reintenta hacia el emisor. Si cada repetición se procesa como algo nuevo, se cobra dos veces o se emiten dos pólizas.
+
+Una operación **idempotente** es la que, repetida varias veces, deja el mismo resultado que si se hubiera hecho una sola. Además, los avisos de la pasarela pueden llegar **fuera de orden**, por ejemplo la aprobación antes de que la orden termine de guardarse.
+
+## Opciones consideradas
+
+| Opción | Pros | Contras |
+|---|---|---|
+| A. Sin idempotencia: confiar en que no se repite | Cero trabajo adicional | Cobros y emisiones duplicadas en cuanto hay una falla de red o un reenvío |
+| B. Solo en la entrada de órdenes | Evita compras duplicadas del usuario; sencilla | No cubre los avisos repetidos de la pasarela ni los reintentos hacia el emisor |
+| **C. En todas las fronteras** | Cubre cada punto donde una operación puede repetirse | Más piezas: almacenar claves y restricciones de unicidad, y más pruebas |
+
+## Decisión
+Opción C, con un mecanismo en cada frontera:
+- **Entrada de órdenes:** la creación de una orden acepta una **clave de idempotencia** enviada por quien llama (`Idempotency-Key`). Si llega la misma clave otra vez, se devuelve el resultado ya guardado en lugar de crear otra orden.
+- **Avisos de la pasarela de pagos:** cada aviso se identifica por su evento y se descarta si ya se procesó. Los avisos fuera de orden se toleran: una orden solo avanza hacia estados posteriores y un aviso tardío no la hace retroceder.
+- **Emisión:** el emisor se llama con la **referencia de la orden** como identificador. Antes de reintentar se consulta si ya existe (ver ADR-0005).
+- Las restricciones de unicidad se aplican en PostgreSQL, para que las proteja la base y no solo el código.
+- El tiempo que se conservan las claves queda por definir y se documenta cuando se fije.
+
+## Consecuencias
+- **Buenas:** no hay cobros ni emisiones duplicadas por repeticiones. El comportamiento es predecible ante reenvíos y fallas de red.
+- **Malas:** hay que almacenar y limpiar claves. Quien consuma el servicio debe enviar la clave. Cada frontera necesita sus pruebas de repetición y de orden alterado.
+
+## Criterios de reversión
+- Si la tabla de claves crece de forma que afecte el rendimiento, se define una política de purga por antigüedad.
+- Si se detectan duplicados que escapan a estos mecanismos, se revisa la frontera que falló antes de añadir más.
