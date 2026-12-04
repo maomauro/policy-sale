@@ -59,6 +59,8 @@ Escenarios documentados en las secuencias (ver [Arquitectura](../architecture.md
 ## 7. Vista de despliegue
 Objetivo en AWS, región us-east-1, Multi-AZ: ECS Fargate para orquestador, emisión y consola; RDS PostgreSQL Multi-AZ cifrado con KMS; ALB con WAF; servicio de emisión privado; Secrets Manager.
 
+El detalle de la arquitectura en AWS, las alertas y el borrado de datos personales está en [Operación en AWS](../operacion/operacion-en-aws.md).
+
 El código de infraestructura (Terraform, previsto para la base RDS) aún no está escrito: `infra/terraform/` está vacía. La estimación de costo de AWS está pendiente (ver §11).
 
 ## 8. Conceptos transversales
@@ -88,7 +90,7 @@ Ver el [índice de ADRs](../adr/README.md).
 | De PAID a ISSUED | Diferencia entre las transiciones a PAID y a ISSUED en `ORDER_EVENTS` | El dato está en el modelo; consulta y tablero por implementar |
 | Órdenes atascadas más de 30 minutos | Órdenes en ISSUING o PAYMENT_PENDING sin cambio de estado en ese tiempo; apoyo: la edad del mensaje más antiguo del outbox | El dato está en el modelo; consulta y alerta por implementar |
 
-Quién recibe las alertas y cómo se notifica: por definir; depende de la operación (el runbook está pendiente en `docs/operacion/`).
+Alertas y canal de notificación: diseñados en [Operación en AWS](../operacion/operacion-en-aws.md), sección 2 (un solo canal por correo; umbrales propuestos). El runbook completo está pendiente en `docs/operacion/`.
 
 ### Escala de referencia
 10.000 órdenes al día (unos 0,12 rps de media), con picos de 50 rps. El primer cuello de botella esperado es el emisor legado.
@@ -104,7 +106,7 @@ Quién recibe las alertas y cómo se notifica: por definir; depende de la operac
 - La autenticación propia de la consola no escala a muchos operadores ni ofrece doble factor; migrar a un proveedor de identidad externo antes de producción (ADR-0008).
 - Parámetros de resiliencia sin definir (P-15): esperas y cantidad de reintentos, umbrales del circuit breaker e intervalo y umbral de la reconciliación. El ADR-0005 y las pruebas de caos dependen de ellos.
 - Estimación de costo de AWS e infraestructura como código (Terraform) sin contenido; ver §7.
-- Operación: runbook, observabilidad y alertas pendientes hasta que existan servicios (`docs/operacion/`).
+- Operación: el runbook y la observabilidad siguen pendientes hasta que existan servicios (`docs/operacion/`); las alertas y el borrado de datos están diseñados en [Operación en AWS](../operacion/operacion-en-aws.md).
 - Contratos de API en borrador, con puntos abiertos (formato de errores, `SolicitudInválida`, acciones del operador). Ver [Contratos de API](../api/contratos.md).
 - `main` sin protección de rama en GitHub (repositorio privado en plan gratuito): depende de la disciplina de quien integra, con PR y CI en verde en cada cambio (ADR-0009; ver [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
