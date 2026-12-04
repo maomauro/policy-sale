@@ -17,7 +17,15 @@ Objetivos de calidad prioritarios: consistencia de las órdenes, resiliencia ant
 - Versiones base, revisadas el 4 dic 2026: Go 1.27, .NET 10 (LTS), Node 26 (LTS) y PostgreSQL 17. Se actualizan en los Dockerfile, el `docker-compose.yml` y el CI.
 
 ## 3. Contexto y alcance
-Ver los diagramas C4 de contexto y contenedores en [Arquitectura](../architecture.md).
+policy-sale orquesta la venta de una póliza. Habla con dos actores y tres terceros:
+- **Cliente (app o canal de venta):** crea y consulta órdenes por HTTPS con JSON. La app del cliente no se construye.
+- **Operador:** revisa órdenes y actúa sobre las atascadas desde la consola.
+- **Cotizador (simulado):** el orquestador le pide la cotización de cada orden.
+- **Pasarela de pagos (simulada):** el orquestador inicia el cobro y la pasarela avisa el resultado por webhook firmado.
+- **Emisor legado (simulado):** la emisión pasa siempre por el servicio de emisión, que lo consulta por referencia.
+- **Servicio de telemetría:** validación opcional del vehículo; no se construye.
+
+Los contratos de cada interfaz están en [Contratos de API](../api/contratos.md). Los diagramas C4 de contexto y contenedores están en [Arquitectura](../architecture.md).
 
 ## 4. Estrategia de solución
 - Orquestador con máquina de estados explícita: CREATED → QUOTED → PAYMENT_PENDING → PAID → ISSUING → ISSUED, más FAILED y REFUND_REQUIRED.
@@ -38,16 +46,30 @@ Orquestador (Go), servicio de emisión (C#), consola (Next.js), simuladores (Go)
 Los componentes de cada contenedor están en los diagramas C4 de nivel 3, en [Arquitectura](../architecture.md).
 
 ## 6. Vista de ejecución
-Escenarios documentados en las secuencias: éxito, webhook duplicado o fuera de orden, timeout del emisor, circuit breaker abierto y acción de un operador. Ver [Arquitectura](../architecture.md).
+Escenarios documentados en las secuencias (ver [Arquitectura](../architecture.md)):
+
+| Escenario | Qué muestra |
+|---|---|
+| Compra exitosa (8a) | Crear, cotizar, validar la vigencia, cobrar (202), webhook de aprobación, outbox, emisión e ISSUED |
+| Webhook duplicado, inválido o fuera de orden (8b) | Firma inválida: 401 o 400. Duplicado: 200 sin cambios. Fuera de orden: se guarda y se reaplica |
+| Timeout pero sí emitió (8c) | El timeout da ResultadoDesconocido; se consulta por referencia y no se reemite; la reconciliación cubre lo que siga atascado |
+| Emisor caído y circuit breaker (8d) | Tras N fallos se abre el breaker y el mensaje queda en cola; si se agotan los reintentos: DLQ y REFUND_REQUIRED |
+| Operador resuelve una orden (8e) | Filtra REFUND_REQUIRED, reintenta o marca para reverso, con confirmación y registro del operador |
 
 ## 7. Vista de despliegue
 Objetivo en AWS, región us-east-1, Multi-AZ: ECS Fargate para orquestador, emisión y consola; RDS PostgreSQL Multi-AZ cifrado con KMS; ALB con WAF; servicio de emisión privado; Secrets Manager.
+
+El código de infraestructura (Terraform, previsto para la base RDS) aún no está escrito: `infra/terraform/` está vacía. La estimación de costo de AWS está pendiente (ver §11).
 
 ## 8. Conceptos transversales
 - Correlation-id en todas las llamadas y registros.
 - Placa y documento cifrados, con hash para búsqueda y máscara para mostrar (ADR-0007).
 - Webhooks con firma HMAC y rotación con doble secreto.
 - Auditoría de acciones del operador, con la identidad tomada de la sesión autenticada (ADR-0008).
+- Manejo de errores: el servicio de emisión devuelve resultados tipados (Emitida, ErrorDeNegocio, ErrorTécnico, ResultadoDesconocido) y el orquestador decide: el error de negocio es final, el técnico se reintenta y el desconocido se consulta por referencia. El receptor de webhooks siempre responde (200, 401 o 400). Formato de errores de la API: por definir (ver [Contratos de API](../api/contratos.md)).
+- Logs: cada registro lleva el correlation-id y nunca incluye placa ni documento en claro (ADR-0007). Formato de los logs: por definir (propuesta: JSON estructurado).
+- Configuración por ambiente: variables de entorno; secretos en `.env` en local y en Secrets Manager en AWS. Ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md).
+- Migraciones y datos de prueba: ver [Modelo de datos](../datos/modelo-de-datos.md).
 
 ## 9. Decisiones de arquitectura
 Ver el [índice de ADRs](../adr/README.md).
@@ -58,6 +80,15 @@ Ver el [índice de ADRs](../adr/README.md).
 | Disponibilidad de `POST /orders` | 99,9 % |
 | De PAID a ISSUED | menos de 5 minutos en el 99 % |
 | Órdenes atascadas más de 30 minutos | 0 |
+
+### Cómo se medirá cada indicador
+| Indicador | Medición prevista | Estado |
+|---|---|---|
+| Disponibilidad de `POST /orders` | Proporción de respuestas sin error de servidor sobre el total, en el balanceador o en el servicio | Por implementar |
+| De PAID a ISSUED | Diferencia entre las transiciones a PAID y a ISSUED en `ORDER_EVENTS` | El dato está en el modelo; consulta y tablero por implementar |
+| Órdenes atascadas más de 30 minutos | Órdenes en ISSUING o PAYMENT_PENDING sin cambio de estado en ese tiempo; apoyo: la edad del mensaje más antiguo del outbox | El dato está en el modelo; consulta y alerta por implementar |
+
+Quién recibe las alertas y cómo se notifica: por definir; depende de la operación (el runbook está pendiente en `docs/operacion/`).
 
 ### Escala de referencia
 10.000 órdenes al día (unos 0,12 rps de media), con picos de 50 rps. El primer cuello de botella esperado es el emisor legado.
@@ -71,6 +102,10 @@ Ver el [índice de ADRs](../adr/README.md).
 - Resultado desconocido del emisor tras un timeout: se resuelve consultando por `externalRef`.
 - Crecimiento futuro: pasar del outbox a SQS con un relay (ruta de crecimiento).
 - La autenticación propia de la consola no escala a muchos operadores ni ofrece doble factor; migrar a un proveedor de identidad externo antes de producción (ADR-0008).
+- Parámetros de resiliencia sin definir (P-15): esperas y cantidad de reintentos, umbrales del circuit breaker e intervalo y umbral de la reconciliación. El ADR-0005 y las pruebas de caos dependen de ellos.
+- Estimación de costo de AWS e infraestructura como código (Terraform) sin contenido; ver §7.
+- Operación: runbook, observabilidad y alertas pendientes hasta que existan servicios (`docs/operacion/`).
+- Contratos de API en borrador, con puntos abiertos (formato de errores, `SolicitudInválida`, acciones del operador). Ver [Contratos de API](../api/contratos.md).
 - `main` sin protección de rama en GitHub (repositorio privado en plan gratuito): depende de la disciplina de quien integra, con PR y CI en verde en cada cambio (ADR-0009; ver [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ## 12. Glosario
