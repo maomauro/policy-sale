@@ -1,6 +1,6 @@
 # Arquitectura (arc42)
 
-> Fuente: wiki del proyecto, página `/Arquitectura/arc42`. Sincronizado el 2026-12-03. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Arquitectura/arc42`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Estado: borrador. Las secciones marcadas como pendientes se completan durante el desarrollo.
 
@@ -70,7 +70,7 @@ Ver el [índice de ADRs](../adr/README.md).
 - Resultado desconocido del emisor tras un timeout: se resuelve consultando por `externalRef`.
 - Crecimiento futuro: pasar del outbox a SQS con un relay (ruta de crecimiento).
 - La autenticación propia de la consola no escala a muchos operadores ni ofrece doble factor; migrar a un proveedor de identidad externo antes de producción (ADR-0008).
-- `main` sin protección activada (P-25): depende de la disciplina de quien integra (ADR-0009).
+- `main` sin protección de rama en GitHub (repositorio privado en plan gratuito): depende de la disciplina de quien integra, con PR y CI en verde en cada cambio (ADR-0009; ver [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ## 12. Glosario
 

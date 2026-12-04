@@ -58,6 +58,16 @@ Pendiente: qué se dejó fuera, por qué y qué se haría con más tiempo.
 
 Datos: PostgreSQL (sin caché). Despliegue objetivo: AWS (ECS Fargate, RDS Multi-AZ).
 
+## Integración continua
+
+[![CI](https://github.com/maomauro/policy-sale/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/maomauro/policy-sale/actions/workflows/ci.yml)
+
+GitHub Actions valida cada cambio ([`ci.yml`](.github/workflows/ci.yml)): corre en cada pull request y en cada push a `main`.
+
+- Lint y pruebas por servicio: Go (`go vet` y `go test -race`) para el orquestador y el simulador, .NET para el servicio de emisión y Node para la consola. Cada servicio se activa solo cuando ya tiene código.
+- Ejecución en verde: [CI #8 en `main`](https://github.com/maomauro/policy-sale/actions/runs/47271079337). Historial completo en [Actions](https://github.com/maomauro/policy-sale/actions/workflows/ci.yml).
+- Métricas DORA: el pipeline está diseñado para medirlas con los datos de GitHub (PR, merges y ejecuciones). Cómo se calcula cada una: [Métricas DORA](https://dev.azure.com/maomauroc/policy-sale/_wiki/wikis/policy-sale.wiki?pagePath=/Proceso/Metricas%20DORA).
+
 ## Contribuir
 
 Ver [CONTRIBUTING.md](CONTRIBUTING.md).
