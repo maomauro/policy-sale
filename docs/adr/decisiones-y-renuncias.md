@@ -29,7 +29,7 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 
 ### API y consola
 - **Estado hacia el cliente:** `GET /orders/{id}`; la consola se actualiza por SSE.
-- **Operador:** se autentica con usuario y credencial; el nombre se toma de la sesión autenticada y se guarda en `OPS_ACTIONS.operator`. La cabecera `X-Operator` ya no es fuente de identidad ([ADR-0008](0008-autenticacion-de-la-consola.md)).
+- **Operador:** se autentica con usuario y credencial; el nombre se toma de la sesión autenticada y se guarda como `OPS_ACTIONS.operator_id` (tabla `OPERATORS`). La cabecera `X-Operator` ya no es fuente de identidad ([ADR-0008](0008-autenticacion-de-la-consola.md)).
 - **Acciones del operador:** `POST /orders/{id}/actions` (propuesta).
 - **Control del caos:** `POST /chaos` en el simulador. Permite activar caída del emisor, «timeout pero sí emitió», porcentaje de duplicados, pago rechazado y cotización fallida.
 - **Simulador:** en Go.

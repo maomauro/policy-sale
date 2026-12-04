@@ -1711,7 +1711,7 @@
         <mxCell id="p3-63" value="FK  order_id" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-61">
           <mxGeometry x="0" y="46" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-64" value="operator (texto, de la sesión autenticada)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-61">
+        <mxCell id="p3-64" value="FK  operator_id (sesión autenticada)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-61">
           <mxGeometry x="0" y="66" width="250" height="20" as="geometry" />
         </mxCell>
         <mxCell id="p3-65" value="action" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-61">
@@ -1763,6 +1763,24 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="p3-81" value="agota reintentos" style="edgeStyle=entityRelationEdgeStyle;fontSize=10;html=1;endArrow=ERmany;startArrow=ERmandOne;endFill=0;startFill=0;" edge="1" parent="1" source="p3-15" target="p3-40">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-90" value="OPERATORS" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="480" width="250" height="106" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-91" value="PK  id (uuid)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-90">
+          <mxGeometry x="0" y="26" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-92" value="username (único)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-90">
+          <mxGeometry x="0" y="46" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-93" value="credential_hash (nunca en claro)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-90">
+          <mxGeometry x="0" y="66" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-94" value="created_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-90">
+          <mxGeometry x="0" y="86" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-95" value="ejecuta" style="edgeStyle=entityRelationEdgeStyle;fontSize=10;html=1;endArrow=ERmany;startArrow=ERmandOne;endFill=0;startFill=0;" edge="1" parent="1" source="p3-90" target="p3-61">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="p3-82" value="Placa y documento se guardan cifrados (se descifran solo al llamar a terceros); el hash sirve para buscar y la máscara para mostrar y para logs. El servicio de emisión no tiene base de datos propia." style="text;html=1;fontSize=10;align=left;whiteSpace=wrap;" vertex="1" parent="1">
@@ -2274,7 +2292,7 @@
         <mxCell id="p7-58" value="OpsAction" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="860" y="410" width="250" height="102" as="geometry" />
         </mxCell>
-        <mxCell id="p7-59" value="operator: string (sesión autenticada)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-58">
+        <mxCell id="p7-59" value="operator_id: uuid (sesión autenticada)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-58">
           <mxGeometry x="0" y="26" width="250" height="18" as="geometry" />
         </mxCell>
         <mxCell id="p7-60" value="action: retry-issue | mark-reversal" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-58">
