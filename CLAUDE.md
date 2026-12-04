@@ -19,6 +19,8 @@ Objetivos de calidad, en orden: consistencia de las órdenes, resiliencia, traza
 | Datos | — | PostgreSQL; sin Redis ni caché (decisión tomada) |
 | Despliegue objetivo | `infra/` | AWS: ECS Fargate, RDS Multi-AZ, ALB + WAF, Secrets Manager, KMS |
 
+Versiones base (revisadas el 4 dic 2026): Go 1.27, .NET 10 (LTS), Node 26 (LTS) y PostgreSQL 17. Se actualizan en los Dockerfile, `docker-compose.yml` y `ci.yml`.
+
 Otras carpetas: `review/` (informe de code review), `lead/` (liderazgo técnico), `mobile/` (prototipo móvil opcional), `docs/` y `tests/`.
 
 ## Arquitectura
