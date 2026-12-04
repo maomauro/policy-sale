@@ -2,7 +2,7 @@
 
 > Fuente: wiki del proyecto, página `/Arquitectura/Operacion-en-AWS`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
 
-Estado: diseño. Nada de esto está desplegado: `infra/terraform/` está vacía y no hay servicios con código. Este documento fija cómo se operaría el sistema en AWS (historia P-18). El resumen de despliegue está en [arc42 §7](../arc42/arc42.md); los objetivos de calidad, en [arc42 §10](../arc42/arc42.md). El diagrama está en la página 4b de [`docs/diagramas/policy-sale-diagramas.drawio`](../diagramas/policy-sale-diagramas.drawio) (rama `docs/diagrama-aws`, P-19).
+Estado: diseño. Nada de esto está desplegado: no hay servicios con código y el Terraform de RDS (`infra/terraform/`) no se ha aplicado. Este documento fija cómo se operaría el sistema en AWS (historia P-18). El resumen de despliegue está en [arc42 §7](../arc42/arc42.md); los objetivos de calidad, en [arc42 §10](../arc42/arc42.md). El diagrama está en la página 4b de [`docs/diagramas/policy-sale-diagramas.drawio`](../diagramas/policy-sale-diagramas.drawio) (rama `docs/diagrama-aws`, P-19).
 
 ## 1. Arquitectura en us-east-1, Multi-AZ
 
@@ -16,7 +16,7 @@ Estado: diseño. Nada de esto está desplegado: `infra/terraform/` está vacía 
 | Respaldos | Respaldos automáticos de RDS: retención de 7 días y restauración a un punto en el tiempo | No dependen de una zona. Restaurar crea una instancia nueva y no sobrescribe la actual. El borrado de datos personales en ellos se explica en la sección 4 |
 | Secretos y claves | Secrets Manager y KMS | Servicios regionales administrados por AWS |
 
-**Costos que entran en P-21.** Cada NAT Gateway cobra por hora aunque no haya tráfico, más un cargo por GB procesado; con una por zona son dos cargos fijos. El almacenamiento de respaldos que excede el tamaño provisionado de la base se cobra aparte. Ambos se cuantifican en P-21 con los precios oficiales de AWS.
+**Costos.** Cada NAT Gateway cobra por hora aunque no haya tráfico, más un cargo por GB procesado; con una por zona son dos cargos fijos. El almacenamiento de respaldos que excede el tamaño provisionado de la base se cobra aparte. Ambos están cuantificados en [Costo anual en AWS](costo-anual-aws.md) (P-21): unos USD 4.046 al año en total.
 
 **Por qué Multi-AZ y no Multi-Región.** El SLO de `POST /orders` es 99,9 %, es decir, unos 43 minutos de error en 30 días. Multi-AZ cubre la caída de una zona, que es el fallo probable. La caída de toda la región queda fuera del alcance de esta versión. Una conmutación de RDS consume parte del presupuesto de error, pero no lo agota.
 
@@ -73,7 +73,7 @@ Caso de uso [CU-10](../casos-de-uso.md): **solo diseño**, no se construye endpo
 
 ## 5. Pendiente y límites
 
-- No hay nada desplegado. Faltan el Terraform de RDS (P-20) y el costo anual (P-21), que debe incluir las NAT Gateway y el almacenamiento de respaldos.
+- No hay nada desplegado. El Terraform de RDS (P-20) y el costo anual (P-21, [Costo anual en AWS](costo-anual-aws.md)) ya están hechos; el Terraform no se ha validado ni aplicado.
 - La tabla `DELETION_REQUESTS` aún no está en el [modelo de datos](../datos/modelo-de-datos.md) ni en el diagrama entidad-relación.
 - Los umbrales de alerta son una propuesta y se ajustan con datos reales.
 - Parámetros de la reconciliación: P-15.
