@@ -2,7 +2,7 @@
 
 > Fuente: wiki del proyecto, página `/Arquitectura/Operacion-en-AWS`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
 
-Estado: diseño. Nada de esto está desplegado: `infra/terraform/` está vacía y no hay servicios con código. Este documento fija cómo se operaría el sistema en AWS (historia P-18). El resumen de despliegue está en [arc42 §7](../arc42/arc42.md); los objetivos de calidad, en [arc42 §10](../arc42/arc42.md).
+Estado: diseño. Nada de esto está desplegado: `infra/terraform/` está vacía y no hay servicios con código. Este documento fija cómo se operaría el sistema en AWS (historia P-18). El resumen de despliegue está en [arc42 §7](../arc42/arc42.md); los objetivos de calidad, en [arc42 §10](../arc42/arc42.md). El diagrama está en la página 4b de [`docs/diagramas/policy-sale-diagramas.drawio`](../diagramas/policy-sale-diagramas.drawio) (rama `docs/diagrama-aws`, P-19).
 
 ## 1. Arquitectura en us-east-1, Multi-AZ
 
@@ -11,8 +11,12 @@ Estado: diseño. Nada de esto está desplegado: `infra/terraform/` está vacía 
 | Entrada | ALB con WAF, en subredes públicas de dos zonas | El ALB reparte solo entre destinos sanos de la zona que sigue arriba |
 | Cómputo | ECS Fargate: orquestador, servicio de emisión y consola, con mínimo dos tareas por servicio repartidas en dos zonas, en subredes privadas | ECS vuelve a programar las tareas perdidas. El orquestador no guarda estado en memoria, así que cualquier réplica atiende |
 | Emisión | Servicio privado: solo el orquestador lo alcanza (reglas de red), sin ruta desde internet | Igual que el cómputo |
+| Salida a internet | NAT Gateway, una por zona, en las subredes públicas. Las tareas privadas salen por ella (por ejemplo, para llegar al emisor legado y a los servicios de AWS) | Cada zona usa su propia NAT, así que la caída de una zona no deja sin salida a la otra. Con una sola NAT, esa zona sería un punto único de falla |
 | Datos | RDS PostgreSQL Multi-AZ, cifrado con KMS | Hay una réplica en espera en otra zona, con replicación síncrona, y RDS conmuta de forma automática. Durante la conmutación hay una interrupción breve de escrituras que el outbox y los reintentos absorben |
+| Respaldos | Respaldos automáticos de RDS: retención de 7 días y restauración a un punto en el tiempo | No dependen de una zona. Restaurar crea una instancia nueva y no sobrescribe la actual. El borrado de datos personales en ellos se explica en la sección 4 |
 | Secretos y claves | Secrets Manager y KMS | Servicios regionales administrados por AWS |
+
+**Costos que entran en P-21.** Cada NAT Gateway cobra por hora aunque no haya tráfico, más un cargo por GB procesado; con una por zona son dos cargos fijos. El almacenamiento de respaldos que excede el tamaño provisionado de la base se cobra aparte. Ambos se cuantifican en P-21 con los precios oficiales de AWS.
 
 **Por qué Multi-AZ y no Multi-Región.** El SLO de `POST /orders` es 99,9 %, es decir, unos 43 minutos de error en 30 días. Multi-AZ cubre la caída de una zona, que es el fallo probable. La caída de toda la región queda fuera del alcance de esta versión. Una conmutación de RDS consume parte del presupuesto de error, pero no lo agota.
 
@@ -69,7 +73,7 @@ Caso de uso [CU-10](../casos-de-uso.md): **solo diseño**, no se construye endpo
 
 ## 5. Pendiente y límites
 
-- No hay nada desplegado. Faltan el diagrama de la arquitectura AWS (P-19), el Terraform de RDS (P-20) y el costo anual (P-21).
+- No hay nada desplegado. Faltan el Terraform de RDS (P-20) y el costo anual (P-21), que debe incluir las NAT Gateway y el almacenamiento de respaldos.
 - La tabla `DELETION_REQUESTS` aún no está en el [modelo de datos](../datos/modelo-de-datos.md) ni en el diagrama entidad-relación.
 - Los umbrales de alerta son una propuesta y se ajustan con datos reales.
 - Parámetros de la reconciliación: P-15.
