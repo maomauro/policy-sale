@@ -1711,7 +1711,7 @@
         <mxCell id="p3-63" value="FK  order_id" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-61">
           <mxGeometry x="0" y="46" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-64" value="operator (texto, de X-Operator)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-61">
+        <mxCell id="p3-64" value="operator (texto, de la sesión autenticada)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-61">
           <mxGeometry x="0" y="66" width="250" height="20" as="geometry" />
         </mxCell>
         <mxCell id="p3-65" value="action" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-61">
@@ -1973,7 +1973,7 @@
         <mxCell id="p5-40" value="configura" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;" edge="1" parent="1" source="p5-23" target="p5-24">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p5-41" value="Operador: se identifica con el encabezado X-Operator (sin login). UC-07 y UC-08 piden confirmación y registran quién las ejecuta." style="text;html=1;fontSize=10;align=left;whiteSpace=wrap;" vertex="1" parent="1">
+        <mxCell id="p5-41" value="Operador: se autentica con usuario y credencial (ADR-0008). UC-07 y UC-08 piden confirmación y registran quién las ejecuta." style="text;html=1;fontSize=10;align=left;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="290" y="640" width="760" height="40" as="geometry" />
         </mxCell>
         <mxCell id="p5-42" value="Leyenda" style="text;html=1;fontStyle=1;align=left;" vertex="1" parent="1">
@@ -2274,7 +2274,7 @@
         <mxCell id="p7-58" value="OpsAction" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="860" y="410" width="250" height="102" as="geometry" />
         </mxCell>
-        <mxCell id="p7-59" value="operator: string (X-Operator)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-58">
+        <mxCell id="p7-59" value="operator: string (sesión autenticada)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-58">
           <mxGeometry x="0" y="26" width="250" height="18" as="geometry" />
         </mxCell>
         <mxCell id="p7-60" value="action: retry-issue | mark-reversal" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-58">
@@ -3208,7 +3208,7 @@
         <mxCell id="p8e-19" value="pide confirmación" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="235" y="512" width="170" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="p8e-20" value="POST /orders/{id}/actions retry-issue (X-Operator)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
+        <mxCell id="p8e-20" value="POST /orders/{id}/actions retry-issue (sesión autenticada)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="326" y="590" as="sourcePoint" />
             <mxPoint x="524" y="590" as="targetPoint" />
@@ -3220,7 +3220,7 @@
             <mxPoint x="734" y="636" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="p8e-22" value="POST /orders/{id}/actions mark-reversal (X-Operator)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
+        <mxCell id="p8e-22" value="POST /orders/{id}/actions mark-reversal (sesión autenticada)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="326" y="706" as="sourcePoint" />
             <mxPoint x="524" y="706" as="targetPoint" />
@@ -3440,7 +3440,7 @@
         <mxCell id="p9c-6" value="&lt;b&gt;API de órdenes&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Adaptador de entrada]&lt;/i&gt;&lt;br&gt;POST /orders con Idempotency-Key, GET /orders, GET /orders/{id} y SSE" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="70" y="210" width="250" height="110" as="geometry" />
         </mxCell>
-        <mxCell id="p9c-7" value="&lt;b&gt;API de operación&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Adaptador de entrada]&lt;/i&gt;&lt;br&gt;Reintentar y reversar; exige X-Operator y registra quién actúa" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
+        <mxCell id="p9c-7" value="&lt;b&gt;API de operación&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Adaptador de entrada]&lt;/i&gt;&lt;br&gt;Reintentar y reversar; exige operador autenticado y registra quién actúa" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="340" y="210" width="250" height="110" as="geometry" />
         </mxCell>
         <mxCell id="p9c-8" value="&lt;b&gt;Relay del outbox&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Disparado por tiempo]&lt;/i&gt;&lt;br&gt;Publica los mensajes pendientes, al menos una vez (SKIP LOCKED)" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
@@ -3658,13 +3658,13 @@
         <mxCell id="p9e-7" value="&lt;b&gt;Detalle de la orden&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Pantalla]&lt;/i&gt;&lt;br&gt;Línea de tiempo: qué pasó, cuándo y con qué respuesta del tercero" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="360" y="210" width="250" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="p9e-8" value="&lt;b&gt;Acciones de operación&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Componente]&lt;/i&gt;&lt;br&gt;Reintentar emisión y marcar para reverso, con confirmación y registro de quién (X-Operator)" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
+        <mxCell id="p9e-8" value="&lt;b&gt;Acciones de operación&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Componente]&lt;/i&gt;&lt;br&gt;Reintentar emisión y marcar para reverso, con confirmación y registro del operador" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="650" y="210" width="250" height="110" as="geometry" />
         </mxCell>
         <mxCell id="p9e-9" value="&lt;b&gt;Actualización en vivo&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Componente (SSE)]&lt;/i&gt;&lt;br&gt;Refresca lista y detalle sin recargar la página" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="930" y="210" width="190" height="110" as="geometry" />
         </mxCell>
-        <mxCell id="p9e-10" value="&lt;b&gt;Cliente de la API&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Componente]&lt;/i&gt;&lt;br&gt;GET /orders, GET /orders/{id} y acciones; añade la cabecera X-Operator" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
+        <mxCell id="p9e-10" value="&lt;b&gt;Cliente de la API&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Componente]&lt;/i&gt;&lt;br&gt;GET /orders, GET /orders/{id} y acciones; envía la sesión autenticada" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="70" y="440" width="420" height="100" as="geometry" />
         </mxCell>
         <mxCell id="p9e-11" value="&lt;b&gt;Orquestador&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Contenedor]&lt;/i&gt;&lt;br&gt;Go" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
