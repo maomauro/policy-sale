@@ -37,7 +37,7 @@ Otras carpetas: `review/` (informe de code review), `lead/` (liderazgo técnico)
 - Correlation-id en todas las llamadas y registros.
 - Placa y documento: cifrados en reposo, hash para búsqueda y máscara al mostrar.
 - Webhooks: firma HMAC con rotación de doble secreto.
-- Acciones del operador auditadas con la cabecera `X-Operator`.
+- Acciones del operador auditadas con la identidad de la sesión autenticada (ADR-0008).
 - Seguridad: checklist OWASP Top 10 en `docs/seguridad/`; nunca secretos en el código.
 - Decisiones relevantes: un ADR en `docs/adr/`.
 

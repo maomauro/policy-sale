@@ -13,21 +13,26 @@ Objetivos de calidad prioritarios: consistencia de las órdenes, resiliencia ant
 - Emisor legado con latencia alta y resultado ambiguo en timeout.
 - La pasarela responde 202 y confirma por webhook firmado, con duplicados y fuera de orden.
 - Datos personales sujetos a la Ley 1581 de 2012 (habeas data).
-- Una sola base de datos (PostgreSQL); sin Redis ni caché por decisión.
+- Una sola base de datos (PostgreSQL); sin Redis ni caché por decisión (ADR-0001).
 
 ## 3. Contexto y alcance
 Ver los diagramas C4 de contexto y contenedores en [Arquitectura](../architecture.md).
 
 ## 4. Estrategia de solución
 - Orquestador con máquina de estados explícita: CREATED → QUOTED → PAYMENT_PENDING → PAID → ISSUING → ISSUED, más FAILED y REFUND_REQUIRED.
-- Idempotencia en `POST /orders`.
-- Patrón outbox en PostgreSQL como cola.
-- Circuit breaker, reintentos con backoff y DLQ.
+- Regla de asignación de lenguaje: Go orquesta y es la única fuente de las reglas de dominio; C# solo traduce, valida y normaliza frente al emisor legado (ADR-0002).
+- Estilo del código: hexagonal aplicada de forma ligera, con puertos solo en las fronteras reales y carpetas por dominio (ADR-0004).
+- Idempotencia en todas las fronteras: `Idempotency-Key` en `POST /orders`, deduplicación de webhooks y consulta al emisor por referencia antes de reintentar (ADR-0006).
+- Patrón outbox en PostgreSQL como cola (ADR-0001).
+- Resiliencia en capas: reintentos con backoff y jitter, DLQ en PostgreSQL, circuit breaker hacia el emisor y reconciliación (ADR-0005).
 - Job de reconciliación para órdenes atascadas en ISSUING y PAYMENT_PENDING.
-- Sin reembolsos automáticos: una orden pagada que no se puede emitir pasa a REFUND_REQUIRED y la resuelve una persona.
+- Sin reembolsos automáticos: una orden pagada que no se puede emitir pasa a REFUND_REQUIRED y la resuelve una persona (ADR-0003).
+- Protección de placa y documento: cifrado de campo, hash con clave (HMAC) para buscar, máscara al mostrar y nunca en logs (ADR-0007).
+- Autenticación mínima propia en la consola; el operador se toma de la sesión autenticada. Camino a producción: proveedor de identidad externo (ADR-0008).
+- Ramas: trunk-based con pull request a `main`, merge commit o rebase, sin squash (ADR-0009).
 
 ## 5. Vista de bloques de construcción
-Orquestador (Go), servicio de emisión (C#), consola (Next.js), simuladores (Go), PostgreSQL. Estructura de código hexagonal por dominio.
+Orquestador (Go), servicio de emisión (C#), consola (Next.js), simuladores (Go), PostgreSQL. Estructura de código hexagonal ligera, organizada por dominio (ADR-0004). El servicio de emisión usa una versión mínima: un puerto hacia el emisor legado y su adaptador, sin capa de dominio propia.
 
 Los componentes de cada contenedor están en los diagramas C4 de nivel 3, en [Arquitectura](../architecture.md).
 
@@ -39,9 +44,9 @@ Objetivo en AWS, región us-east-1, Multi-AZ: ECS Fargate para orquestador, emis
 
 ## 8. Conceptos transversales
 - Correlation-id en todas las llamadas y registros.
-- Placa y documento cifrados, con hash para búsqueda y máscara para mostrar.
+- Placa y documento cifrados, con hash para búsqueda y máscara para mostrar (ADR-0007).
 - Webhooks con firma HMAC y rotación con doble secreto.
-- Auditoría de acciones del operador (`X-Operator`).
+- Auditoría de acciones del operador, con la identidad tomada de la sesión autenticada (ADR-0008).
 
 ## 9. Decisiones de arquitectura
 Ver el [índice de ADRs](../adr/README.md).
@@ -64,6 +69,8 @@ Ver el [índice de ADRs](../adr/README.md).
 ## 11. Riesgos y deuda técnica
 - Resultado desconocido del emisor tras un timeout: se resuelve consultando por `externalRef`.
 - Crecimiento futuro: pasar del outbox a SQS con un relay (ruta de crecimiento).
+- La autenticación propia de la consola no escala a muchos operadores ni ofrece doble factor; migrar a un proveedor de identidad externo antes de producción (ADR-0008).
+- `main` sin protección activada (P-25): depende de la disciplina de quien integra (ADR-0009).
 
 ## 12. Glosario
 
@@ -95,7 +102,7 @@ Ver el [índice de ADRs](../adr/README.md).
 - **Outbox:** tabla de mensajes pendientes escrita en la misma transacción que el cambio de estado.
 - **Relay del outbox:** proceso que lee los mensajes pendientes y los publica, al menos una vez.
 - **`SKIP LOCKED`:** opción de PostgreSQL (`FOR UPDATE SKIP LOCKED`) que salta las filas ya tomadas por otro proceso.
-- **DLQ (dead-letter queue):** cola de mensajes que agotaron sus reintentos.
+- **DLQ (dead-letter queue):** cola de mensajes que agotaron sus reintentos; aquí es una tabla en PostgreSQL.
 - **Circuit breaker:** corta las llamadas a un tercero que falla de forma sostenida y las reanuda cuando se recupera.
 - **Backoff:** espera creciente entre reintentos.
 - **Jitter:** variación aleatoria de esa espera para que los reintentos no coincidan.
@@ -114,7 +121,8 @@ Ver el [índice de ADRs](../adr/README.md).
 - **KMS:** servicio de AWS que administra las llaves de cifrado.
 - **WAF:** cortafuegos de aplicaciones web que filtra tráfico malicioso.
 - **Correlation-id:** identificador que acompaña una compra en todas las llamadas y registros.
-- **`X-Operator`:** cabecera que identifica al operador que ejecuta una acción, para auditarla.
+- **Sesión autenticada:** sesión de la consola abierta tras verificar usuario y credencial; de ahí sale el nombre del operador que se registra en cada acción.
+- **OIDC (OpenID Connect):** estándar para delegar el inicio de sesión en un proveedor de identidad externo; es el camino previsto a producción.
 
 ### Arquitectura y documentación
 - **arc42:** plantilla de 12 secciones para documentar arquitectura.
@@ -142,3 +150,4 @@ Ver el [índice de ADRs](../adr/README.md).
 - **MTTR:** tiempo medio de recuperación ante un fallo.
 - **Historia de usuario:** requisito escrito desde la perspectiva de quien lo usa.
 - **SemVer:** versionado semántico (mayor.menor.parche).
+- **Trunk-based:** estrategia de ramas cortas que se integran a una rama principal por pull request.

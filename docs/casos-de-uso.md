@@ -13,7 +13,7 @@ Estado: borrador. En la wiki cada caso de uso se enlaza a su historia de usuario
 | CU-05 | Emitir la póliza | Orquestador / servicio de emisión | Orden en ISSUED, o resultado tipado de error |
 | CU-06 | Reconciliar órdenes atascadas | Job interno | Estado real consultado al emisor por `externalRef` |
 | CU-07 | Consultar y filtrar órdenes | Operador | Lista y detalle con línea de tiempo |
-| CU-08 | Reintentar o marcar una orden | Operador | Acción auditada con `X-Operator` |
+| CU-08 | Reintentar o marcar una orden | Operador autenticado | Acción auditada con el operador de la sesión autenticada (ver ADR-0008) |
 | CU-09 | Inyectar caos en los simuladores | Equipo técnico | Fallos controlados con `POST /chaos` |
 | CU-10 | Solicitar borrado de datos personales | Titular / soporte | Solicitud registrada y ejecutada (habeas data) |
 
