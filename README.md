@@ -53,8 +53,8 @@ Estado: en construcción. Las partes pendientes están marcadas. La bitácora co
 
 | Herramienta | Para qué |
 |---|---|
-| Claude (chat y Claude Code) | Análisis del alcance, diseño de la arquitectura, borradores de ADR, arc42 y diagramas, estructura del repositorio, redacción de commits y PR, y revisión de coherencia entre documentos |
-| Claude con acceso a Azure DevOps | Crear y mantener el backlog, el plan y la wiki, y validar enlaces y estados |
+| Claude, en un único chat del proyecto DevCore | Análisis del alcance, diseño de la arquitectura, borradores de ADR, arc42 y diagramas, estructura del repositorio, redacción de commits y PR, y auditorías de la documentación |
+| Claude con acceso a Azure DevOps (desde ese mismo chat) | Crear y mantener el backlog, el plan y la wiki, y validar enlaces y estados |
 | Navegador integrado de Claude | Comprobar visualmente la wiki, los diagramas, GitHub y el tablero |
 
 Todo lo que genera la IA pasa por revisión antes de entrar: cada decisión de arquitectura la elige y la acepta una persona, y cada cambio llega por rama y pull request con CI en verde.
