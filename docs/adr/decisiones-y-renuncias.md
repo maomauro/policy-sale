@@ -9,7 +9,9 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 | Renuncia | Motivo y alcance |
 |---|---|
 | App móvil y notificaciones al cliente, incluido el prototipo React Native opcional | Fuera del alcance construido. Sí se entregan por documento el memorando de decisión de librería y las respuestas de arquitectura móvil (B3). |
-| Telemetría vehicular opcional (validar vehículo activo antes de cotizar) | No se construye. Se menciona como extensión en [arc42](../arc42/arc42.md): si la telemetría falla, se cotiza igual y la orden queda marcada como sin validar. |
+| Telemetría vehicular opcional (validar vehículo activo antes de cotizar) | No se construye. Se menciona como extensión en [arc42](../arc42/arc42.md): si se usara, quedaría aparte del camino crítico de la compra. |
+| Cancelación de órdenes por el cliente | No hay cancelación. Una orden en QUOTED o PAYMENT_PENDING que nadie completa vence por `valid_until` y pasa a FAILED. |
+| Interfaz de cliente final | El canal de venta es simulado; lo que se construye es la API y la consola del operador. |
 | Peajes y asistencias | Contexto de la plataforma; no se construyen. |
 | Datos y analítica | Contexto de la plataforma; no se construyen. |
 | SQS en esta versión | La cola es el outbox en PostgreSQL. Ruta de crecimiento: el relay publica en SQS ([ADR-0001](0001-outbox-en-postgresql.md)). |
@@ -24,6 +26,12 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 - El nombre de la solución es **policy-sale** (venta de póliza).
 - **FAILED:** la orden pasa a FAILED por pago rechazado o por cotización fallida. El estado vive en el orquestador; el simulador solo provoca la falla.
 - **Cotización:** se reintenta con backoff antes de pasar a FAILED (el cotizador falla cerca del 5 % y puede superar los 3 s).
+- **Quién crea las órdenes:** un canal de venta simulado (o las pruebas) llama a `POST /orders` y consulta con `GET /orders/{id}`; no hay interfaz de cliente.
+- **Pagos tardíos o contradictorios:** un aviso sobre una orden en estado final (FAILED, ISSUED, REFUND_REQUIRED, REFUNDED) no cambia el estado y se registra. Si llega un pago aprobado sobre una orden FAILED, la orden pasa a REFUND_REQUIRED; es la única transición permitida desde FAILED.
+- **Cierre del reverso:** al registrar el reverso manual (acción `mark-reversal`), la orden pasa de REFUND_REQUIRED a REFUNDED, con el operador y la fecha.
+- **Operadores:** un único perfil, cargado por semilla; sin alta desde la consola.
+- **Consola:** filtros por estado, fecha y placa o documento exactos; campos: id, estado, valor y fechas.
+- **Borrado de datos personales (CU-10):** solo diseño, con la tabla de solicitudes; no se construye endpoint ni pantalla.
 - **Vigencia:** `valid_until` se valida antes de crear el pago; si venció, FAILED. Un pago aprobado después de vencer igual se emite con el precio cotizado.
 - Diagramas as-is y to-be cerrados, con 13 hallazgos y sus soluciones. UML (casos de uso, estados, dominio y 5 secuencias) y C4 incluidos. Ver [Diagramas](../architecture.md).
 - **Ramas:** trunk-based, ramas cortas `tipo/descripcion-corta` y PR hacia `main` ([ADR-0009](0009-estrategia-de-ramas-y-de-integracion.md)). Ver [CONTRIBUTING.md](../../CONTRIBUTING.md).
@@ -43,7 +51,7 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 
 ### Resiliencia
 - **Reconciliación:** cubre órdenes atascadas en ISSUING (consulta al emisor por referencia) y en PAYMENT_PENDING (consulta del estado del pago en la pasarela).
-- **Tiempos:** el timeout hacia el emisor y el umbral de orden atascada quedan por encima de 8 s.
+- **Tiempos:** el timeout hacia el emisor se mide en segundos y queda por encima de 8 s; el umbral de orden atascada se mide en minutos y es el del SLO (30 minutos). Los reintentos y demás parámetros siguen pendientes (P-15).
 - **Primer cuello de botella:** el emisor legado; se detecta por la edad del mensaje más antiguo del outbox.
 
 ### Infraestructura y seguridad

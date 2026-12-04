@@ -28,7 +28,7 @@ Otras carpetas: `review/` (informe de code review), `lead/` (liderazgo técnico)
 - Hexagonal (puertos y adaptadores) con Screaming Architecture: carpetas por dominio de negocio y, dentro de cada uno, `domain/`, `application/`, `adapters/in/`, `adapters/out/`.
 - Dominios del orquestador: `orders`, `quoting`, `payments`, `issuing`, `reconciliation`, `operations`; transversales en `internal/platform/` (outbox, resiliencia, observabilidad, configuración).
 - El dominio no importa nada de `adapters/`. Las dependencias apuntan hacia el dominio.
-- Máquina de estados de la orden: CREATED → QUOTED → PAYMENT_PENDING → PAID → ISSUING → ISSUED, más FAILED y REFUND_REQUIRED. No hay reembolsos automáticos: una orden pagada que no se puede emitir pasa a REFUND_REQUIRED y la resuelve una persona.
+- Máquina de estados de la orden: CREATED → QUOTED → PAYMENT_PENDING → PAID → ISSUING → ISSUED, más FAILED, REFUND_REQUIRED y REFUNDED (cierre del reverso manual). No hay reembolsos automáticos: una orden pagada que no se puede emitir pasa a REFUND_REQUIRED y la resuelve una persona.
 - Patrones: idempotencia en `POST /orders` (`Idempotency-Key`), outbox en PostgreSQL con relay `FOR UPDATE SKIP LOCKED`, circuit breaker con backoff y jitter, DLQ, job de reconciliación.
 - Resultado desconocido del emisor tras un timeout: se resuelve consultando por `externalRef`.
 
