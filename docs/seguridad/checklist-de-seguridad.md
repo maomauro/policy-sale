@@ -13,7 +13,7 @@ Sección fija del proyecto, no opcional.
 - [ ] A06 Componentes vulnerables: análisis de dependencias en CI (pendiente: el CI aún no lo ejecuta; se agrega cuando haya código)
 - [ ] A07 Autenticación: autenticación mínima propia en la consola, con usuario y credencial verificada (ver ADR-0008). Camino a producción: proveedor de identidad externo
 - [ ] A08 Integridad: webhooks con firma HMAC
-- [ ] A09 Registro y monitoreo: correlation-id y alertas por SLO
+- [ ] A09 Registro y monitoreo: correlation-id y alertas por SLO (diseño de las alertas en [Operación en AWS](../operacion/operacion-en-aws.md))
 - [ ] A10 SSRF: llamadas salientes solo a destinos configurados
 
 Ningún ítem está marcado: no hay código que lo evidencie. La forma de comprobar cada uno está en la [estrategia de pruebas](../calidad/estrategia-de-pruebas.md).
@@ -22,4 +22,4 @@ Ningún ítem está marcado: no hay código que lo evidencie. La forma de compro
 Secrets Manager, rotación con doble secreto para HMAC, rotación anual de claves KMS, rotación gestionada de credenciales de RDS. Ningún secreto en el repositorio. Variables, origen y rotación: ver [Secretos y configuración](secretos-y-configuracion.md).
 
 ## Datos personales
-Ley 1581 de 2012: registro de solicitudes de borrado y aplicación sobre la base de datos y sus copias de seguridad.
+Ley 1581 de 2012: registro de solicitudes de borrado y aplicación sobre la base de datos y sus copias de seguridad. Diseño del flujo, plazo de 15 días hábiles y manejo de los respaldos: ver [Operación en AWS](../operacion/operacion-en-aws.md), sección 4.
