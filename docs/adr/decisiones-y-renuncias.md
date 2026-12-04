@@ -15,6 +15,7 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 | SQS en esta versión | La cola es el outbox en PostgreSQL. Ruta de crecimiento: el relay publica en SQS ([ADR-0001](0001-outbox-en-postgresql.md)). |
 | Reembolsos automáticos | Una orden pagada que no se puede emitir pasa a REFUND_REQUIRED y la resuelve una persona ([ADR-0003](0003-sin-reembolsos-automaticos.md)). |
 | Redis o caché | Innecesario para el pico de 50 rps ([ADR-0001](0001-outbox-en-postgresql.md)). |
+| Proveedor de identidad externo (OIDC) para la consola | Se deja como camino a producción; ahora se usa autenticación mínima propia ([ADR-0008](0008-autenticacion-de-la-consola.md)). |
 
 ## Decisiones tomadas
 
@@ -24,11 +25,11 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 - **Cotización:** se reintenta con backoff antes de pasar a FAILED (el cotizador falla cerca del 5 % y puede superar los 3 s).
 - **Vigencia:** `valid_until` se valida antes de crear el pago; si venció, FAILED. Un pago aprobado después de vencer igual se emite con el precio cotizado.
 - Diagramas as-is y to-be cerrados, con 13 hallazgos y sus soluciones. UML (casos de uso, estados, dominio y 5 secuencias) y C4 incluidos. Ver [Diagramas](../architecture.md).
-- **Ramas:** trunk-based, ramas cortas `tipo/descripcion-corta` y PR hacia `main`. Ver [CONTRIBUTING.md](../../CONTRIBUTING.md).
+- **Ramas:** trunk-based, ramas cortas `tipo/descripcion-corta` y PR hacia `main` ([ADR-0009](0009-estrategia-de-ramas-y-de-integracion.md)). Ver [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ### API y consola
 - **Estado hacia el cliente:** `GET /orders/{id}`; la consola se actualiza por SSE.
-- **Operador:** usuario simple enviado en la cabecera `X-Operator` y guardado en `OPS_ACTIONS.operator`; sin login ni tabla de usuarios.
+- **Operador:** se autentica con usuario y credencial; el nombre se toma de la sesión autenticada y se guarda en `OPS_ACTIONS.operator`. La cabecera `X-Operator` ya no es fuente de identidad ([ADR-0008](0008-autenticacion-de-la-consola.md)).
 - **Acciones del operador:** `POST /orders/{id}/actions` (propuesta).
 - **Control del caos:** `POST /chaos` en el simulador. Permite activar caída del emisor, «timeout pero sí emitió», porcentaje de duplicados, pago rechazado y cotización fallida.
 - **Simulador:** en Go.
@@ -54,4 +55,5 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 ## Pendiente
 
 - Estimación de costo de AWS, como total anual y con precios oficiales.
-- Parámetros del job de reconciliación (intervalo, umbrales y reintentos): sin definir.
+- Parámetros del job de reconciliación (intervalo, umbrales y reintentos): sin definir (P-15).
+- Protección de `main` en GitHub (P-25).
