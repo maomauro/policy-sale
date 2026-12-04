@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Requiere `output: "standalone"` en next.config.
-ARG NODE_VERSION=24
+ARG NODE_VERSION=26
 
 FROM node:${NODE_VERSION}-alpine AS deps
 WORKDIR /app

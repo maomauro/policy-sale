@@ -14,6 +14,7 @@ Objetivos de calidad prioritarios: consistencia de las órdenes, resiliencia ant
 - La pasarela responde 202 y confirma por webhook firmado, con duplicados y fuera de orden.
 - Datos personales sujetos a la Ley 1581 de 2012 (habeas data).
 - Una sola base de datos (PostgreSQL); sin Redis ni caché por decisión (ADR-0001).
+- Versiones base, revisadas el 4 dic 2026: Go 1.27, .NET 10 (LTS), Node 26 (LTS) y PostgreSQL 17. Se actualizan en los Dockerfile, el `docker-compose.yml` y el CI.
 
 ## 3. Contexto y alcance
 Ver los diagramas C4 de contexto y contenedores en [Arquitectura](../architecture.md).
