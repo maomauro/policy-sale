@@ -1,6 +1,6 @@
 # Decisiones y renuncias
 
-> Fuente: wiki del proyecto, página `/Decisiones/Decisiones-y-renuncias`. Sincronizado el 2026-12-03. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Decisiones/Decisiones-y-renuncias`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se recorta alcance funcional, no calidad: priorizar bien vale más que entregar todo a medias. Las decisiones de arquitectura de mayor peso tienen su propio [ADR](README.md).
 
@@ -16,6 +16,7 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 | Reembolsos automáticos | Una orden pagada que no se puede emitir pasa a REFUND_REQUIRED y la resuelve una persona ([ADR-0003](0003-sin-reembolsos-automaticos.md)). |
 | Redis o caché | Innecesario para el pico de 50 rps ([ADR-0001](0001-outbox-en-postgresql.md)). |
 | Proveedor de identidad externo (OIDC) para la consola | Se deja como camino a producción; ahora se usa autenticación mínima propia ([ADR-0008](0008-autenticacion-de-la-consola.md)). |
+| Protección de la rama `main` en GitHub | GitHub no aplica reglas de protección en repositorios privados de cuentas gratuitas. La disciplina la pone quien integra: todo cambio por rama y PR con CI en verde. Se activa si el repositorio pasa a público o a un plan de pago, o si se suma más gente. Ver [CONTRIBUTING.md](../../CONTRIBUTING.md). |
 
 ## Decisiones tomadas
 
@@ -56,4 +57,3 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 
 - Estimación de costo de AWS, como total anual y con precios oficiales.
 - Parámetros del job de reconciliación (intervalo, umbrales y reintentos): sin definir (P-15).
-- Protección de `main` en GitHub (P-25).
