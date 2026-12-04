@@ -15,7 +15,7 @@ Estrategia: trunk-based ligero. `main` siempre estable; sin `develop` ni `releas
 
 ## Commits
 
-[Conventional Commits](https://www.conventionalcommits.org/) en español: `tipo(alcance): resumen en imperativo`, hasta 72 caracteres y sin punto final. Tipos: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `build`. Un cambio lógico por commit.
+[Conventional Commits](https://www.conventionalcommits.org/) en español: `tipo(alcance): resumen en imperativo`, hasta 72 caracteres y sin punto final. Tipos: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`, `build`. Un cambio lógico por commit. Pie `AB#id`: obligatorio si el commit implementa o cierra una historia del tablero; opcional en cambios de proceso o documentación general.
 
 ```
 feat(orders): agrega idempotencia en POST /orders
@@ -37,10 +37,10 @@ SemVer (`MAJOR.MINOR.PATCH`) con tags sobre `main`. Los cambios relevantes se re
 
 - Cumple todos sus criterios de aceptación.
 - Tiene pruebas automatizadas que pasan, con cobertura en las reglas críticas.
-- Linter y análisis estático sin errores.
+- Linter y análisis estático sin errores. Cómo se verifica hoy cada punto: `docs/calidad/estrategia-de-pruebas.md`.
 - El pipeline de CI está en verde.
 - Sin secretos en el código y con las revisiones de seguridad aplicables.
-- Documentación actualizada (arc42, ADR o README según corresponda); si cambia la arquitectura, se actualiza primero la wiki y se sincroniza `docs/`.
+- Documentación actualizada (arc42, ADR o README según corresponda); la wiki es la fuente única: se edita primero y se copia a `docs/` en el mismo PR.
 - Revisada mediante pull request.
 
 ## Decisiones de arquitectura

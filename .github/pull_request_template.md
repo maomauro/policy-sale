@@ -4,7 +4,7 @@
 
 ## Por qué
 
-<!-- Historia, tarea o decisión que lo origina. Referencia a Azure Boards cuando aplique (AB#id). -->
+<!-- Historia, tarea o decisión que lo origina. Referencia a Azure Boards (AB#id): obligatoria si el cambio implementa o cierra una historia. -->
 
 ## Cómo probarlo
 
