@@ -1,6 +1,6 @@
 # ADR-0003: Sin reembolsos automáticos
 
-> Fuente: wiki del proyecto, página `/Decisiones/ADR-0003-Sin-reembolsos-automaticos`. Sincronizado el 2026-12-03. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Decisiones/ADR-0003-Sin-reembolsos-automaticos`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
 
 **Estado:** Aceptada · **Fecha:** 3 dic 2026 · **Responsable:** Edgar Mauricio Cifuentes Acosta
 
@@ -16,7 +16,7 @@ Una orden puede quedar **pagada pero sin póliza confirmada**. Ocurre, por ejemp
 | **C. Marcar la orden y decide un operador** | Se evita el error más costoso; queda evidencia y responsable de la decisión | Requiere intervención humana y puede tardar |
 
 ## Decisión
-Opción C. Si el pago fue aprobado y la emisión falla de forma definitiva, la orden pasa al estado **REFUND_REQUIRED** (reembolso requerido). Un operador revisa la evidencia, consulta al emisor si la póliza existe y decide. Cada decisión queda registrada con quién la tomó y cuándo (**auditoría**). El sistema nunca devuelve dinero por sí solo.
+Opción C. Si el pago fue aprobado y la emisión falla de forma definitiva, la orden pasa al estado **REFUND_REQUIRED** (reembolso requerido). Un operador revisa la evidencia, consulta al emisor si la póliza existe y decide. Cada decisión queda registrada con quién la tomó y cuándo (**auditoría**). El sistema nunca devuelve dinero por sí solo. Cuando el operador registra el reverso manual, la orden pasa a **REFUNDED**.
 
 ## Consecuencias
 - **Buenas:** se evita reembolsar una póliza que sí se emitió. Hay trazabilidad de cada decisión. La orden queda visible para operaciones.

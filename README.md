@@ -91,6 +91,7 @@ Si falta tiempo se recorta alcance funcional, no calidad. El registro completo e
 |---|---|
 | App móvil y notificaciones al cliente (prototipo opcional) | Fuera del alcance construido; se entregan por documento las decisiones de arquitectura móvil |
 | Telemetría vehicular opcional | No se construye; si se usara, quedaría fuera del camino crítico de la compra |
+| Cancelación de órdenes y interfaz de cliente final | No hay cancelación: las órdenes sin completar vencen por `valid_until`. El canal de venta es simulado |
 | Peajes, asistencias y analítica | Son contexto de la plataforma, no parte de la solución |
 | Cola SQS | La cola es una tabla outbox en PostgreSQL; basta para el pico de 50 rps y deja una ruta de crecimiento |
 | Redis o caché | Innecesario a esta escala |

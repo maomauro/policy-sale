@@ -28,7 +28,7 @@ policy-sale orquesta la venta de una póliza. Habla con dos actores y tres terce
 Los contratos de cada interfaz están en [Contratos de API](../api/contratos.md). Los diagramas C4 de contexto y contenedores están en [Arquitectura](../architecture.md).
 
 ## 4. Estrategia de solución
-- Orquestador con máquina de estados explícita: CREATED → QUOTED → PAYMENT_PENDING → PAID → ISSUING → ISSUED, más FAILED y REFUND_REQUIRED.
+- Orquestador con máquina de estados explícita: CREATED → QUOTED → PAYMENT_PENDING → PAID → ISSUING → ISSUED, más FAILED, REFUND_REQUIRED y REFUNDED (cierre del reverso manual).
 - Regla de asignación de lenguaje: Go orquesta y es la única fuente de las reglas de dominio; C# solo traduce, valida y normaliza frente al emisor legado (ADR-0002).
 - Estilo del código: hexagonal aplicada de forma ligera, con puertos solo en las fronteras reales y carpetas por dominio (ADR-0004).
 - Idempotencia en todas las fronteras: `Idempotency-Key` en `POST /orders`, deduplicación de webhooks y consulta al emisor por referencia antes de reintentar (ADR-0006).
@@ -54,7 +54,7 @@ Escenarios documentados en las secuencias (ver [Arquitectura](../architecture.md
 | Webhook duplicado, inválido o fuera de orden (8b) | Firma inválida: 401 o 400. Duplicado: 200 sin cambios. Fuera de orden: se guarda y se reaplica |
 | Timeout pero sí emitió (8c) | El timeout da ResultadoDesconocido; se consulta por referencia y no se reemite; la reconciliación cubre lo que siga atascado |
 | Emisor caído y circuit breaker (8d) | Tras N fallos se abre el breaker y el mensaje queda en cola; si se agotan los reintentos: DLQ y REFUND_REQUIRED |
-| Operador resuelve una orden (8e) | Filtra REFUND_REQUIRED, reintenta o marca para reverso, con confirmación y registro del operador |
+| Operador resuelve una orden (8e) | Filtra REFUND_REQUIRED, reintenta o registra el reverso (la orden pasa a REFUNDED), con confirmación y registro del operador |
 
 ## 7. Vista de despliegue
 Objetivo en AWS, región us-east-1, Multi-AZ: ECS Fargate para orquestador, emisión y consola; RDS PostgreSQL Multi-AZ cifrado con KMS; ALB con WAF; servicio de emisión privado; Secrets Manager.
@@ -130,6 +130,7 @@ Quién recibe las alertas y cómo se notifica: por definir; depende de la operac
 - **ISSUED:** póliza emitida y registrada.
 - **FAILED:** orden terminada sin éxito (cotización fallida o vencida, o pago rechazado).
 - **REFUND_REQUIRED:** orden pagada que no se pudo emitir; una persona decide el reverso.
+- **REFUNDED:** estado final tras registrar el reverso manual.
 
 ### Resiliencia e integración
 - **Idempotencia:** repetir la misma petición produce el mismo resultado, sin duplicar efectos.
@@ -143,7 +144,7 @@ Quién recibe las alertas y cómo se notifica: por definir; depende de la operac
 - **Backoff:** espera creciente entre reintentos.
 - **Jitter:** variación aleatoria de esa espera para que los reintentos no coincidan.
 - **Timeout:** tiempo máximo de espera de una llamada. Tras un timeout el resultado es desconocido: pudo haberse emitido.
-- **Reconciliación:** job periódico que consulta el estado real de las órdenes atascadas más de N minutos.
+- **Reconciliación:** job periódico que consulta el estado real de las órdenes atascadas más de 30 minutos (el umbral del SLO).
 - **`externalRef`:** identificador de la orden enviado al emisor para poder consultarla después.
 - **ACL (capa anticorrupción):** capa que traduce entre nuestro contrato limpio y el contrato del emisor legado.
 - **Resultado tipado:** respuesta del servicio de emisión con un tipo explícito: Emitida, ErrorDeNegocio, ErrorTécnico o ResultadoDesconocido.
