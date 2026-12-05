@@ -10,7 +10,7 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 |---|---|
 | App móvil y notificaciones al cliente, incluido el prototipo React Native opcional | Fuera del alcance construido. Sí se entregan por documento el memorando de decisión de librería y las respuestas de arquitectura móvil (B3). |
 | Telemetría vehicular opcional (validar vehículo activo antes de cotizar) | No se construye. Se menciona como extensión en [arc42](../arc42/arc42.md): si se usara, quedaría aparte del camino crítico de la compra. |
-| Cancelación de órdenes por el cliente | No hay cancelación. Una orden en QUOTED o PAYMENT_PENDING que nadie completa vence por `valid_until` y pasa a FAILED. |
+| Cancelación de órdenes por el cliente | No hay cancelación. Una orden en QUOTED cuya cotización vence (`valid_until`, 30 días) sin que se cree el pago pasa a FAILED. Una orden en PAYMENT_PENDING no vence por `valid_until`: espera el resultado de la pasarela y, si se atasca, la reconciliación la consulta. Quien quiera decidir después, recotiza con una orden nueva. |
 | Interfaz de cliente final | El canal de venta es simulado; lo que se construye es la API y la consola del operador. |
 | Peajes y asistencias | Contexto de la plataforma; no se construyen. |
 | Datos y analítica | Contexto de la plataforma; no se construyen. |
@@ -25,15 +25,16 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 
 ### Producto y proceso
 - El nombre de la solución es **policy-sale** (venta de póliza).
-- **FAILED:** la orden pasa a FAILED por pago rechazado o por cotización fallida. El estado vive en el orquestador; el simulador solo provoca la falla.
+- **FAILED:** la orden pasa a FAILED por pago rechazado o por cotización fallida o vencida. El estado vive en el orquestador; el simulador solo provoca la falla.
 - **Cotización:** se reintenta con backoff antes de pasar a FAILED (el cotizador falla cerca del 5 % y puede superar los 3 s).
 - **Quién crea las órdenes:** un canal de venta simulado (o las pruebas) llama a `POST /orders` y consulta con `GET /orders/{id}`; no hay interfaz de cliente.
+- **Flujo automático** (decidido el 5 dic 2026): `POST /orders` cotiza y crea el pago de una vez; no hay un paso en el que el cliente decida después. El enunciado define así el flujo y no pide cancelación ni espera de decisión.
 - **Pagos tardíos o contradictorios:** un aviso sobre una orden en estado final (FAILED, ISSUED, REFUND_REQUIRED, REFUNDED) no cambia el estado y se registra. Si llega un pago aprobado sobre una orden FAILED, la orden pasa a REFUND_REQUIRED; es la única transición permitida desde FAILED.
 - **Cierre del reverso:** al registrar el reverso manual (acción `mark-reversal`), la orden pasa de REFUND_REQUIRED a REFUNDED, con el operador y la fecha.
 - **Operadores:** un único perfil, cargado por semilla; sin alta desde la consola.
 - **Consola:** filtros por estado, fecha y placa o documento exactos; campos: id, estado, valor y fechas.
 - **Borrado de datos personales (CU-10):** solo diseño, con la tabla de solicitudes `DELETION_REQUESTS` (ya en el [modelo de datos](../datos/modelo-de-datos.md)); no se construye endpoint ni pantalla.
-- **Vigencia:** `valid_until` se valida antes de crear el pago; si venció, FAILED. Un pago aprobado después de vencer igual se emite con el precio cotizado.
+- **Vigencia** (decidido el 5 dic 2026): el cotizador devuelve `validUntil` y el simulador lo fija a 30 días calendario (valor configurable). `valid_until` se valida solo antes de crear el pago; si venció, FAILED, y una cotización vencida no se reutiliza: se recotiza con una orden nueva. Un pago creado dentro de la vigencia y aprobado después igual se emite con el precio cotizado.
 - Diagramas as-is y to-be cerrados, con 13 hallazgos y sus soluciones. UML (casos de uso, estados, dominio y 5 secuencias) y C4 incluidos. Ver [Diagramas](../architecture.md).
 - **Ramas:** trunk-based, ramas cortas `tipo/descripcion-corta` y PR hacia `main` ([ADR-0009](0009-estrategia-de-ramas-y-de-integracion.md)). Ver [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
