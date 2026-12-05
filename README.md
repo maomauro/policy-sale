@@ -47,7 +47,7 @@ Pendiente.
 
 ## 6. Reporte de IA
 
-Estado: en construcción. Las partes pendientes están marcadas. La bitácora completa de uso, con lo que se aceptó, cambió y descartó en cada caso, está en el registro de IA de la wiki del proyecto y se resume aquí.
+La bitácora completa de uso, con lo que se aceptó, cambió y descartó en cada caso, está en el registro de IA de la wiki del proyecto y se resume aquí.
 
 ### 6.1 Herramientas usadas y para qué
 
@@ -61,7 +61,20 @@ Todo lo que genera la IA pasa por revisión antes de entrar: cada decisión de a
 
 ### 6.2 Bitácora de prompts
 
-Pendiente.
+Los prompts que más pesaron en el proyecto, con lo que se aceptó, cambió o descartó en cada caso. El registro completo (una entrada por tema, con cómo se verificó cada una) está en la wiki, página Registro de IA.
+
+| Fecha | Qué se pidió | Qué se aceptó, cambió o descartó |
+|---|---|---|
+| 1 a 2 dic | Analizar el documento de la evaluación: qué se desarrolla y qué se entrega | **Aceptado:** el mapa de bloques B1 a B6 y la separación entre lo que se construye y el contexto. **Descartado:** los extras que propuso la IA (página pública de documentación, login, despliegue en el VPS, Swagger o Postman, pruebas e2e) |
+| 1 a 2 dic | Un diagrama de arquitectura de la solución | **Aceptado:** orquestador en Go, servicio de emisión en C#, consola en Next.js, simulador y PostgreSQL. **Cambiado:** el despliegue en el VPS pasó a ser un extra fuera del alcance |
+| 1 a 2 dic | El modelo entidad-relación | **Cambiado:** la IA detectó que guardar solo el hash de placa y documento rompe los reintentos y la reconciliación, y propuso guardarlos cifrados, con hash para búsqueda y versión enmascarada. Edgar lo confirmó ([ADR-0007](docs/adr/0007-proteccion-de-placa-y-documento.md)) |
+| 2 dic | El proceso en BPMN y los diagramas en draw.io | **Cambiado:** la IA entendió FAILED como pago rechazado; Edgar lo amplió a pago rechazado o cotización fallida |
+| 3 dic | Construir los ADR 0001 a 0009 uno por uno, con opciones, pros y contras, decisión, consecuencias y criterios de reversión | **Aceptado:** las opciones y recomendaciones de la IA, con la elección y el estado de cada ADR a cargo de Edgar. **Cambiado:** Edgar corrigió el enfoque varias veces (títulos neutros hasta decidir, tres opciones realmente distintas en el ADR de estilo de código, borradores más cortos) |
+| 4 dic | Cuatro auditorías de la documentación con prompts de rol: arquitecto de software senior, líder técnico, Product Owner y auditor independiente | **Aceptado:** la mayoría de los hallazgos, aplicados cada uno en su rama y pull request. **Descartado:** el documento de "primer día" y la comprobación automática entre la wiki y `docs/` |
+| 4 dic | Revisar si se protege `main` (P-25) | **Aceptado:** no aplica con el plan actual, porque GitHub no aplica las reglas en repositorios privados de cuentas gratuitas; se cerró con criterio de reversión |
+| 4 dic | Revisar las versiones base de los contenedores con las páginas oficiales | **Aceptado:** Go 1.27, .NET 10, Node 26 y PostgreSQL 17; se actualizaron los Dockerfile y el CI |
+
+Los cuatro prompts de auditoría los escribió Edgar y siguen la misma estructura: rol, contexto, tarea, restricciones y formato de salida. Las restricciones son parte del prompt, por ejemplo "no inventes métricas, fechas ni autores" y "separa vacío real de decisión razonable". El texto literal de cada uno está en la wiki, página Auditorías de IA.
 
 ### 6.3 La alucinación
 
@@ -75,11 +88,34 @@ La lección común: la IA da por verificado lo que solo comprobó por texto. Por
 
 ### 6.4 IA aplicada al code review
 
-Pendiente.
+Hoy no hay código de servicios, así que la IA se aplicó a revisar la documentación y el repositorio. De ese uso sale el método que se seguirá con el código.
+
+**Lo que se hizo (4 dic).** Cuatro auditorías, cada una con un prompt de rol propio:
+
+- **Sin inventar.** Cada prompt prohíbe inventar datos y obliga a separar el vacío real de la decisión razonable.
+- **Con límites declarados.** Cada auditoría dice qué leyó y qué no pudo verificar (el contenido de los diagramas, el estado de Azure Boards, las ejecuciones de GitHub Actions). Esos puntos quedaron en una lista aparte, para comprobarlos a mano.
+- **Contra los hechos.** En la auditoría de proceso, la IA señaló que el prompt suponía un equipo de 4 personas y el proyecto lo hace una; evaluó contra el historial real de git (28 commits, 7 merges) y no contra el supuesto.
+- **Con hallazgos útiles.** Entre otros, detectó que el ADR-0009 conservaba el texto de una decisión ya cerrada (P-25), en la wiki y en `docs/`. Se corrigió.
+- **Como propuestas.** Los hallazgos no se aplican solos: Edgar los acepta, cambia o descarta. Cada auditoría se aplicó en su propia rama y pull request, con merge commit y CI en verde.
+
+**Cómo se aplicará al código.** Definido, sin código todavía que revisar:
+
+1. Autorrevisión con la checklist de la plantilla de pull request.
+2. Antes de abrir el pull request, la IA revisa el diff y reporta hallazgos con archivo y línea. No modifica el código por su cuenta.
+3. Cada hallazgo se verifica ejecutando algo (prueba, linter o CI), no solo leyéndolo. Es la lección de 6.3.
+4. Una persona decide qué se aplica. Lo aplicado y lo descartado queda en la descripción del pull request y, si cambia una decisión, en un ADR.
+5. La revisión de la IA no reemplaza al CI en verde ni a la revisión por pull request de la Definition of Done.
 
 ### 6.5 Política de uso de IA para el equipo
 
-Pendiente.
+1. **Se usa y se documenta.** Todo uso relevante queda en el registro de IA, con lo aceptado, cambiado y descartado, mientras se trabaja y no al final.
+2. **Se entrega solo lo que se puede explicar.** Quien firma un cambio debe poder defenderlo. Si no puede justificar una línea, se borra.
+3. **La persona decide.** La IA propone opciones y recomendaciones. Las decisiones de arquitectura las elige y las acepta una persona, y quedan en un ADR con sus criterios de reversión.
+4. **Se verifica por la vía de quien lo va a usar.** Abrir el enlace, mirar el tablero, correr el CI. La IA da por verificado lo que solo comprobó por texto (ver 6.3).
+5. **Todo cambio entra por rama y pull request con CI en verde.** Los commits son descriptivos, llevan la atribución de IA en el pie (`Co-Authored-By` y `Claude-Session`) y `AB#id` cuando cierran una historia.
+6. **Datos que no se comparten con la IA.** Secretos y credenciales, datos personales reales (placa, documento) y el contenido confidencial de la evaluación. En los prompts y en los ejemplos se usan datos ficticios.
+7. **La salida de la IA es una propuesta hasta que se aplica.** Las auditorías y revisiones guardan su prompt literal y el estado de cada hallazgo.
+8. **Cada entrada del registro la confirma quien la firma.** La pregunta "¿Puedo explicarlo?" se responde por entrada; si la respuesta es no, la entrada se borra.
 
 ## 7. Decisiones y renuncias
 
