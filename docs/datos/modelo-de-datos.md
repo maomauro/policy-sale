@@ -4,7 +4,7 @@
 
 Base PostgreSQL del orquestador. El servicio de emisión no tiene base de datos propia. El diagrama entidad-relación está en la página 3 del archivo `.drawio` de diagramas; este texto lo resume y fija las reglas.
 
-> Nota (5 dic 2026): las columnas marcadas como *nueva* son decisiones de esta fecha. El diagrama entidad-relación (página 3) se actualiza en un cambio aparte; hasta entonces, este texto es el que manda.
+> Nota (5 dic 2026): las columnas marcadas como *nueva* son decisiones de esta fecha. El diagrama entidad-relación (página 3) ya las incluye y coincide con este texto.
 
 ## Tablas
 La lista de columnas resume las columnas clave. Además, las tablas que cambian de estado llevan `created_at` y `updated_at`, y las inmutables solo `created_at`.
