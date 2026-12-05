@@ -13,7 +13,7 @@
 | [ADR-0007](0007-proteccion-de-placa-y-documento.md) | Protección de la placa y el documento del cliente | Aceptada |
 | [ADR-0008](0008-autenticacion-de-la-consola.md) | Autenticación de la consola de operaciones | Aceptada |
 | [ADR-0009](0009-estrategia-de-ramas-y-de-integracion.md) | Estrategia de ramas y de integración en Git | Aceptada |
-| [ADR-0010](0010-canal-de-actualizacion-de-la-consola.md) | Canal de actualización de la consola | Propuesta |
+| [ADR-0010](0010-canal-de-actualizacion-de-la-consola.md) | Canal de actualización de la consola | Aceptada |
 
 Formato de cada ADR: título, estado, fecha y responsable, contexto, opciones consideradas (con pros y contras), decisión, consecuencias (buenas y malas) y criterios de reversión.
 

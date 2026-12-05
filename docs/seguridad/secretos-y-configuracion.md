@@ -34,12 +34,12 @@ Notas:
 - **Webhook:** poner el secreto nuevo en `WEBHOOK_SECRET_CURRENT`, pasar el anterior a `WEBHOOK_SECRET_PREVIOUS`, aceptar ambos durante la transición y retirar el anterior.
 - **KMS:** rotación anual de la llave.
 - **RDS:** rotación gestionada de las credenciales.
-- **`SEARCH_HASH_KEY`:** rotarla invalida los hashes guardados (`plate_hash`, `document_hash`, `customer_ref`) y la búsqueda por valor exacto dejaría de encontrar órdenes. Procedimiento de recálculo: sin definir.
+- **`SEARCH_HASH_KEY`** (decidido el 4 dic 2026): rotarla invalida los hashes guardados (`plate_hash`, `document_hash`, `customer_ref`) y la búsqueda por valor exacto dejaría de encontrar órdenes. **Mientras no exista el procedimiento de recálculo, la llave no se rota.** El procedimiento será: recorrer las órdenes en lotes, descifrar placa y documento con la llave de cifrado de campo y recalcular los tres hashes con la llave nueva. También hay que recalcular `DELETION_REQUESTS.document_hash`, o el borrado no podrá reaplicarse tras restaurar un respaldo. Se implementa cuando haya código.
 
 ## Qué entra en `.env.example`
 Solo nombres de variables, con valor vacío o un valor no sensible. Los valores reales no se suben. Para generar uno aleatorio en local: `openssl rand -base64 32`.
 
 ## Pendiente
 - Conectar las variables propuestas en `docker-compose.yml` cuando exista código que las lea (P-12).
-- Procedimiento de rotación de `SEARCH_HASH_KEY`.
+- Implementar el procedimiento de recálculo de hashes de `SEARCH_HASH_KEY` antes de la primera rotación.
 - Confirmar los nombres definitivos al implementar.
