@@ -1,6 +1,6 @@
 # Secretos y configuración
 
-> Fuente: wiki del proyecto, página `/Seguridad/Secretos-y-configuracion`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Seguridad/Secretos-y-configuracion`. Sincronizado el 2026-12-05. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Cómo se manejan los secretos y la configuración de policy-sale, en local y en AWS. Las variables marcadas como *propuesto* aún no existen en el código; sus nombres se confirman al implementar los servicios.
 
@@ -24,6 +24,7 @@ Cómo se manejan los secretos y la configuración de policy-sale, en local y en 
 | `SEARCH_HASH_KEY` | orquestador | Sí | `.env` | Secrets Manager | Propuesto (ADR-0007) |
 | `CONSOLE_SESSION_SECRET` | consola | Sí | `.env` | Secrets Manager | Propuesto (ADR-0008) |
 | `SEED_OPERATOR_USERNAME`, `SEED_OPERATOR_PASSWORD` | orquestador | Sí (la contraseña) | `.env`, solo local | No aplica: en AWS no se siembra operador | Propuesto (ADR-0008) |
+| Clave de API del canal de venta (nombre por definir) | orquestador | Sí | `.env` | Secrets Manager | Propuesto (decidido el 5 dic 2026, [Contratos de API](../api/contratos.md)) |
 
 Notas:
 - `SEARCH_HASH_KEY` es la clave del HMAC que produce `plate_hash`, `document_hash` y `customer_ref`. Es distinta de la llave de cifrado.
@@ -34,6 +35,7 @@ Notas:
 - **Webhook:** poner el secreto nuevo en `WEBHOOK_SECRET_CURRENT`, pasar el anterior a `WEBHOOK_SECRET_PREVIOUS`, aceptar ambos durante la transición y retirar el anterior.
 - **KMS:** rotación anual de la llave.
 - **RDS:** rotación gestionada de las credenciales.
+- **Clave de API del canal de venta:** procedimiento de rotación por definir al implementar.
 - **`SEARCH_HASH_KEY`** (decidido el 4 dic 2026): rotarla invalida los hashes guardados (`plate_hash`, `document_hash`, `customer_ref`) y la búsqueda por valor exacto dejaría de encontrar órdenes. **Mientras no exista el procedimiento de recálculo, la llave no se rota.** El procedimiento será: recorrer las órdenes en lotes, descifrar placa y documento con la llave de cifrado de campo y recalcular los tres hashes con la llave nueva. También hay que recalcular `DELETION_REQUESTS.document_hash`, o el borrado no podrá reaplicarse tras restaurar un respaldo. Se implementa cuando haya código.
 
 ## Qué entra en `.env.example`
@@ -42,4 +44,4 @@ Solo nombres de variables, con valor vacío o un valor no sensible. Los valores 
 ## Pendiente
 - Conectar las variables propuestas en `docker-compose.yml` cuando exista código que las lea (P-12).
 - Implementar el procedimiento de recálculo de hashes de `SEARCH_HASH_KEY` antes de la primera rotación.
-- Confirmar los nombres definitivos al implementar.
+- Confirmar los nombres definitivos al implementar, incluido el de la clave de API del canal de venta.
