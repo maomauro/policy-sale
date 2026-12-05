@@ -1,6 +1,6 @@
 # Estrategia de pruebas
 
-> Fuente: wiki del proyecto, página `/Proceso/Estrategia-de-pruebas`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Proceso/Estrategia-de-pruebas`. Sincronizado el 2026-12-05. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Estado: borrador. Aún no hay código de servicios, por eso las carpetas `tests/chaos`, `tests/contract` y `tests/e2e` están vacías. Este documento define qué se prueba y cómo se comprueba el DoD cuando lleguen los servicios.
 
@@ -18,9 +18,9 @@ Cada fila debe tener al menos una prueba cuyo nombre incluya su identificador (R
 
 | ID | Regla | Fuente | Nivel |
 |---|---|---|---|
-| RC-01 | Misma `Idempotency-Key` devuelve el resultado guardado y no crea otra orden | ADR-0006 | Integración, e2e |
+| RC-01 | Misma `Idempotency-Key` con el mismo cuerpo devuelve `202` con el estado actual de la orden y no crea otra, también si la primera solicitud sigue en curso | ADR-0006 | Integración, e2e |
 | RC-02 | Un webhook duplicado no cambia el estado | ADR-0006, secuencia 8b | Unitaria, contrato |
-| RC-03 | Un webhook fuera de orden se guarda y se reaplica al llegar a PAYMENT_PENDING | Secuencia 8b | Unitaria, caos |
+| RC-03 | Un webhook fuera de orden (la orden sigue en QUOTED) se guarda, ligado a su orden, y se reaplica al llegar a PAYMENT_PENDING | ADR-0011, secuencia 8b | Unitaria, caos |
 | RC-04 | Firma o formato inválidos no cambian la orden (`401` o `400`) | Secuencia 8b | Contrato |
 | RC-05 | Un timeout del emisor no reemite: se consulta por `externalRef` antes de reintentar | ADR-0005, secuencia 8c | Caos, contrato |
 | RC-06 | El circuit breaker se abre tras fallos repetidos y se cierra al recuperarse el emisor | Secuencia 8d | Caos |
@@ -30,8 +30,14 @@ Cada fila debe tener al menos una prueba cuyo nombre incluya su identificador (R
 | RC-10 | Placa y documento no aparecen en claro en logs ni en respuestas | ADR-0007 | Unitaria, e2e |
 | RC-11 | El operador registrado sale de la sesión, no de una cabecera enviada por el cliente | ADR-0008 | Contrato |
 | RC-12 | Dos réplicas del relay no publican el mismo mensaje | arc42 §10 | Integración |
-| RC-13 | La reconciliación consulta al emisor antes de reintentar una orden atascada | ADR-0005 | Integración, caos |
+| RC-13 | La reconciliación consulta al tercero (emisor o pasarela) antes de reintentar o recrear | ADR-0005 | Integración, caos |
 | RC-14 | Un aviso de pago sobre una orden en estado final no cambia el estado; un pago aprobado sobre una orden FAILED la pasa a REFUND_REQUIRED | Decisiones y renuncias | Unitaria, contrato |
+| RC-15 | `POST /orders` responde `400` sin `Idempotency-Key`, `401` sin clave de API válida y `422` si la misma clave llega con otro cuerpo | ADR-0006, Contratos de API | Contrato |
+| RC-16 | La clave de idempotencia y la orden CREATED se guardan en la misma transacción, antes de llamar a cualquier tercero | ADR-0006 | Integración |
+| RC-17 | El aviso de pago se liga a la orden por `orderId` y se deduplica por `eventId`; con un `orderId` inexistente se registra y responde `200` | ADR-0011 | Unitaria, contrato |
+| RC-18 | La reconciliación recupera CREATED (vuelve a cotizar) y QUOTED (recrea el pago con la misma referencia, o pasa a FAILED si la cotización venció) | ADR-0005, ADR-0011 | Integración, caos |
+| RC-19 | Cada intento de reconciliación queda como evento `RECONCILIATION_ATTEMPT` y esos eventos son los que se cuentan para el límite de intentos | ADR-0005 | Integración |
+| RC-20 | Si un tercero está caído o su circuit breaker está abierto, la orden pasa a FAILED y `POST /orders` responde `202` con ese estado; si se agota el tope de tiempo, responde `202` con el estado actual | Contratos de API, ADR-0011 | Contrato, caos |
 
 ## 3. Cómo se verifica el DoD
 - **Pruebas con cobertura en las reglas críticas:** en el PR se revisa que cada regla que toca el cambio tenga su prueba RC. La cobertura de líneas se puede reportar con las herramientas de cada lenguaje (`go test -cover`, `dotnet test --collect:"XPlat Code Coverage"` y la de la consola); el umbral numérico está por decidir.
@@ -44,10 +50,10 @@ Cada fila debe tener al menos una prueba cuyo nombre incluya su identificador (R
 | A01 | Operador desde la sesión, con auditoría | RC-11 |
 | A02 | Placa y documento cifrados, con hash y máscara | RC-10 |
 | A03 | Consultas parametrizadas y validación de entrada | Unitarias del repositorio y de los adaptadores de entrada |
-| A04 | Idempotencia, límites y circuit breaker | RC-01, RC-06 |
+| A04 | Idempotencia, límites y circuit breaker | RC-01, RC-06, RC-15 |
 | A05 | Emisión privada y WAF | Revisión de configuración al desplegar |
 | A06 | Análisis de dependencias | Job de CI por agregar |
-| A07 | Autenticación de la consola | RC-11 y pruebas de inicio de sesión |
+| A07 | Autenticación de la consola y del canal de venta | RC-11, RC-15 y pruebas de inicio de sesión |
 | A08 | Firma HMAC del webhook | RC-04 |
 | A09 | Correlation-id y alertas por SLO | Revisión de logs; alertas pendientes (arc42 §10) |
 | A10 | Llamadas salientes solo a destinos configurados | Revisión de configuración |

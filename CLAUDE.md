@@ -29,7 +29,7 @@ Otras carpetas: `review/` (informe de code review), `lead/` (liderazgo técnico)
 - Dominios del orquestador: `orders`, `quoting`, `payments`, `issuing`, `reconciliation`, `operations`; transversales en `internal/platform/` (outbox, resiliencia, observabilidad, configuración).
 - El dominio no importa nada de `adapters/`. Las dependencias apuntan hacia el dominio.
 - Máquina de estados de la orden: CREATED → QUOTED → PAYMENT_PENDING → PAID → ISSUING → ISSUED, más FAILED, REFUND_REQUIRED y REFUNDED (cierre del reverso manual). No hay reembolsos automáticos: una orden pagada que no se puede emitir pasa a REFUND_REQUIRED y la resuelve una persona.
-- Patrones: idempotencia en `POST /orders` (`Idempotency-Key`), outbox en PostgreSQL con relay `FOR UPDATE SKIP LOCKED`, circuit breaker con backoff y jitter, DLQ, job de reconciliación.
+- Patrones: idempotencia en `POST /orders` (`Idempotency-Key` obligatoria; ver ADR-0006), outbox en PostgreSQL con relay `FOR UPDATE SKIP LOCKED`, circuit breaker con backoff y jitter, DLQ, job de reconciliación sobre los cuatro estados no finales (ADR-0005, ADR-0011).
 - Resultado desconocido del emisor tras un timeout: se resuelve consultando por `externalRef`.
 
 ## Convenciones
