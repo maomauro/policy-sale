@@ -31,6 +31,15 @@ Otras carpetas: `review/` (informe de code review), `lead/` (liderazgo técnico)
 - Máquina de estados de la orden: CREATED → QUOTED → PAYMENT_PENDING → PAID → ISSUING → ISSUED, más FAILED, REFUND_REQUIRED y REFUNDED (cierre del reverso manual). No hay reembolsos automáticos: una orden pagada que no se puede emitir pasa a REFUND_REQUIRED y la resuelve una persona.
 - Patrones: idempotencia en `POST /orders` (`Idempotency-Key` obligatoria; ver ADR-0006), outbox en PostgreSQL con relay `FOR UPDATE SKIP LOCKED`, circuit breaker con backoff y jitter, DLQ, job de reconciliación sobre los cuatro estados no finales (ADR-0005, ADR-0011).
 - Resultado desconocido del emisor tras un timeout: se resuelve consultando por `externalRef`.
+- El orquestador es el único dueño del estado de la orden y de las reglas de dominio; `issuing-service` solo traduce y valida frente al emisor legado (capa anticorrupción), sin estado de negocio propio.
+
+### Topología en ejecución (`docker-compose.yml`)
+
+- `orchestrator` :8080 (redes `backend` y `edge`) → PostgreSQL, `simulator` y `issuing-service`. Recibe el webhook de la pasarela.
+- `issuing-service` :8082, solo en `backend` (sin puertos publicados) → emisor legado del simulador.
+- `simulator` :8081: un solo binario (`cmd/simulator`) que sirve cotizador, pasarela y emisor legado; `quoter/`, `psp/` y `legacy-issuer/` son paquetes internos. El caos se inyecta con `POST /chaos`.
+- `console` :3000, solo en `edge`, habla únicamente con el orquestador. Su Dockerfile exige `output: "standalone"` en `next.config`.
+- Variables obligatorias en `.env`: `POSTGRES_PASSWORD` y `WEBHOOK_SECRET_CURRENT` (`WEBHOOK_SECRET_PREVIOUS` para la rotación). Llaves de ADR-0007 y ADR-0008: ver `.env.example`.
 
 ## Convenciones
 
@@ -49,10 +58,13 @@ Otras carpetas: `review/` (informe de code review), `lead/` (liderazgo técnico)
 
 ## Comandos
 
-Aún no hay código. Esta sección se completa a medida que existan los servicios y los pipelines:
+Aún no hay código (solo carpetas con `.gitkeep`). Los comandos son los que ejecuta `.github/workflows/ci.yml`; el CI salta cada servicio hasta que exista su `go.mod`, `*.csproj` o `package.json`.
 
-- Levantar el entorno local: `cp .env.example .env` y `docker compose up --build` (hasta que haya código, solo `docker compose up postgres`).
-- Pruebas del orquestador (`go test ./...`), de emisión (`dotnet test`) y de la consola (`npm test`): qué se prueba y cómo se verifica el DoD está en `docs/calidad/estrategia-de-pruebas.md`.
+- Entorno local: `cp .env.example .env` y `docker compose up --build` (hasta que haya código, solo `docker compose up postgres`).
+- Go (`orchestrator/` y `simulator/`, desde la carpeta del servicio): `go vet ./...` y `go test -race ./...`. Una prueba: `go test -race ./internal/orders/... -run 'TestNombre'`.
+- .NET (`issuing-service/`): `dotnet restore`, `dotnet format --verify-no-changes --no-restore` y `dotnet test --no-restore`. Una prueba: `dotnet test --filter "FullyQualifiedName~Nombre"`.
+- Consola (`console/`): `npm ci`, `npm run lint`, `npm test` y `npm run build`.
+- Reglas críticas: cada regla RC-01…RC-20 de `docs/calidad/estrategia-de-pruebas.md` necesita al menos una prueba cuyo nombre incluya su identificador (p. ej. `TestRC01_...`). Así se filtran: `go test ./... -run RC05`.
 
 ## Commits y ramas
 
