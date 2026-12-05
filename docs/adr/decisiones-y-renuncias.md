@@ -1,6 +1,6 @@
 # Decisiones y renuncias
 
-> Fuente: wiki del proyecto, página `/Decisiones/Decisiones-y-renuncias`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Decisiones/Decisiones-y-renuncias`. Sincronizado el 2026-12-05. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se recorta alcance funcional, no calidad: priorizar bien vale más que entregar todo a medias. Las decisiones de arquitectura de mayor peso tienen su propio [ADR](README.md).
 
@@ -18,6 +18,7 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 | Reembolsos automáticos | Una orden pagada que no se puede emitir pasa a REFUND_REQUIRED y la resuelve una persona ([ADR-0003](0003-sin-reembolsos-automaticos.md)). |
 | Redis o caché | Innecesario para el pico de 50 rps ([ADR-0001](0001-outbox-en-postgresql.md)). |
 | Proveedor de identidad externo (OIDC) para la consola | Se deja como camino a producción; ahora se usa autenticación mínima propia ([ADR-0008](0008-autenticacion-de-la-consola.md)). |
+| Enviar la creación del pago por el outbox | Se descartó en el [ADR-0011](0011-consistencia-del-circuito-de-pago.md) (opción B): obliga a rehacer los diagramas 1, 1a, 8a y 8b. Queda como camino si la pasarela real no ofrece idempotencia por referencia. |
 | Protección de la rama `main` en GitHub | GitHub no aplica reglas de protección en repositorios privados de cuentas gratuitas. La disciplina la pone quien integra: todo cambio por rama y PR con CI en verde. Se activa si el repositorio pasa a público o a un plan de pago, o si se suma más gente. Ver [CONTRIBUTING.md](../../CONTRIBUTING.md). |
 
 ## Decisiones tomadas
@@ -38,6 +39,8 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 
 ### API y consola
 - **Estado hacia el cliente:** `GET /orders/{id}`; la consola se actualiza por SSE ([ADR-0010](0010-canal-de-actualizacion-de-la-consola.md), aceptada el 4 dic 2026).
+- **Respuestas de `POST /orders`** (decidido el 5 dic 2026, detalle en [Contratos de API](../api/contratos.md)): espera a cotizar y a crear el pago con un tope de tiempo total; si se agota, responde `202` con el estado actual y la reconciliación continúa la orden. La `Idempotency-Key` es obligatoria (`400` si falta); la misma clave en curso devuelve `202` con el estado actual; la misma clave con otro cuerpo devuelve `422`. Si un tercero está caído, la orden pasa de inmediato a FAILED y el cliente recibe `202` con ese estado. Una clave de API del canal de venta, con `401` si falta o es inválida.
+- **Errores y trazabilidad:** un solo formato de error, *Problem Details* (RFC 9457) con `code` y `correlationId`; cabecera `X-Correlation-Id`.
 - **Operador:** se autentica con usuario y credencial; el nombre se toma de la sesión autenticada y se guarda como `OPS_ACTIONS.operator_id` (tabla `OPERATORS`). La cabecera `X-Operator` ya no es fuente de identidad ([ADR-0008](0008-autenticacion-de-la-consola.md)).
 - **Acciones del operador:** `POST /orders/{id}/actions` (propuesta).
 - **Solicitud inválida:** el servicio de emisión la devuelve como `ErrorDeNegocio`, sin reintento; se mantienen los cuatro resultados tipados del ADR-0002.
@@ -45,14 +48,19 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 - **Simulador:** en Go.
 
 ### Datos
-- **Placa y documento:** se guardan cifrados, con hash para búsqueda y versión enmascarada para mostrar y para los registros.
-- **ORDERS** guarda `vehicle_year`, `city_code` y `customer_ref` (hash con clave del documento).
+- **Placa y documento:** se guardan cifrados, con hash para búsqueda y versión enmascarada para mostrar y para los registros ([ADR-0007](0007-proteccion-de-placa-y-documento.md)).
+- **ORDERS** guarda `vehicle_year`, `vehicle_type` (agregado el 5 dic 2026), `city_code` y `customer_ref` (hash con clave del documento).
 - **Cola:** tabla outbox en PostgreSQL con el relay dentro del orquestador; sin caché ni Redis.
+- **Avisos de la pasarela:** `WEBHOOK_EVENTS` guarda `order_id`, `provider_payment_id`, `provider_event_id` (único) y `received_at`.
+- **Fechas:** se agregan fechas de creación y actualización a `QUOTES`, `PAYMENTS` y `OUTBOX_MESSAGES`, para auditoría y trazabilidad.
+- **Intentos de reconciliación:** se registran como eventos `RECONCILIATION_ATTEMPT` en `ORDER_EVENTS`, sin columna contador.
+- **Migraciones:** archivos SQL numerados que aplica el orquestador al arrancar, con una tabla de control; sin herramienta externa.
 - **Habeas data:** el borrado cubre PostgreSQL y los backups, con una tabla de solicitudes de borrado.
 - **`SEARCH_HASH_KEY`:** no se rota hasta que exista el procedimiento de recálculo de hashes (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)).
 
 ### Resiliencia
-- **Reconciliación:** cubre órdenes atascadas en ISSUING (consulta al emisor por referencia) y en PAYMENT_PENDING (consulta del estado del pago en la pasarela). Se mantienen las dos en P-15, sin recorte.
+- **Circuito de pago** (decidido el 5 dic 2026, [ADR-0011](0011-consistencia-del-circuito-de-pago.md)): el orquestador envía su `orderId` como referencia al crear el pago; la pasarela es idempotente por esa referencia y se puede consultar por `orderId`; los avisos se ligan a la orden por `orderId` y se detectan duplicados por `eventId`; un aviso con `orderId` inexistente se registra y responde 200.
+- **Reconciliación:** cubre los cuatro estados no finales: CREATED (volver a cotizar), QUOTED (recrear el pago con la misma referencia si la cotización sigue vigente; si venció, FAILED), PAYMENT_PENDING (consultar el pago a la pasarela) e ISSUING (consultar al emisor por referencia). Se mantienen las cuatro en P-15, sin recorte.
 - **Parámetros** (valores de partida del 4 dic 2026, sin medición; detalle en [ADR-0005](0005-resiliencia-ante-fallas-de-terceros.md)): espera máxima hacia el emisor de 10 s; 5 reintentos con espera de 1, 2, 4, 8 y 16 s y jitter de ±20 %; circuit breaker que se abre tras 5 fallos seguidos, prueba a los 30 s y se cierra tras 2 éxitos; reconciliación cada 5 min sobre órdenes sin cambio de estado por más de 30 min (el umbral del SLO), en lotes de 50 y con 3 intentos antes de REFUND_REQUIRED.
 - **Primer cuello de botella:** el emisor legado; se detecta por la edad del mensaje más antiguo del outbox.
 
@@ -66,3 +74,5 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 ## Pendiente
 
 - Recalibrar los parámetros de resiliencia con las pruebas de caos (P-15).
+- Qué pasa al agotarse los intentos de reconciliación en CREATED, QUOTED y PAYMENT_PENDING (propuesta en el [ADR-0005](0005-resiliencia-ante-fallas-de-terceros.md)).
+- Valor del tope de tiempo total de `POST /orders` y nombre de la cabecera de la clave de API del canal de venta (ver [Contratos de API](../api/contratos.md)).

@@ -1,6 +1,6 @@
 # Arquitectura (arc42)
 
-> Fuente: wiki del proyecto, página `/Arquitectura/arc42`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Arquitectura/arc42`. Sincronizado el 2026-12-05. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Estado: borrador. Las secciones marcadas como pendientes se completan durante el desarrollo.
 
@@ -31,10 +31,11 @@ Los contratos de cada interfaz están en [Contratos de API](../api/contratos.md)
 - Orquestador con máquina de estados explícita: CREATED → QUOTED → PAYMENT_PENDING → PAID → ISSUING → ISSUED, más FAILED, REFUND_REQUIRED y REFUNDED (cierre del reverso manual).
 - Regla de asignación de lenguaje: Go orquesta y es la única fuente de las reglas de dominio; C# solo traduce, valida y normaliza frente al emisor legado (ADR-0002).
 - Estilo del código: hexagonal aplicada de forma ligera, con puertos solo en las fronteras reales y carpetas por dominio (ADR-0004).
-- Idempotencia en todas las fronteras: `Idempotency-Key` en `POST /orders`, deduplicación de webhooks y consulta al emisor por referencia antes de reintentar (ADR-0006).
+- Idempotencia en todas las fronteras: `Idempotency-Key` obligatoria en `POST /orders`, guardada junto con la orden `CREATED` en la misma transacción; deduplicación de webhooks por `eventId` y consulta al emisor por referencia antes de reintentar (ADR-0006).
+- Circuito de pago consistente: el orquestador envía su `orderId` como referencia al crear el pago, la pasarela es idempotente por esa referencia y los avisos se ligan a la orden por `orderId` (ADR-0011).
 - Patrón outbox en PostgreSQL como cola (ADR-0001).
 - Resiliencia en capas: reintentos con backoff y jitter, DLQ en PostgreSQL, circuit breaker hacia el emisor y reconciliación (ADR-0005).
-- Job de reconciliación para órdenes atascadas en ISSUING y PAYMENT_PENDING.
+- Job de reconciliación para órdenes atascadas en los cuatro estados no finales: CREATED, QUOTED, PAYMENT_PENDING e ISSUING (ADR-0005, ADR-0011).
 - Sin reembolsos automáticos: una orden pagada que no se puede emitir pasa a REFUND_REQUIRED y la resuelve una persona (ADR-0003).
 - Protección de placa y documento: cifrado de campo, hash con clave (HMAC) para buscar, máscara al mostrar y nunca en logs (ADR-0007).
 - Autenticación mínima propia en la consola; el operador se toma de la sesión autenticada. Camino a producción: proveedor de identidad externo (ADR-0008).
@@ -51,7 +52,7 @@ Escenarios documentados en las secuencias (ver [Arquitectura](../architecture.md
 | Escenario | Qué muestra |
 |---|---|
 | Compra exitosa (8a) | Crear, cotizar, validar la vigencia, cobrar (202), webhook de aprobación, outbox, emisión e ISSUED |
-| Webhook duplicado, inválido o fuera de orden (8b) | Firma inválida: 401 o 400. Duplicado: 200 sin cambios. Fuera de orden: se guarda y se reaplica |
+| Webhook duplicado, inválido o fuera de orden (8b) | Firma inválida: 401 o 400. Duplicado: 200 sin cambios. Fuera de orden: se guarda ligado a su orden por `orderId` y se reaplica |
 | Timeout pero sí emitió (8c) | El timeout da ResultadoDesconocido; se consulta por referencia y no se reemite; la reconciliación cubre lo que siga atascado |
 | Emisor caído y circuit breaker (8d) | Tras N fallos se abre el breaker y el mensaje queda en cola; si se agotan los reintentos: DLQ y REFUND_REQUIRED |
 | Operador resuelve una orden (8e) | Filtra REFUND_REQUIRED, reintenta o registra el reverso (la orden pasa a REFUNDED), con confirmación y registro del operador |
@@ -64,11 +65,11 @@ El detalle de la arquitectura en AWS, las alertas y el borrado de datos personal
 El Terraform de la base RDS está en `infra/terraform/` (P-20); no se ha validado ni aplicado. El costo anual estimado de AWS está en [Costo anual en AWS](../operacion/costo-anual-aws.md) (P-21).
 
 ## 8. Conceptos transversales
-- Correlation-id en todas las llamadas y registros.
+- Correlation-id en todas las llamadas y registros, en la cabecera `X-Correlation-Id`.
 - Placa y documento cifrados, con hash para búsqueda y máscara para mostrar (ADR-0007).
 - Webhooks con firma HMAC y rotación con doble secreto.
 - Auditoría de acciones del operador, con la identidad tomada de la sesión autenticada (ADR-0008).
-- Manejo de errores: el servicio de emisión devuelve resultados tipados (Emitida, ErrorDeNegocio, ErrorTécnico, ResultadoDesconocido) y el orquestador decide: el error de negocio es final, el técnico se reintenta y el desconocido se consulta por referencia. Una solicitud inválida se devuelve como ErrorDeNegocio, sin reintento. El receptor de webhooks siempre responde (200, 401 o 400). Formato de errores de la API: por definir (ver [Contratos de API](../api/contratos.md)).
+- Manejo de errores: el servicio de emisión devuelve resultados tipados (Emitida, ErrorDeNegocio, ErrorTécnico, ResultadoDesconocido) y el orquestador decide: el error de negocio es final, el técnico se reintenta y el desconocido se consulta por referencia. Una solicitud inválida se devuelve como ErrorDeNegocio, sin reintento. El receptor de webhooks siempre responde (200, 401 o 400). Los errores de la API usan un solo formato, *Problem Details* (RFC 9457), con `code` y `correlationId` (ver [Contratos de API](../api/contratos.md)).
 - Logs: cada registro lleva el correlation-id y nunca incluye placa ni documento en claro (ADR-0007). Formato de los logs: por definir (propuesta: JSON estructurado).
 - Configuración por ambiente: variables de entorno; secretos en `.env` en local y en Secrets Manager en AWS. Ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md).
 - Migraciones y datos de prueba: ver [Modelo de datos](../datos/modelo-de-datos.md).
@@ -88,7 +89,7 @@ Ver el [índice de ADRs](../adr/README.md).
 |---|---|---|
 | Disponibilidad de `POST /orders` | Proporción de respuestas sin error de servidor sobre el total, en el balanceador o en el servicio | Por implementar |
 | De PAID a ISSUED | Diferencia entre las transiciones a PAID y a ISSUED en `ORDER_EVENTS` | El dato está en el modelo; consulta y tablero por implementar |
-| Órdenes atascadas más de 30 minutos | Órdenes en ISSUING o PAYMENT_PENDING sin cambio de estado en ese tiempo; apoyo: la edad del mensaje más antiguo del outbox | El dato está en el modelo; consulta y alerta por implementar |
+| Órdenes atascadas más de 30 minutos | Órdenes no finales (CREATED, QUOTED, PAYMENT_PENDING e ISSUING) sin cambio de estado en ese tiempo; apoyo: la edad del mensaje más antiguo del outbox | El dato está en el modelo; consulta y alerta por implementar |
 
 Alertas y canal de notificación: diseñados en [Operación en AWS](../operacion/operacion-en-aws.md), sección 2 (un solo canal por correo; umbrales propuestos). El runbook completo está pendiente en `docs/operacion/`.
 
@@ -105,9 +106,11 @@ Alertas y canal de notificación: diseñados en [Operación en AWS](../operacion
 - Crecimiento futuro: pasar del outbox a SQS con un relay (ruta de crecimiento).
 - La autenticación propia de la consola no escala a muchos operadores ni ofrece doble factor; migrar a un proveedor de identidad externo antes de producción (ADR-0008).
 - Parámetros de resiliencia: valores de partida fijados en el ADR-0005 (4 dic 2026), sin medición. Se recalibran con las pruebas de caos (P-15).
+- Circuito de pago: depende de que la pasarela sea idempotente por referencia y consultable por `orderId`; con una pasarela real habría que exigirlo en el contrato, o pasar a enviar el pago por el outbox (ADR-0011).
+- Reconciliación de cuatro estados: qué hacer al agotar los intentos en CREATED, QUOTED y PAYMENT_PENDING sigue por definir (propuesta en el ADR-0005).
 - Terraform de RDS sin validar ni aplicar (P-20).
 - Operación: el runbook y la observabilidad siguen pendientes hasta que existan servicios (`docs/operacion/`); las alertas y el borrado de datos están diseñados en [Operación en AWS](../operacion/operacion-en-aws.md).
-- Contratos de API en borrador, con puntos abiertos (formato de errores, rutas definitivas, acciones del operador). Ver [Contratos de API](../api/contratos.md).
+- Contratos de API en borrador, con puntos abiertos (rutas definitivas, cabeceras de firma y de la clave de API, acciones del operador, tope de tiempo de `POST /orders`). Ver [Contratos de API](../api/contratos.md).
 - Rotar `SEARCH_HASH_KEY` exige recalcular los hashes guardados; hasta que exista ese procedimiento, la llave no se rota (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)).
 - `main` sin protección de rama en GitHub (repositorio privado en plan gratuito): depende de la disciplina de quien integra, con PR y CI en verde en cada cambio (ADR-0009; ver [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
@@ -137,7 +140,7 @@ Alertas y canal de notificación: diseñados en [Operación en AWS](../operacion
 
 ### Resiliencia e integración
 - **Idempotencia:** repetir la misma petición produce el mismo resultado, sin duplicar efectos.
-- **Idempotency-Key:** cabecera con una clave única por compra; misma clave, misma respuesta.
+- **Idempotency-Key:** cabecera obligatoria con una clave única por compra; misma clave, misma respuesta.
 - **Webhook:** llamada HTTP que un tercero hace a nuestro sistema para avisar de un evento (aquí, el resultado del pago).
 - **Outbox:** tabla de mensajes pendientes escrita en la misma transacción que el cambio de estado.
 - **Relay del outbox:** proceso que lee los mensajes pendientes y los publica, al menos una vez.
@@ -147,12 +150,13 @@ Alertas y canal de notificación: diseñados en [Operación en AWS](../operacion
 - **Backoff:** espera creciente entre reintentos.
 - **Jitter:** variación aleatoria de esa espera para que los reintentos no coincidan.
 - **Timeout:** tiempo máximo de espera de una llamada. Tras un timeout el resultado es desconocido: pudo haberse emitido.
-- **Reconciliación:** job periódico que consulta el estado real de las órdenes atascadas más de 30 minutos (el umbral del SLO).
+- **Reconciliación:** job periódico que consulta el estado real de las órdenes no finales (CREATED, QUOTED, PAYMENT_PENDING e ISSUING) atascadas más de 30 minutos (el umbral del SLO).
 - **`externalRef`:** identificador de la orden enviado al emisor para poder consultarla después.
 - **ACL (capa anticorrupción):** capa que traduce entre nuestro contrato limpio y el contrato del emisor legado.
 - **Resultado tipado:** respuesta del servicio de emisión con un tipo explícito: Emitida, ErrorDeNegocio, ErrorTécnico o ResultadoDesconocido.
 - **SSE (Server-Sent Events):** canal en el que el servidor envía eventos al navegador; la consola lo usa para actualizarse.
 - **HMAC:** firma con clave secreta compartida que prueba que el webhook viene de la pasarela y no fue alterado.
+- **Problem Details (RFC 9457):** formato estándar de errores HTTP en JSON (`application/problem+json`).
 
 ### Seguridad y datos
 - **OWASP Top 10:** lista de los diez riesgos más comunes en aplicaciones web.
