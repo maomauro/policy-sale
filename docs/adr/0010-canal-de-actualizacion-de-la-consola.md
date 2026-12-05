@@ -2,10 +2,10 @@
 
 > Fuente: wiki del proyecto, página `/Decisiones/ADR-0010-Canal-de-actualizacion-de-la-consola`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
 
-**Estado:** Propuesta · **Fecha:** 4 dic 2026 · **Responsable:** Edgar Mauricio Cifuentes Acosta
+**Estado:** Aceptada · **Fecha:** 4 dic 2026 · **Responsable:** Edgar Mauricio Cifuentes Acosta
 
 ## Contexto
-La consola muestra el estado de las órdenes y debe reflejar los cambios sin que el operador recargue la página (secuencias 8a y 8e). Los diagramas y "Decisiones y renuncias" ya dan por hecho el uso de SSE, pero no había un ADR que lo respaldara. Esta propuesta lo deja por escrito para confirmarlo o cambiarlo.
+La consola muestra el estado de las órdenes y debe reflejar los cambios sin que el operador recargue la página (secuencias 8a y 8e). Los diagramas y "Decisiones y renuncias" ya daban por hecho el uso de SSE; este ADR lo deja por escrito.
 
 ## Opciones consideradas
 
@@ -15,8 +15,8 @@ La consola muestra el estado de las órdenes y debe reflejar los cambios sin que
 | **B. SSE (Server-Sent Events)** | El servidor envía los cambios apenas ocurren; unidireccional y más simple que WebSocket; el navegador se reconecta solo | Una conexión abierta por consola; hay que fijar el formato del evento |
 | C. WebSocket | Comunicación en ambos sentidos | Más complejo; la consola no necesita enviar nada por ese canal |
 
-## Decisión (propuesta)
-Opción B, que es lo que ya muestran los diagramas. Pendiente de confirmación.
+## Decisión
+Opción B (SSE), aceptada el 4 dic 2026. Es lo que ya muestran los diagramas.
 
 ## Consecuencias
 - **Buenas:** la consola se actualiza al instante y sin peticiones repetidas.

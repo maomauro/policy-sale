@@ -24,7 +24,17 @@ Opción C. Las capas son:
 - **Circuit breaker (cortacircuitos) hacia el emisor:** si el emisor falla de forma repetida, se deja de llamarlo por un tiempo. La compra no se pierde: queda encolada y observable.
 - **Reconciliación:** un proceso periódico detecta órdenes atascadas y **consulta al emisor por la referencia de la orden antes de reintentar**. Si la póliza ya existe, se registra; si no, se reintenta. Un timeout nunca autoriza a reemitir.
 - Los reintentos se apoyan en el outbox de la ADR-0001. Si la emisión falla de forma definitiva con el pago aprobado, aplica la ADR-0003.
-- Los valores concretos (esperas, cantidad de reintentos, umbrales del cortacircuitos, minutos para considerar una orden atascada) quedan por definir en el ítem P-15 del backlog (Azure Boards) y se documentan cuando se fijen.
+
+### Valores de partida (fijados el 4 dic 2026)
+Son valores iniciales, sin medición. Se recalibran con las pruebas de caos (ítem P-15 del backlog).
+
+| Parámetro | Valor |
+|---|---|
+| Espera máxima por llamada al emisor | 10 s |
+| Reintentos antes de la DLQ | 5, con espera de 1, 2, 4, 8 y 16 s y jitter de ±20 % |
+| Circuit breaker hacia el emisor | Se abre tras 5 fallos seguidos; prueba a los 30 s; se cierra tras 2 éxitos |
+| Reconciliación | Cada 5 min; órdenes sin cambio de estado más de 30 min (el umbral del SLO); lotes de 50 |
+| Intentos de reconciliación antes de REFUND_REQUIRED | 3 |
 
 ## Consecuencias
 - **Buenas:** no se pierden compras por fallas pasajeras. No se duplican emisiones. Una caída del emisor no tumba el sistema. Todo lo atascado es visible.

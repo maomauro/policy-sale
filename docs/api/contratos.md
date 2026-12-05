@@ -19,7 +19,7 @@ Estado: borrador derivado de los ADR y de los diagramas (C4, estados y secuencia
 | `POST /orders` | Crea una orden. Cuerpo mínimo deducido del modelo de datos: placa, documento, año del vehículo y código de ciudad; nombres exactos por definir | `202` con `orderId` y `status`. Misma clave: devuelve el resultado guardado. Misma clave con cuerpo distinto: por definir (el modelo guarda `request_hash`) | Diseñado (secuencia 8a, ADR-0006) |
 | `GET /orders/{id}` | Detalle de la orden con su línea de tiempo (`ORDER_EVENTS`) | `200`, con datos personales enmascarados | Diseñado (8a, 8e) |
 | `GET /orders?status=` | Lista filtrable por estado, fecha y placa o documento exactos; campos: id, estado, valor y fechas | `200` | Diseñado (8e) |
-| Canal SSE | Envía los cambios de estado a la consola; ruta y formato del evento: por definir | Flujo de eventos | Propuesta ([ADR-0010](../adr/0010-canal-de-actualizacion-de-la-consola.md)) |
+| Canal SSE | Envía los cambios de estado a la consola; ruta y formato del evento: por definir | Flujo de eventos | Decidido ([ADR-0010](../adr/0010-canal-de-actualizacion-de-la-consola.md)) |
 
 ## 3. Orquestador: receptor de webhooks de pago
 `POST /webhooks/payments`. Valida la firma HMAC y el formato, deduplica y siempre responde.
@@ -56,7 +56,7 @@ El orquestador envía el contrato limpio, con `externalRef` igual al `orderId`. 
 
 Rutas y códigos HTTP entre ambos servicios: por definir.
 
-**Punto abierto:** el validador de solicitud del servicio de emisión rechaza con `SolicitudInválida`, un error de dominio final (diagrama de componentes del servicio de emisión) que no figura entre los cuatro resultados del ADR-0002. Hay que incluirlo en el contrato o mapearlo a `ErrorDeNegocio`.
+**Solicitud inválida** (decidido el 4 dic 2026): cuando el validador de solicitud del servicio de emisión rechaza la solicitud, devuelve `ErrorDeNegocio` con `code` `SolicitudInválida`. No se crea un quinto resultado y no se reintenta, porque una solicitud inválida no mejora al repetirla. Se mantienen los cuatro resultados del ADR-0002.
 
 ## 6. Simulador de terceros
 `POST /chaos` activa fallos controlados: caída del emisor, «timeout pero sí emitió», porcentaje de duplicados de webhook, pago rechazado y cotización fallida. Parámetros y formato: por definir.
@@ -66,5 +66,4 @@ Rutas y códigos HTTP entre ambos servicios: por definir.
 - Comportamiento ante la misma `Idempotency-Key` con cuerpo distinto.
 - Rutas definitivas, incluidos el SSE y el inicio y cierre de sesión.
 - Cabecera de firma y esquema del webhook.
-- Resolver `SolicitudInválida` frente a los cuatro resultados tipados.
 - Tiempo de conservación de las claves de idempotencia (ADR-0006).

@@ -31,15 +31,16 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 - **Cierre del reverso:** al registrar el reverso manual (acción `mark-reversal`), la orden pasa de REFUND_REQUIRED a REFUNDED, con el operador y la fecha.
 - **Operadores:** un único perfil, cargado por semilla; sin alta desde la consola.
 - **Consola:** filtros por estado, fecha y placa o documento exactos; campos: id, estado, valor y fechas.
-- **Borrado de datos personales (CU-10):** solo diseño, con la tabla de solicitudes; no se construye endpoint ni pantalla.
+- **Borrado de datos personales (CU-10):** solo diseño, con la tabla de solicitudes `DELETION_REQUESTS` (ya en el [modelo de datos](../datos/modelo-de-datos.md)); no se construye endpoint ni pantalla.
 - **Vigencia:** `valid_until` se valida antes de crear el pago; si venció, FAILED. Un pago aprobado después de vencer igual se emite con el precio cotizado.
 - Diagramas as-is y to-be cerrados, con 13 hallazgos y sus soluciones. UML (casos de uso, estados, dominio y 5 secuencias) y C4 incluidos. Ver [Diagramas](../architecture.md).
 - **Ramas:** trunk-based, ramas cortas `tipo/descripcion-corta` y PR hacia `main` ([ADR-0009](0009-estrategia-de-ramas-y-de-integracion.md)). Ver [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ### API y consola
-- **Estado hacia el cliente:** `GET /orders/{id}`; la consola se actualiza por SSE.
+- **Estado hacia el cliente:** `GET /orders/{id}`; la consola se actualiza por SSE ([ADR-0010](0010-canal-de-actualizacion-de-la-consola.md), aceptada el 4 dic 2026).
 - **Operador:** se autentica con usuario y credencial; el nombre se toma de la sesión autenticada y se guarda como `OPS_ACTIONS.operator_id` (tabla `OPERATORS`). La cabecera `X-Operator` ya no es fuente de identidad ([ADR-0008](0008-autenticacion-de-la-consola.md)).
 - **Acciones del operador:** `POST /orders/{id}/actions` (propuesta).
+- **Solicitud inválida:** el servicio de emisión la devuelve como `ErrorDeNegocio`, sin reintento; se mantienen los cuatro resultados tipados del ADR-0002.
 - **Control del caos:** `POST /chaos` en el simulador. Permite activar caída del emisor, «timeout pero sí emitió», porcentaje de duplicados, pago rechazado y cotización fallida.
 - **Simulador:** en Go.
 
@@ -48,10 +49,11 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 - **ORDERS** guarda `vehicle_year`, `city_code` y `customer_ref` (hash con clave del documento).
 - **Cola:** tabla outbox en PostgreSQL con el relay dentro del orquestador; sin caché ni Redis.
 - **Habeas data:** el borrado cubre PostgreSQL y los backups, con una tabla de solicitudes de borrado.
+- **`SEARCH_HASH_KEY`:** no se rota hasta que exista el procedimiento de recálculo de hashes (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)).
 
 ### Resiliencia
-- **Reconciliación:** cubre órdenes atascadas en ISSUING (consulta al emisor por referencia) y en PAYMENT_PENDING (consulta del estado del pago en la pasarela).
-- **Tiempos:** el timeout hacia el emisor se mide en segundos y queda por encima de 8 s; el umbral de orden atascada se mide en minutos y es el del SLO (30 minutos). Los reintentos y demás parámetros siguen pendientes (P-15).
+- **Reconciliación:** cubre órdenes atascadas en ISSUING (consulta al emisor por referencia) y en PAYMENT_PENDING (consulta del estado del pago en la pasarela). Se mantienen las dos en P-15, sin recorte.
+- **Parámetros** (valores de partida del 4 dic 2026, sin medición; detalle en [ADR-0005](0005-resiliencia-ante-fallas-de-terceros.md)): espera máxima hacia el emisor de 10 s; 5 reintentos con espera de 1, 2, 4, 8 y 16 s y jitter de ±20 %; circuit breaker que se abre tras 5 fallos seguidos, prueba a los 30 s y se cierra tras 2 éxitos; reconciliación cada 5 min sobre órdenes sin cambio de estado por más de 30 min (el umbral del SLO), en lotes de 50 y con 3 intentos antes de REFUND_REQUIRED.
 - **Primer cuello de botella:** el emisor legado; se detecta por la edad del mensaje más antiguo del outbox.
 
 ### Infraestructura y seguridad
@@ -63,5 +65,4 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 
 ## Pendiente
 
-- Estimación de costo de AWS, como total anual y con precios oficiales.
-- Parámetros del job de reconciliación (intervalo, umbrales y reintentos): sin definir (P-15).
+- Recalibrar los parámetros de resiliencia con las pruebas de caos (P-15).

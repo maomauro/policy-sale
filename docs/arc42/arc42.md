@@ -61,14 +61,14 @@ Objetivo en AWS, región us-east-1, Multi-AZ: ECS Fargate para orquestador, emis
 
 El detalle de la arquitectura en AWS, las alertas y el borrado de datos personales está en [Operación en AWS](../operacion/operacion-en-aws.md).
 
-El código de infraestructura (Terraform, previsto para la base RDS) aún no está escrito: `infra/terraform/` está vacía. La estimación de costo de AWS está pendiente (ver §11).
+El Terraform de la base RDS está en `infra/terraform/` (P-20); no se ha validado ni aplicado. El costo anual estimado de AWS está en [Costo anual en AWS](../operacion/costo-anual-aws.md) (P-21).
 
 ## 8. Conceptos transversales
 - Correlation-id en todas las llamadas y registros.
 - Placa y documento cifrados, con hash para búsqueda y máscara para mostrar (ADR-0007).
 - Webhooks con firma HMAC y rotación con doble secreto.
 - Auditoría de acciones del operador, con la identidad tomada de la sesión autenticada (ADR-0008).
-- Manejo de errores: el servicio de emisión devuelve resultados tipados (Emitida, ErrorDeNegocio, ErrorTécnico, ResultadoDesconocido) y el orquestador decide: el error de negocio es final, el técnico se reintenta y el desconocido se consulta por referencia. El receptor de webhooks siempre responde (200, 401 o 400). Formato de errores de la API: por definir (ver [Contratos de API](../api/contratos.md)).
+- Manejo de errores: el servicio de emisión devuelve resultados tipados (Emitida, ErrorDeNegocio, ErrorTécnico, ResultadoDesconocido) y el orquestador decide: el error de negocio es final, el técnico se reintenta y el desconocido se consulta por referencia. Una solicitud inválida se devuelve como ErrorDeNegocio, sin reintento. El receptor de webhooks siempre responde (200, 401 o 400). Formato de errores de la API: por definir (ver [Contratos de API](../api/contratos.md)).
 - Logs: cada registro lleva el correlation-id y nunca incluye placa ni documento en claro (ADR-0007). Formato de los logs: por definir (propuesta: JSON estructurado).
 - Configuración por ambiente: variables de entorno; secretos en `.env` en local y en Secrets Manager en AWS. Ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md).
 - Migraciones y datos de prueba: ver [Modelo de datos](../datos/modelo-de-datos.md).
@@ -104,10 +104,11 @@ Alertas y canal de notificación: diseñados en [Operación en AWS](../operacion
 - Resultado desconocido del emisor tras un timeout: se resuelve consultando por `externalRef`.
 - Crecimiento futuro: pasar del outbox a SQS con un relay (ruta de crecimiento).
 - La autenticación propia de la consola no escala a muchos operadores ni ofrece doble factor; migrar a un proveedor de identidad externo antes de producción (ADR-0008).
-- Parámetros de resiliencia sin definir (P-15): esperas y cantidad de reintentos, umbrales del circuit breaker e intervalo y umbral de la reconciliación. El ADR-0005 y las pruebas de caos dependen de ellos.
-- Estimación de costo de AWS e infraestructura como código (Terraform) sin contenido; ver §7.
+- Parámetros de resiliencia: valores de partida fijados en el ADR-0005 (4 dic 2026), sin medición. Se recalibran con las pruebas de caos (P-15).
+- Terraform de RDS sin validar ni aplicar (P-20).
 - Operación: el runbook y la observabilidad siguen pendientes hasta que existan servicios (`docs/operacion/`); las alertas y el borrado de datos están diseñados en [Operación en AWS](../operacion/operacion-en-aws.md).
-- Contratos de API en borrador, con puntos abiertos (formato de errores, `SolicitudInválida`, acciones del operador). Ver [Contratos de API](../api/contratos.md).
+- Contratos de API en borrador, con puntos abiertos (formato de errores, rutas definitivas, acciones del operador). Ver [Contratos de API](../api/contratos.md).
+- Rotar `SEARCH_HASH_KEY` exige recalcular los hashes guardados; hasta que exista ese procedimiento, la llave no se rota (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)).
 - `main` sin protección de rama en GitHub (repositorio privado en plan gratuito): depende de la disciplina de quien integra, con PR y CI en verde en cada cambio (ADR-0009; ver [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 ## 12. Glosario

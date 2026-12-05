@@ -1783,6 +1783,30 @@
         <mxCell id="p3-95" value="ejecuta" style="edgeStyle=entityRelationEdgeStyle;fontSize=10;html=1;endArrow=ERmany;startArrow=ERmandOne;endFill=0;startFill=0;" edge="1" parent="1" source="p3-90" target="p3-61">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
+        <mxCell id="p3-100" value="DELETION_REQUESTS (solo diseño)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="240" width="250" height="166" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-101" value="PK  id (uuid)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#666666;" vertex="1" parent="p3-100">
+          <mxGeometry x="0" y="26" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-102" value="document_hash (sin FK)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#666666;" vertex="1" parent="p3-100">
+          <mxGeometry x="0" y="46" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-103" value="received_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#666666;" vertex="1" parent="p3-100">
+          <mxGeometry x="0" y="66" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-104" value="due_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#666666;" vertex="1" parent="p3-100">
+          <mxGeometry x="0" y="86" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-105" value="status (RECEIVED, EXECUTED, REJECTED)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#666666;" vertex="1" parent="p3-100">
+          <mxGeometry x="0" y="106" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-106" value="executed_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#666666;" vertex="1" parent="p3-100">
+          <mxGeometry x="0" y="126" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-107" value="reason" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#666666;" vertex="1" parent="p3-100">
+          <mxGeometry x="0" y="146" width="250" height="20" as="geometry" />
+        </mxCell>
         <mxCell id="p3-82" value="Placa y documento se guardan cifrados (se descifran solo al llamar a terceros); el hash sirve para buscar y la máscara para mostrar y para logs. El servicio de emisión no tiene base de datos propia." style="text;html=1;fontSize=10;align=left;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="40" y="700" width="1100" height="40" as="geometry" />
         </mxCell>

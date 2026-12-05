@@ -34,7 +34,7 @@ Los tres SLO son los de [arc42 §10](../arc42/arc42.md). La ventana de cada SLO 
 - **Canal.** Un solo tema de SNS que envía correo al responsable de la operación. Todas las alertas salen por ahí y la severidad va en el asunto (crítica o aviso). No hay guardia ni escalamiento porque hay un solo operador; si el equipo crece, se cambia a un servicio de guardias.
 - **Métricas.** Las del ALB y de RDS salen de CloudWatch. Las que dependen de `ORDER_EVENTS` y del outbox son consultas SQL; cómo se publican como métricas queda por definir al implementarlas.
 - **Runbook.** El runbook completo sigue pendiente en `docs/operacion/`. Las alertas de arriba solo fijan la primera acción.
-- **Reconciliación.** Su intervalo y demás parámetros siguen sin definir (P-15). La alerta de órdenes atascadas se evalúa con el umbral del SLO, 30 minutos.
+- **Reconciliación.** Su intervalo (5 min) y demás parámetros están fijados como valores de partida en el [ADR-0005](../adr/0005-resiliencia-ante-fallas-de-terceros.md). La alerta de órdenes atascadas se evalúa con el umbral del SLO, 30 minutos.
 
 ## 3. Cuello de botella: el emisor legado
 
@@ -59,7 +59,7 @@ Caso de uso [CU-10](../casos-de-uso.md): **solo diseño**, no se construye endpo
 - La supresión **no procede** cuando el titular tiene un deber legal o contractual de permanecer en la base de datos.
 
 ### Flujo propuesto
-1. **Registrar la solicitud** en una tabla `DELETION_REQUESTS` (propuesta: `id`, `document_hash`, `received_at`, `due_at`, `status`, `executed_at`, `reason`). `due_at` es la recepción más 15 días hábiles. Estados: RECEIVED, EXECUTED, REJECTED.
+1. **Registrar la solicitud** en la tabla `DELETION_REQUESTS` (campos en el [Modelo de datos](../datos/modelo-de-datos.md): `id`, `document_hash`, `received_at`, `due_at`, `status`, `executed_at`, `reason`). `due_at` es la recepción más 15 días hábiles. Estados: RECEIVED, EXECUTED, REJECTED.
 2. **Ubicar las órdenes** por `document_hash`, que es una búsqueda por valor exacto ([ADR-0007](../adr/0007-proteccion-de-placa-y-documento.md)).
 3. **Decidir:** si hay un deber legal o contractual de conservar (por ejemplo, una póliza emitida y vigente), la solicitud pasa a REJECTED con el motivo. Los plazos de conservación aplicables los define el responsable del tratamiento con asesoría legal; aquí no se resuelven.
 4. **Borrar en PostgreSQL:** en `ORDERS` se eliminan placa y documento (cifrados, hash y máscara) y `customer_ref`. Se conserva lo transaccional sin datos personales: estado, valores, fechas y número de póliza. También se vacía cualquier otra columna que contenga datos personales, por ejemplo el `payload` de `OUTBOX_MESSAGES`, `third_party_response` y `response_snapshot`; cuáles son se confirma al implementar.
@@ -74,9 +74,9 @@ Caso de uso [CU-10](../casos-de-uso.md): **solo diseño**, no se construye endpo
 ## 5. Pendiente y límites
 
 - No hay nada desplegado. El Terraform de RDS (P-20) y el costo anual (P-21, [Costo anual en AWS](costo-anual-aws.md)) ya están hechos; el Terraform no se ha validado ni aplicado.
-- La tabla `DELETION_REQUESTS` aún no está en el [modelo de datos](../datos/modelo-de-datos.md) ni en el diagrama entidad-relación.
 - Los umbrales de alerta son una propuesta y se ajustan con datos reales.
-- Parámetros de la reconciliación: P-15.
+- Parámetros de resiliencia: valores de partida en el [ADR-0005](../adr/0005-resiliencia-ante-fallas-de-terceros.md); se recalibran con las pruebas de caos (P-15).
+- Si se rota `SEARCH_HASH_KEY`, hay que recalcular también `DELETION_REQUESTS.document_hash` (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)).
 - Cuando haya código: confirmar qué columnas guardan datos personales, y que el job de reconciliación no corra duplicado si hay varias réplicas.
 
 ## Fuentes
