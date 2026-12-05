@@ -35,7 +35,7 @@ Los contratos de cada interfaz están en [Contratos de API](../api/contratos.md)
 - Circuito de pago consistente: el orquestador envía su `orderId` como referencia al crear el pago, la pasarela es idempotente por esa referencia y los avisos se ligan a la orden por `orderId` (ADR-0011).
 - Patrón outbox en PostgreSQL como cola (ADR-0001).
 - Resiliencia en capas: reintentos con backoff y jitter, DLQ en PostgreSQL, circuit breaker hacia el emisor y reconciliación (ADR-0005).
-- Job de reconciliación para órdenes atascadas en los cuatro estados no finales: CREATED, QUOTED, PAYMENT_PENDING e ISSUING (ADR-0005, ADR-0011).
+- Job de reconciliación para órdenes atascadas en cuatro estados no finales: CREATED, QUOTED, PAYMENT_PENDING e ISSUING (ADR-0005, ADR-0011). PAID no tiene acción propia: la cubre el outbox con su DLQ, pero cuenta en el indicador de atascadas.
 - Sin reembolsos automáticos: una orden pagada que no se puede emitir pasa a REFUND_REQUIRED y la resuelve una persona (ADR-0003).
 - Protección de placa y documento: cifrado de campo, hash con clave (HMAC) para buscar, máscara al mostrar y nunca en logs (ADR-0007).
 - Autenticación mínima propia en la consola; el operador se toma de la sesión autenticada. Camino a producción: proveedor de identidad externo (ADR-0008).
@@ -89,7 +89,7 @@ Ver el [índice de ADRs](../adr/README.md).
 |---|---|---|
 | Disponibilidad de `POST /orders` | Proporción de respuestas sin error de servidor sobre el total, en el balanceador o en el servicio | Por implementar |
 | De PAID a ISSUED | Diferencia entre las transiciones a PAID y a ISSUED en `ORDER_EVENTS` | El dato está en el modelo; consulta y tablero por implementar |
-| Órdenes atascadas más de 30 minutos | Órdenes no finales (CREATED, QUOTED, PAYMENT_PENDING e ISSUING) sin cambio de estado en ese tiempo; apoyo: la edad del mensaje más antiguo del outbox | El dato está en el modelo; consulta y alerta por implementar |
+| Órdenes atascadas más de 30 minutos | Órdenes no finales (CREATED, QUOTED, PAYMENT_PENDING, PAID e ISSUING) sin cambio de estado en ese tiempo; apoyo: la edad del mensaje más antiguo del outbox | El dato está en el modelo; consulta y alerta por implementar |
 
 Alertas y canal de notificación: diseñados en [Operación en AWS](../operacion/operacion-en-aws.md), sección 2 (un solo canal por correo; umbrales propuestos). El runbook completo está pendiente en `docs/operacion/`.
 
@@ -150,7 +150,7 @@ Alertas y canal de notificación: diseñados en [Operación en AWS](../operacion
 - **Backoff:** espera creciente entre reintentos.
 - **Jitter:** variación aleatoria de esa espera para que los reintentos no coincidan.
 - **Timeout:** tiempo máximo de espera de una llamada. Tras un timeout el resultado es desconocido: pudo haberse emitido.
-- **Reconciliación:** job periódico que consulta el estado real de las órdenes no finales (CREATED, QUOTED, PAYMENT_PENDING e ISSUING) atascadas más de 30 minutos (el umbral del SLO).
+- **Reconciliación:** job periódico que consulta el estado real de las órdenes (CREATED, QUOTED, PAYMENT_PENDING e ISSUING) atascadas más de 30 minutos (el umbral del SLO).
 - **`externalRef`:** identificador de la orden enviado al emisor para poder consultarla después.
 - **ACL (capa anticorrupción):** capa que traduce entre nuestro contrato limpio y el contrato del emisor legado.
 - **Resultado tipado:** respuesta del servicio de emisión con un tipo explícito: Emitida, ErrorDeNegocio, ErrorTécnico o ResultadoDesconocido.
