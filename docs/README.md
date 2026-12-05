@@ -14,5 +14,6 @@ Documentación como código: vive y se versiona junto al código.
 | `datos/` | Modelo de datos y reglas de migración |
 | `seguridad/` | Checklist OWASP Top 10, gestión de secretos y datos personales |
 | `operacion/` | Operación en AWS: arquitectura, SLO, alertas y habeas data. Runbook y observabilidad (pendientes) |
+| `arquitectura/` | Escala y reembolsos: por qué la arquitectura es suficiente y por qué no hay reembolsos automáticos |
 | `architecture.md` | Mapa de los diagramas por categoría |
 | `casos-de-uso.md` | Casos de uso del sistema |
