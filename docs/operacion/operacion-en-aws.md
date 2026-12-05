@@ -1,6 +1,6 @@
 # Operación en AWS
 
-> Fuente: wiki del proyecto, página `/Arquitectura/Operacion-en-AWS`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Arquitectura/Operacion-en-AWS`. Sincronizado el 2026-12-05. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Estado: diseño. Nada de esto está desplegado: no hay servicios con código y el Terraform de RDS (`infra/terraform/`) no se ha aplicado. Este documento fija cómo se operaría el sistema en AWS (historia P-18). El resumen de despliegue está en [arc42 §7](../arc42/arc42.md); los objetivos de calidad, en [arc42 §10](../arc42/arc42.md). El diagrama está en la página 4b de [`docs/diagramas/policy-sale-diagramas.drawio`](../diagramas/policy-sale-diagramas.drawio) (rama `docs/diagrama-aws`, P-19).
 
@@ -28,13 +28,13 @@ Los tres SLO son los de [arc42 §10](../arc42/arc42.md). La ventana de cada SLO 
 |---|---|---|---|
 | Disponibilidad de `POST /orders`: 99,9 % | Respuestas sin error de servidor sobre el total de peticiones, en el ALB | **Crítica:** más de 1 % de errores de servidor en 5 minutos, con al menos 20 peticiones en esa ventana | Mirar si hay una conmutación de RDS en curso o un servicio caído; revisar los registros por correlation-id |
 | De PAID a ISSUED en menos de 5 minutos, en el 99 % de las órdenes | Diferencia entre las transiciones a PAID y a ISSUED en `ORDER_EVENTS`. Una orden en PAID sin ISSUED pasados 5 minutos cuenta como incumplida | **Aviso:** más de 1 % de las órdenes de la última hora superaron 5 minutos, con al menos 20 órdenes | Revisar el emisor legado: si el circuit breaker está abierto y la edad del mensaje más antiguo del outbox |
-| 0 órdenes atascadas más de 30 minutos | Órdenes en ISSUING o PAYMENT_PENDING sin cambio de estado en 30 minutos; apoyo: la edad del mensaje más antiguo del outbox | **Crítica:** una o más órdenes en esa condición | Abrir la consola; si la reconciliación no la resolvió, actuar según CU-08 (reintentar o marcar) |
+| 0 órdenes atascadas más de 30 minutos | Órdenes no finales (CREATED, QUOTED, PAYMENT_PENDING e ISSUING) sin cambio de estado en 30 minutos; apoyo: la edad del mensaje más antiguo del outbox | **Crítica:** una o más órdenes en esa condición | Abrir la consola; si la reconciliación no la resolvió, actuar según CU-08 (reintentar o marcar) |
 
 - **Poco tráfico.** Con la media de 10.000 órdenes al día entran unas 35 creaciones en 5 minutos. Por eso las alertas exigen un mínimo de peticiones: sin él, un solo error rompería el porcentaje. De madrugada, con menos tráfico, la alerta puede no evaluarse; el SLO sigue contando igual.
 - **Canal.** Un solo tema de SNS que envía correo al responsable de la operación. Todas las alertas salen por ahí y la severidad va en el asunto (crítica o aviso). No hay guardia ni escalamiento porque hay un solo operador; si el equipo crece, se cambia a un servicio de guardias.
 - **Métricas.** Las del ALB y de RDS salen de CloudWatch. Las que dependen de `ORDER_EVENTS` y del outbox son consultas SQL; cómo se publican como métricas queda por definir al implementarlas.
 - **Runbook.** El runbook completo sigue pendiente en `docs/operacion/`. Las alertas de arriba solo fijan la primera acción.
-- **Reconciliación.** Su intervalo (5 min) y demás parámetros están fijados como valores de partida en el [ADR-0005](../adr/0005-resiliencia-ante-fallas-de-terceros.md). La alerta de órdenes atascadas se evalúa con el umbral del SLO, 30 minutos.
+- **Reconciliación.** Su intervalo (5 min) y demás parámetros están fijados como valores de partida en el [ADR-0005](../adr/0005-resiliencia-ante-fallas-de-terceros.md), que también detalla qué hace con cada uno de los cuatro estados no finales. La alerta de órdenes atascadas se evalúa con el umbral del SLO, 30 minutos.
 
 ## 3. Cuello de botella: el emisor legado
 

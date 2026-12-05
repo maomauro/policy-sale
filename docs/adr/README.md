@@ -1,6 +1,6 @@
 # Decisiones de arquitectura (ADRs)
 
-> Fuente: wiki del proyecto, página `/Decisiones/Indice-ADR`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Decisiones/Indice-ADR`. Sincronizado el 2026-12-05. La wiki es la fuente única: se edita allí y se copia aquí.
 
 | ADR | Decisión | Estado |
 |---|---|---|
@@ -14,6 +14,7 @@
 | [ADR-0008](0008-autenticacion-de-la-consola.md) | Autenticación de la consola de operaciones | Aceptada |
 | [ADR-0009](0009-estrategia-de-ramas-y-de-integracion.md) | Estrategia de ramas y de integración en Git | Aceptada |
 | [ADR-0010](0010-canal-de-actualizacion-de-la-consola.md) | Canal de actualización de la consola | Aceptada |
+| [ADR-0011](0011-consistencia-del-circuito-de-pago.md) | Consistencia del circuito de pago | Aceptada |
 
 Formato de cada ADR: título, estado, fecha y responsable, contexto, opciones consideradas (con pros y contras), decisión, consecuencias (buenas y malas) y criterios de reversión.
 
