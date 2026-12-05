@@ -130,7 +130,7 @@
         <mxCell id="p0-43" value="Punto de falla (ver hallazgos)" style="rounded=1;fillColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="560" y="525" width="200" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="p0-44" value="&lt;b&gt;Hallazgos posibles y su solución en el to-be&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;1. Webhook duplicado.&lt;/b&gt; → Idempotencia por paymentId + estado.&lt;br&gt;&lt;b&gt;2. Webhook fuera de orden.&lt;/b&gt; → Máquina de estados que reaplica los eventos que llegan antes de tiempo.&lt;br&gt;&lt;b&gt;3. Webhook sin firma validada.&lt;/b&gt; → Validación de firma HMAC.&lt;br&gt;&lt;b&gt;4. Pago aprobado y emisor caído.&lt;/b&gt; → Outbox y circuit breaker: la compra queda en cola y observable.&lt;br&gt;&lt;b&gt;5. Error de negocio dentro de HTTP 200.&lt;/b&gt; → Capa anticorrupción en C# que lo convierte en error explícito.&lt;br&gt;&lt;b&gt;6. Timeout del emisor.&lt;/b&gt; → Consulta por referencia externa antes de reintentar, e idempotencia en la emisión.&lt;br&gt;&lt;b&gt;7. Compras atascadas.&lt;/b&gt; → Job de reconciliación.&lt;br&gt;&lt;b&gt;8. Sin trazabilidad.&lt;/b&gt; → correlation-id en todos los saltos y logs sin datos sensibles.&lt;br&gt;&lt;b&gt;9. Sin acción operativa.&lt;/b&gt; → REFUND_REQUIRED visible, consola con acciones y registro de quién las ejecuta; sin reembolso automático.&lt;br&gt;&lt;b&gt;10. Compra duplicada si el cliente reintenta.&lt;/b&gt; → Idempotency-Key en POST /orders: misma clave, misma respuesta.&lt;br&gt;&lt;b&gt;11. Formato inválido sin validar (pedido o webhook).&lt;/b&gt; → Validación de entrada: rechazo explícito y registro, sin cambiar el estado de la orden.&lt;br&gt;&lt;b&gt;12. Webhook que nunca llega.&lt;/b&gt; → El job de reconciliación consulta el estado del pago en la pasarela.&lt;br&gt;&lt;b&gt;13. Falla del cotizador sin estado ni registro.&lt;/b&gt; → Se reintenta la cotización y, si se agotan los intentos, la orden pasa a FAILED con el evento registrado." style="rounded=1;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fontSize=11;fillColor=#ffffff;strokeColor=#b85450;" vertex="1" parent="1">
+        <mxCell id="p0-44" value="&lt;b&gt;Hallazgos posibles y su solución en el to-be&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;1. Webhook duplicado.&lt;/b&gt; → Idempotencia por eventId.&lt;br&gt;&lt;b&gt;2. Webhook fuera de orden.&lt;/b&gt; → Máquina de estados que reaplica los eventos que llegan antes de tiempo, ligados a su orden por orderId.&lt;br&gt;&lt;b&gt;3. Webhook sin firma validada.&lt;/b&gt; → Validación de firma HMAC.&lt;br&gt;&lt;b&gt;4. Pago aprobado y emisor caído.&lt;/b&gt; → Outbox y circuit breaker: la compra queda en cola y observable.&lt;br&gt;&lt;b&gt;5. Error de negocio dentro de HTTP 200.&lt;/b&gt; → Capa anticorrupción en C# que lo convierte en error explícito.&lt;br&gt;&lt;b&gt;6. Timeout del emisor.&lt;/b&gt; → Consulta por referencia externa antes de reintentar, e idempotencia en la emisión.&lt;br&gt;&lt;b&gt;7. Compras atascadas.&lt;/b&gt; → Job de reconciliación sobre los cuatro estados no finales (CREATED, QUOTED, PAYMENT_PENDING e ISSUING).&lt;br&gt;&lt;b&gt;8. Sin trazabilidad.&lt;/b&gt; → correlation-id en todos los saltos y logs sin datos sensibles.&lt;br&gt;&lt;b&gt;9. Sin acción operativa.&lt;/b&gt; → REFUND_REQUIRED visible, consola con acciones y registro de quién las ejecuta; sin reembolso automático.&lt;br&gt;&lt;b&gt;10. Compra duplicada si el cliente reintenta.&lt;/b&gt; → Idempotency-Key en POST /orders: misma clave, misma respuesta (202 con el estado actual).&lt;br&gt;&lt;b&gt;11. Formato inválido sin validar (pedido o webhook).&lt;/b&gt; → Validación de entrada: rechazo explícito y registro, sin cambiar el estado de la orden.&lt;br&gt;&lt;b&gt;12. Webhook que nunca llega.&lt;/b&gt; → El job de reconciliación consulta el estado del pago en la pasarela.&lt;br&gt;&lt;b&gt;13. Falla del cotizador sin estado ni registro.&lt;/b&gt; → Se reintenta la cotización y, si se agotan los intentos, la orden pasa a FAILED con el evento registrado." style="rounded=1;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fontSize=11;fillColor=#ffffff;strokeColor=#b85450;" vertex="1" parent="1">
           <mxGeometry x="60" y="575" width="1100" height="280" as="geometry" />
         </mxCell>
       </root>
@@ -412,10 +412,10 @@
         <mxCell id="p1-10" value="Muestra error&lt;br&gt;de validación" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="p1-4">
           <mxGeometry x="308" y="36" width="124" height="58" as="geometry" />
         </mxCell>
-        <mxCell id="p1-11" value="Recibe la respuesta&lt;br&gt;original" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="p1-4">
+        <mxCell id="p1-11" value="Recibe 202 con&lt;br&gt;el estado actual" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="p1-4">
           <mxGeometry x="448" y="36" width="124" height="58" as="geometry" />
         </mxCell>
-        <mxCell id="p1-12" value="Muestra:&lt;br&gt;«no se pudo completar»" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="p1-4">
+        <mxCell id="p1-12" value="Muestra: «no se pudo completar»&lt;br&gt;(202 con status FAILED, o al&lt;br&gt;consultar el estado)" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="p1-4">
           <mxGeometry x="1638" y="36" width="124" height="58" as="geometry" />
         </mxCell>
         <mxCell id="p1-13" value="Validar vehículo activo&lt;br&gt;y posición reciente&lt;br&gt;(paso opcional)" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="p1-5">
@@ -424,13 +424,13 @@
         <mxCell id="p1-14" value="POST /orders&lt;br&gt;recibido" style="ellipse;shape=doubleEllipse;aspect=fixed;fillColor=#ffffff;strokeColor=#000000;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" vertex="1" parent="p1-6">
           <mxGeometry x="215" y="45" width="30" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="p1-15" value="¿Formato válido?" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;align=left;fontSize=10;html=1;whiteSpace=nowrap;" vertex="1" parent="p1-6">
+        <mxCell id="p1-15" value="¿Formato y credenciales&lt;br&gt;válidos?" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;align=left;fontSize=10;html=1;whiteSpace=nowrap;" vertex="1" parent="p1-6">
           <mxGeometry x="350" y="40" width="40" height="40" as="geometry" />
         </mxCell>
         <mxCell id="p1-16" value="¿Clave ya vista?" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;align=left;fontSize=10;html=1;whiteSpace=nowrap;" vertex="1" parent="p1-6">
           <mxGeometry x="490" y="40" width="40" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p1-17" value="Crear orden &lt;b&gt;CREATED&lt;/b&gt;&lt;br&gt;(correlation-id)" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="p1-6">
+        <mxCell id="p1-17" value="Guardar clave y orden&lt;br&gt;CREATED en una sola&lt;br&gt;transacción (correlation-id)" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="p1-6">
           <mxGeometry x="588" y="31" width="124" height="58" as="geometry" />
         </mxCell>
         <mxCell id="p1-18" value="Cotizador&lt;br&gt;devuelve prima&lt;br&gt;y vigencia" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="p1-7">
@@ -451,7 +451,7 @@
         <mxCell id="p1-23" value="¿Cotización&lt;br&gt;vigente?" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;align=left;fontSize=10;html=1;whiteSpace=nowrap;" vertex="1" parent="p1-6">
           <mxGeometry x="1190" y="140" width="40" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="p1-24" value="Pasarela de pagos&lt;br&gt;responde &lt;b&gt;PENDING&lt;/b&gt;" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="p1-7">
+        <mxCell id="p1-24" value="Pasarela de pagos responde PENDING (idempotente por la referencia orderId)" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="p1-7">
           <mxGeometry x="1288" y="36" width="124" height="58" as="geometry" />
         </mxCell>
         <mxCell id="p1-25" value="FAILED&lt;br&gt;cotización vencida" style="ellipse;aspect=fixed;strokeWidth=4;fillColor=#ffffff;strokeColor=#b85450;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" vertex="1" parent="p1-6">
@@ -494,13 +494,13 @@
         <mxCell id="p1-36" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;" edge="1" parent="1" source="p1-14" target="p1-15">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p1-37" value="No: 400, no se crea orden" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;strokeColor=#999999;fontColor=#999999;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="p1-15" target="p1-10">
+        <mxCell id="p1-37" value="No: 400 (formato o falta Idempotency-Key) o 401 (clave de API), no se crea orden" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;strokeColor=#999999;fontColor=#999999;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="p1-15" target="p1-10">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="p1-38" value="Sí" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;" edge="1" parent="1" source="p1-15" target="p1-16">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p1-39" value="Sí: misma respuesta, sin duplicar" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;strokeColor=#999999;fontColor=#999999;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="p1-16" target="p1-11">
+        <mxCell id="p1-39" value="Sí, mismo cuerpo: 202 con el estado actual (otro cuerpo: 422)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;strokeColor=#999999;fontColor=#999999;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="p1-16" target="p1-11">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="p1-40" value="No" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;" edge="1" parent="1" source="p1-16" target="p1-17">
@@ -555,7 +555,7 @@
         <mxCell id="p1-49" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="p1-22" target="p1-23">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p1-50" value="Sí, iniciar pago" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="p1-23" target="p1-24">
+        <mxCell id="p1-50" value="Sí, iniciar pago (referencia = orderId)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="p1-23" target="p1-24">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1230" y="735" />
@@ -668,7 +668,7 @@
         <mxCell id="p1-80" value="&lt;b&gt;Nota transversal: trazabilidad (✓8)&lt;/b&gt;&lt;br&gt;El correlation-id nace al crear la orden y viaja en la cabecera de cada llamada (orquestador → cotizador, pasarela y emisión; emisión → emisor legado) y en cada línea de log. Los logs usan la placa enmascarada y nunca el documento." style="rounded=1;dashed=1;fillColor=#fff2cc;strokeColor=#d6b656;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=8;" vertex="1" parent="1">
           <mxGeometry x="20" y="890" width="900" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="p1-81" value="&lt;b&gt;Nota: contratos de los terceros&lt;/b&gt;&lt;br&gt;El cotizador falla con 500 en ~5 % de las llamadas y tarda hasta 3 s: se reintenta con backoff antes de FAILED y su timeout es mayor que 3 s. Antes de crear el pago se valida valid_until; si la cotización venció, la orden pasa a FAILED. Un pago aprobado después del vencimiento igual se emite, con el precio cotizado. El emisor puede tardar 8 s: su timeout y el umbral de «orden atascada» quedan por encima de ese valor." style="rounded=1;dashed=1;fillColor=#fff2cc;strokeColor=#d6b656;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=8;" vertex="1" parent="1">
+        <mxCell id="p1-81" value="&lt;b&gt;Nota: contratos de los terceros&lt;/b&gt;&lt;br&gt;El cotizador falla con 500 en ~5 % de las llamadas y tarda hasta 3 s: se reintenta con backoff antes de FAILED y su timeout es mayor que 3 s. Antes de crear el pago se valida valid_until; si la cotización venció, la orden pasa a FAILED. Un pago aprobado después del vencimiento igual se emite, con el precio cotizado. El emisor puede tardar 8 s: su timeout y el umbral de «orden atascada» quedan por encima de ese valor.&lt;br&gt;&lt;br&gt;POST /orders espera a cotizar y a crear el pago, con un tope de tiempo total (valor por fijar al implementar). Si se agota, responde 202 con el estado actual y la reconciliación continúa la orden. Si un tercero está caído o su circuit breaker está abierto, la orden pasa de inmediato a FAILED y el cliente recibe 202 con ese estado (ADR-0011)." style="rounded=1;dashed=1;fillColor=#fff2cc;strokeColor=#d6b656;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=8;" vertex="1" parent="1">
           <mxGeometry x="960" y="890" width="1000" height="70" as="geometry" />
         </mxCell>
       </root>
@@ -880,7 +880,7 @@
         <mxCell id="p1b2-57" value="✓N = solución al hallazgo N de la página 0" style="rounded=1;fillColor=#ffffff;strokeColor=#2e7d32;fontColor=#2e7d32;fontStyle=1;fontSize=10;html=1;arcSize=50;" vertex="1" parent="1">
           <mxGeometry x="850" y="820" width="270" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="p1b2-58" value="&lt;b&gt;Checks ✓: qué soluciona cada uno&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;✓1 Webhook duplicado.&lt;/b&gt; Idempotencia por paymentId + estado: el evento repetido se ignora.&lt;br&gt;&lt;b&gt;✓2 Webhook fuera de orden.&lt;/b&gt; Si el evento llega antes de que la orden esté en PAYMENT_PENDING, se guarda como pendiente y se reaplica apenas la orden llega a ese estado.&lt;br&gt;&lt;b&gt;✓3 Webhook sin firma validada.&lt;/b&gt; Validación de firma HMAC: si no es válida, se rechaza y se registra.&lt;br&gt;&lt;b&gt;✓4 Pago aprobado y emisor caído.&lt;/b&gt; Outbox y circuit breaker: la compra queda en cola y observable. Si se agotan los reintentos, va a la DLQ.&lt;br&gt;&lt;b&gt;✓5 Error de negocio dentro de HTTP 200.&lt;/b&gt; La capa anticorrupción en C# lo convierte en un error explícito del dominio.&lt;br&gt;&lt;b&gt;✓6 Timeout del emisor.&lt;/b&gt; Se consulta por referencia externa antes de reintentar: un timeout no autoriza a reemitir.&lt;br&gt;&lt;b&gt;✓7 Compras atascadas.&lt;/b&gt; El job de reconciliación detecta las órdenes atascadas más de N minutos.&lt;br&gt;&lt;b&gt;✓8 Sin trazabilidad.&lt;/b&gt; correlation-id desde la creación de la orden, propagado en todos los saltos y logs, sin datos sensibles en claro.&lt;br&gt;&lt;b&gt;✓9 Sin acción operativa.&lt;/b&gt; REFUND_REQUIRED visible en la consola, con acciones registradas por usuario y sin reembolso automático.&lt;br&gt;&lt;b&gt;✓10 Compra duplicada si el cliente reintenta.&lt;/b&gt; Idempotency-Key en POST /orders: misma clave, misma respuesta.&lt;br&gt;&lt;b&gt;✓11 Formato inválido sin validar.&lt;/b&gt; Validación del pedido y del webhook: rechazo explícito y registro, sin cambiar el estado de la orden.&lt;br&gt;&lt;b&gt;✓12 Webhook que nunca llega.&lt;/b&gt; El job de reconciliación consulta el estado del pago en la pasarela.&lt;br&gt;&lt;b&gt;✓13 Falla del cotizador sin estado ni registro.&lt;/b&gt; Se reintenta la cotización con backoff y, si se agotan los intentos, la orden pasa a FAILED con el evento registrado." style="rounded=1;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fontSize=11;fillColor=#ffffff;strokeColor=#2e7d32;" vertex="1" parent="1">
+        <mxCell id="p1b2-58" value="&lt;b&gt;Checks ✓: qué soluciona cada uno&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;✓1 Webhook duplicado.&lt;/b&gt; Idempotencia por eventId: el evento repetido se ignora, y repetir el mismo estado sobre el mismo pago nunca cambia la orden.&lt;br&gt;&lt;b&gt;✓2 Webhook fuera de orden.&lt;/b&gt; Si el evento llega antes de que la orden esté en PAYMENT_PENDING (sigue en QUOTED), se guarda como pendiente, ligado a su orden por orderId, y se reaplica apenas la orden llega a ese estado.&lt;br&gt;&lt;b&gt;✓3 Webhook sin firma validada.&lt;/b&gt; Validación de firma HMAC: si no es válida, se rechaza y se registra.&lt;br&gt;&lt;b&gt;✓4 Pago aprobado y emisor caído.&lt;/b&gt; Outbox y circuit breaker: la compra queda en cola y observable. Si se agotan los reintentos, va a la DLQ.&lt;br&gt;&lt;b&gt;✓5 Error de negocio dentro de HTTP 200.&lt;/b&gt; La capa anticorrupción en C# lo convierte en un error explícito del dominio.&lt;br&gt;&lt;b&gt;✓6 Timeout del emisor.&lt;/b&gt; Se consulta por referencia externa antes de reintentar: un timeout no autoriza a reemitir.&lt;br&gt;&lt;b&gt;✓7 Compras atascadas.&lt;/b&gt; El job de reconciliación detecta las órdenes no finales (CREATED, QUOTED, PAYMENT_PENDING e ISSUING) atascadas más de N minutos y consulta antes de actuar.&lt;br&gt;&lt;b&gt;✓8 Sin trazabilidad.&lt;/b&gt; correlation-id desde la creación de la orden, propagado en todos los saltos y logs, sin datos sensibles en claro.&lt;br&gt;&lt;b&gt;✓9 Sin acción operativa.&lt;/b&gt; REFUND_REQUIRED visible en la consola, con acciones registradas por usuario y sin reembolso automático.&lt;br&gt;&lt;b&gt;✓10 Compra duplicada si el cliente reintenta.&lt;/b&gt; Idempotency-Key en POST /orders: misma clave, misma respuesta.&lt;br&gt;&lt;b&gt;✓11 Formato inválido sin validar.&lt;/b&gt; Validación del pedido y del webhook: rechazo explícito y registro, sin cambiar el estado de la orden.&lt;br&gt;&lt;b&gt;✓12 Webhook que nunca llega.&lt;/b&gt; El job de reconciliación consulta el estado del pago en la pasarela.&lt;br&gt;&lt;b&gt;✓13 Falla del cotizador sin estado ni registro.&lt;/b&gt; Se reintenta la cotización con backoff y, si se agotan los intentos, la orden pasa a FAILED con el evento registrado." style="rounded=1;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fontSize=11;fillColor=#ffffff;strokeColor=#2e7d32;" vertex="1" parent="1">
           <mxGeometry x="20" y="865" width="1500" height="215" as="geometry" />
         </mxCell>
       </root>
@@ -894,17 +894,17 @@
         <mxCell id="p1a-2" parent="1" style="text;html=1;fontSize=16;fontStyle=1;align=left;" value="policy-sale: procesar el webhook de pagos (POST /webhooks/payments)" vertex="1">
           <mxGeometry height="30" width="1000" x="20" y="15" as="geometry" />
         </mxCell>
-        <mxCell id="p1a-3" parent="1" style="text;html=1;fontSize=10;align=left;fontColor=#666666;" value="Subproceso de «Procesar webhook» de la página 1. Termina en PAID o FAILED, o deja el evento guardado, siempre con una respuesta a la pasarela." vertex="1">
+        <mxCell id="p1a-3" parent="1" style="text;html=1;fontSize=10;align=left;fontColor=#666666;" value="Subproceso de «Procesar webhook» de la página 1. Termina en PAID o FAILED, o deja el evento guardado, siempre con una respuesta a la pasarela. El evento se liga a la orden por orderId y el duplicado se detecta por eventId (ADR-0011)." vertex="1">
           <mxGeometry height="18" width="1300" x="20" y="42" as="geometry" />
         </mxCell>
         <mxCell id="p1a-4" parent="1" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;startSize=36;fontStyle=1;fontSize=11;fillColor=none;" value="Pasarela de pagos (simulador)" vertex="1">
-          <mxGeometry height="130" width="1580" x="20" y="70" as="geometry" />
+          <mxGeometry height="130" width="1720" x="20" y="70" as="geometry" />
         </mxCell>
         <mxCell id="p1a-6" parent="p1a-4" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;html=1;whiteSpace=wrap;" value="Envía el webhook&lt;br&gt;(10% duplicados, desorden,&lt;br&gt;5% formato inválido)" vertex="1">
           <mxGeometry height="58" width="124" x="70" y="36" as="geometry" />
         </mxCell>
         <mxCell id="p1a-5" parent="1" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;startSize=36;fontStyle=1;fontSize=11;fillColor=none;" value="Orquestador (Go)" vertex="1">
-          <mxGeometry height="380" width="1580" x="20" y="200" as="geometry" />
+          <mxGeometry height="380" width="1720" x="20" y="200" as="geometry" />
         </mxCell>
         <mxCell id="p1a-7" parent="p1a-5" style="ellipse;shape=doubleEllipse;aspect=fixed;fillColor=#ffffff;strokeColor=#000000;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="POST /webhooks/payments&lt;br&gt;recibido" vertex="1">
           <mxGeometry height="30" width="30" x="215" y="45" as="geometry" />
@@ -915,41 +915,47 @@
         <mxCell id="p1a-9" parent="p1a-5" style="ellipse;aspect=fixed;strokeWidth=4;fillColor=#ffffff;strokeColor=#b85450;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="Rechazado&lt;br&gt;y registrado&lt;br&gt;responde 401 o 400" vertex="1">
           <mxGeometry height="30" width="30" x="355" y="145" as="geometry" />
         </mxCell>
-        <mxCell id="p1a-10" parent="p1a-5" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="¿Evento&lt;br&gt;duplicado?" vertex="1">
+        <mxCell id="p1a-10" parent="p1a-5" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="¿Evento duplicado?&lt;br&gt;(mismo eventId)" vertex="1">
           <mxGeometry height="40" width="40" x="490" y="40" as="geometry" />
         </mxCell>
         <mxCell id="p1a-11" parent="p1a-5" style="ellipse;aspect=fixed;strokeWidth=4;fillColor=#ffffff;strokeColor=#82b366;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="Ignorado&lt;br&gt;(ya procesado)&lt;br&gt;responde 200" vertex="1">
           <mxGeometry height="30" width="30" x="495" y="185" as="geometry" />
         </mxCell>
-        <mxCell id="p1a-12" parent="p1a-5" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="¿Orden ya en&lt;br&gt;PAYMENT_PENDING?" vertex="1">
+        <mxCell id="p1a-51" parent="p1a-5" style="ellipse;aspect=fixed;strokeWidth=4;fillColor=#ffffff;strokeColor=#82b366;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="orderId inexistente&lt;br&gt;registrado en el log&lt;br&gt;responde 200" vertex="1">
+          <mxGeometry height="30" width="30" x="635" y="185" as="geometry" />
+        </mxCell>
+        <mxCell id="p1a-12" parent="p1a-5" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="¿Orden en&lt;br&gt;PAYMENT_PENDING?" vertex="1">
+          <mxGeometry height="40" width="40" x="770" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="p1a-50" parent="p1a-5" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="¿Existe la orden&lt;br&gt;(orderId)?" vertex="1">
           <mxGeometry height="40" width="40" x="630" y="40" as="geometry" />
         </mxCell>
-        <mxCell id="p1a-13" parent="p1a-5" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="Guardar el evento&lt;br&gt;como pendiente&lt;br&gt;(responde 200)" vertex="1">
-          <mxGeometry height="58" width="124" x="588" y="171" as="geometry" />
+        <mxCell id="p1a-13" parent="p1a-5" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="Guardar el evento&lt;br&gt;como pendiente, ligado&lt;br&gt;a su orden (en QUOTED;&lt;br&gt;responde 200)" vertex="1">
+          <mxGeometry height="58" width="124" x="728" y="171" as="geometry" />
         </mxCell>
         <mxCell id="p1a-14" parent="p1a-5" style="ellipse;aspect=fixed;strokeWidth=4;fillColor=#ffffff;strokeColor=#82b366;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="Queda pendiente" vertex="1">
-          <mxGeometry height="30" width="30" x="635" y="295" as="geometry" />
+          <mxGeometry height="30" width="30" x="775" y="295" as="geometry" />
         </mxCell>
         <mxCell id="p1a-15" parent="p1a-5" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="Aplicar el evento&lt;br&gt;(incluye reaplicar los&lt;br&gt;guardados como pendientes)" vertex="1">
-          <mxGeometry height="58" width="124" x="728" y="31" as="geometry" />
+          <mxGeometry height="58" width="124" x="868" y="31" as="geometry" />
         </mxCell>
         <mxCell id="p1a-16" parent="p1a-5" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="¿Pago aprobado?" vertex="1">
-          <mxGeometry height="40" width="40" x="910" y="40" as="geometry" />
+          <mxGeometry height="40" width="40" x="1050" y="40" as="geometry" />
         </mxCell>
         <mxCell id="p1a-17" parent="p1a-5" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;PAID&lt;/b&gt; + mensaje en el&lt;br&gt;outbox, misma&lt;br&gt;transacción" vertex="1">
-          <mxGeometry height="58" width="124" x="1008" y="31" as="geometry" />
+          <mxGeometry height="58" width="124" x="1148" y="31" as="geometry" />
         </mxCell>
         <mxCell id="p1a-18" parent="p1a-5" style="ellipse;aspect=fixed;strokeWidth=4;fillColor=#ffffff;strokeColor=#82b366;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="PAID&lt;br&gt;responde 200" vertex="1">
-          <mxGeometry height="30" width="30" x="1195" y="45" as="geometry" />
+          <mxGeometry height="30" width="30" x="1335" y="45" as="geometry" />
         </mxCell>
         <mxCell id="p1a-19" parent="p1a-5" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;FAILED&lt;/b&gt;&lt;br&gt;pago rechazado" vertex="1">
-          <mxGeometry height="58" width="124" x="1008" y="131" as="geometry" />
+          <mxGeometry height="58" width="124" x="1148" y="131" as="geometry" />
         </mxCell>
         <mxCell id="p1a-20" parent="p1a-5" style="ellipse;aspect=fixed;strokeWidth=4;fillColor=#ffffff;strokeColor=#b85450;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="FAILED&lt;br&gt;responde 200" vertex="1">
-          <mxGeometry height="30" width="30" x="1195" y="145" as="geometry" />
+          <mxGeometry height="30" width="30" x="1335" y="145" as="geometry" />
         </mxCell>
-        <mxCell id="p1a-42" parent="p1a-5" style="rounded=1;dashed=1;fillColor=#fff2cc;strokeColor=#d6b656;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=8;" value="&lt;b&gt;Respuesta a la pasarela&lt;/b&gt;&lt;br&gt;200 cuando el evento quedó registrado (aplicado, duplicado o pendiente); 401 si la firma es inválida; 400 si el formato es inválido; 5xx si falla el guardado, para que la pasarela reintente." vertex="1">
-          <mxGeometry height="112" width="250" x="1270" y="19" as="geometry" />
+        <mxCell id="p1a-42" parent="p1a-5" style="rounded=1;dashed=1;fillColor=#fff2cc;strokeColor=#d6b656;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=8;" value="&lt;b&gt;Respuesta a la pasarela&lt;/b&gt;&lt;br&gt;200 cuando el evento quedó registrado (aplicado, duplicado, pendiente u orderId inexistente); 401 si la firma es inválida; 400 si el formato es inválido; 5xx si falla el guardado, para que la pasarela reintente." vertex="1">
+          <mxGeometry height="112" width="250" x="1410" y="19" as="geometry" />
         </mxCell>
         <mxCell id="p1a-21" edge="1" parent="1" source="p1a-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;" target="p1a-7" value="mensaje">
           <mxGeometry relative="1" as="geometry" />
@@ -966,7 +972,13 @@
         <mxCell id="p1a-25" edge="1" parent="1" source="p1a-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;" target="p1a-11" value="Sí">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p1a-26" edge="1" parent="1" source="p1a-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;" target="p1a-12" value="No">
+        <mxCell id="p1a-53" edge="1" parent="1" source="p1a-50" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;" target="p1a-51" value="No">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1a-52" edge="1" parent="1" source="p1a-50" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;" target="p1a-12" value="Sí">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p1a-26" edge="1" parent="1" source="p1a-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;" target="p1a-50" value="No">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="p1a-27" edge="1" parent="1" source="p1a-12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;" target="p1a-15" value="Sí">
@@ -981,7 +993,7 @@
         <mxCell id="p1a-30" edge="1" parent="1" source="p1a-13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="p1a-15" value="se reaplica al llegar a PAYMENT_PENDING">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="810" y="400" />
+              <mxPoint x="950" y="400" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -1010,13 +1022,13 @@
           <mxGeometry height="24" width="30" x="517" y="208" as="geometry" />
         </mxCell>
         <mxCell id="p1a-39" parent="1" style="ellipse;fillColor=#2e7d32;strokeColor=#2e7d32;fontColor=#ffffff;fontStyle=1;fontSize=10;html=1;" value="✓2" vertex="1">
-          <mxGeometry height="24" width="30" x="657" y="208" as="geometry" />
-        </mxCell>
-        <mxCell id="p1a-40" parent="1" style="ellipse;fillColor=#2e7d32;strokeColor=#2e7d32;fontColor=#ffffff;fontStyle=1;fontSize=10;html=1;" value="✓2" vertex="1">
           <mxGeometry height="24" width="30" x="797" y="208" as="geometry" />
         </mxCell>
+        <mxCell id="p1a-40" parent="1" style="ellipse;fillColor=#2e7d32;strokeColor=#2e7d32;fontColor=#ffffff;fontStyle=1;fontSize=10;html=1;" value="✓2" vertex="1">
+          <mxGeometry height="24" width="30" x="937" y="208" as="geometry" />
+        </mxCell>
         <mxCell id="p1a-41" parent="1" style="ellipse;fillColor=#2e7d32;strokeColor=#2e7d32;fontColor=#ffffff;fontStyle=1;fontSize=10;html=1;" value="✓4" vertex="1">
-          <mxGeometry height="24" width="30" x="1077" y="208" as="geometry" />
+          <mxGeometry height="24" width="30" x="1217" y="208" as="geometry" />
         </mxCell>
         <mxCell id="p1a-43" parent="1" style="text;html=1;fontStyle=1;align=left;" value="Leyenda" vertex="1">
           <mxGeometry height="20" width="80" x="20" y="600" as="geometry" />
@@ -1265,7 +1277,7 @@
         <mxCell id="p1c-2" parent="1" style="text;html=1;fontSize=16;fontStyle=1;align=left;" value="policy-sale: job de reconciliación (proceso independiente)" vertex="1">
           <mxGeometry height="30" width="1000" x="20" y="15" as="geometry" />
         </mxCell>
-        <mxCell id="p1c-3" parent="1" style="text;html=1;fontSize=10;align=left;fontColor=#666666;" value="Se dispara por tiempo, no por una compra. Recupera las órdenes atascadas sin reemitir a ciegas: consulta primero." vertex="1">
+        <mxCell id="p1c-3" parent="1" style="text;html=1;fontSize=10;align=left;fontColor=#666666;" value="Se dispara por tiempo, no por una compra. Recupera las órdenes atascadas sin reemitir a ciegas: consulta primero. Cubre los cuatro estados no finales (ADR-0005, ADR-0011); cada intento se registra como evento RECONCILIATION_ATTEMPT." vertex="1">
           <mxGeometry height="18" width="1300" x="20" y="42" as="geometry" />
         </mxCell>
         <mxCell id="p1c-4" parent="1" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;startSize=36;fontStyle=1;fontSize=11;fillColor=none;" value="Job de reconciliación (Orquestador, Go)" vertex="1">
@@ -1274,8 +1286,11 @@
         <mxCell id="p1c-7" parent="p1c-4" style="ellipse;aspect=fixed;fillColor=#ffffff;strokeColor=#000000;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="Cada N minutos" vertex="1">
           <mxGeometry height="30" width="30" x="75" y="45" as="geometry" />
         </mxCell>
-        <mxCell id="p1c-8" parent="p1c-4" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="Buscar órdenes&lt;br&gt;atascadas más&lt;br&gt;de N minutos" vertex="1">
+        <mxCell id="p1c-8" parent="p1c-4" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="Buscar órdenes no finales&lt;br&gt;atascadas más de N min" vertex="1">
           <mxGeometry height="58" width="124" x="168" y="31" as="geometry" />
+        </mxCell>
+        <mxCell id="p1c-60" parent="p1c-4" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="Volver a cotizar&lt;br&gt;(sin efectos&lt;br&gt;secundarios)" vertex="1">
+          <mxGeometry height="58" width="124" x="168" y="150" as="geometry" />
         </mxCell>
         <mxCell id="p1c-9" parent="p1c-4" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;verticalLabelPosition=top;labelPosition=center;verticalAlign=bottom;fontSize=10;html=1;whiteSpace=nowrap;" value="¿En qué estado?" vertex="1">
           <mxGeometry height="40" width="40" x="350" y="40" as="geometry" />
@@ -1286,6 +1301,9 @@
         <mxCell id="p1c-12" parent="p1c-4" style="ellipse;aspect=fixed;strokeWidth=4;fillColor=#ffffff;strokeColor=#82b366;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="Sigue el flujo&lt;br&gt;principal" vertex="1">
           <mxGeometry height="30" width="30" x="775" y="245" as="geometry" />
         </mxCell>
+        <mxCell id="p1c-61" parent="p1c-4" style="ellipse;aspect=fixed;strokeWidth=4;fillColor=#ffffff;strokeColor=#82b366;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="Sigue el flujo&lt;br&gt;principal (QUOTED)" vertex="1">
+          <mxGeometry height="30" width="30" x="195" y="262" as="geometry" />
+        </mxCell>
         <mxCell id="p1c-15" parent="p1c-4" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;ISSUED&lt;/b&gt;&lt;br&gt;registrar póliza" vertex="1">
           <mxGeometry height="58" width="124" x="868" y="31" as="geometry" />
         </mxCell>
@@ -1294,6 +1312,9 @@
         </mxCell>
         <mxCell id="p1c-17" parent="p1c-4" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;verticalLabelPosition=top;labelPosition=center;verticalAlign=bottom;fontSize=10;html=1;whiteSpace=nowrap;" value="¿Quedan reintentos?" vertex="1">
           <mxGeometry height="40" width="40" x="1050" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="p1c-62" parent="p1c-4" style="rhombus;fillColor=#fff2cc;strokeColor=#d6b656;verticalLabelPosition=top;labelPosition=center;verticalAlign=bottom;fontSize=10;html=1;whiteSpace=nowrap;" value="¿Cotización&lt;br&gt;vigente?" vertex="1">
+          <mxGeometry height="40" width="40" x="490" y="150" as="geometry" />
         </mxCell>
         <mxCell id="p1c-18" parent="p1c-4" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="Reintentar emisión&lt;br&gt;(outbox, backoff&lt;br&gt;y jitter)" vertex="1">
           <mxGeometry height="58" width="124" x="1148" y="131" as="geometry" />
@@ -1307,11 +1328,17 @@
         <mxCell id="p1c-21" parent="p1c-4" style="ellipse;aspect=fixed;strokeWidth=4;fillColor=#ffffff;strokeColor=#000000;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="Pasa a operaciones" vertex="1">
           <mxGeometry height="30" width="30" x="1405" y="245" as="geometry" />
         </mxCell>
+        <mxCell id="p1c-63" parent="p1c-4" style="ellipse;aspect=fixed;strokeWidth=4;fillColor=#ffffff;strokeColor=#000000;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="FAILED&lt;br&gt;cotización vencida" vertex="1">
+          <mxGeometry height="30" width="30" x="705" y="165" as="geometry" />
+        </mxCell>
         <mxCell id="p1c-5" parent="1" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;startSize=36;fontStyle=1;fontSize=11;fillColor=none;" value="Pasarela de pagos (simulador)" vertex="1">
           <mxGeometry height="130" width="1680" x="20" y="410" as="geometry" />
         </mxCell>
         <mxCell id="p1c-10" parent="p1c-5" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="Consultar el estado&lt;br&gt;del pago" vertex="1">
           <mxGeometry height="58" width="124" x="448" y="36" as="geometry" />
+        </mxCell>
+        <mxCell id="p1c-64" parent="p1c-5" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="Recrear el pago con la&lt;br&gt;misma referencia (orderId)" vertex="1">
+          <mxGeometry height="58" width="124" x="640" y="36" as="geometry" />
         </mxCell>
         <mxCell id="p1c-6" parent="1" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;startSize=36;fontStyle=1;fontSize=11;fillColor=none;" value="Servicio de emisión (C#, ACL)" vertex="1">
           <mxGeometry height="130" width="1680" x="20" y="540" as="geometry" />
@@ -1341,6 +1368,30 @@
               <mxPoint x="530" y="130" />
             </Array>
           </mxGeometry>
+        </mxCell>
+        <mxCell id="p1c-70" edge="1" parent="1" source="p1c-64" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="p1c-12" value="pago creado">
+          <mxGeometry relative="1" as="geometry">
+            </mxGeometry>
+        </mxCell>
+        <mxCell id="p1c-69" edge="1" parent="1" source="p1c-62" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="p1c-64" value="Sí">
+          <mxGeometry relative="1" as="geometry">
+            </mxGeometry>
+        </mxCell>
+        <mxCell id="p1c-68" edge="1" parent="1" source="p1c-62" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="p1c-63" value="No">
+          <mxGeometry relative="1" as="geometry">
+            </mxGeometry>
+        </mxCell>
+        <mxCell id="p1c-67" edge="1" parent="1" source="p1c-60" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="p1c-61" value="">
+          <mxGeometry relative="1" as="geometry">
+            </mxGeometry>
+        </mxCell>
+        <mxCell id="p1c-66" edge="1" parent="1" source="p1c-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="p1c-62" value="QUOTED">
+          <mxGeometry relative="1" as="geometry">
+            </mxGeometry>
+        </mxCell>
+        <mxCell id="p1c-65" edge="1" parent="1" source="p1c-9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="p1c-60" value="CREATED">
+          <mxGeometry relative="1" as="geometry">
+            </mxGeometry>
         </mxCell>
         <mxCell id="p1c-26" edge="1" parent="1" source="p1c-10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="p1c-11" value="">
           <mxGeometry relative="1" as="geometry">
@@ -1544,7 +1595,7 @@
           <mxGeometry x="0" y="86" width="250" height="20" as="geometry" />
         </mxCell>
         <mxCell id="p3-8" value="QUOTES" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
-          <mxGeometry x="40" y="240" width="250" height="146" as="geometry" />
+          <mxGeometry x="40" y="240" width="250" height="166" as="geometry" />
         </mxCell>
         <mxCell id="p3-9" value="PK  id (uuid)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-8">
           <mxGeometry x="0" y="26" width="250" height="20" as="geometry" />
@@ -1564,8 +1615,11 @@
         <mxCell id="p3-14" value="valid_until" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-8">
           <mxGeometry x="0" y="126" width="250" height="20" as="geometry" />
         </mxCell>
+        <mxCell id="p3-111" value="created_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-8">
+          <mxGeometry x="0" y="146" width="250" height="20" as="geometry" />
+        </mxCell>
         <mxCell id="p3-15" value="OUTBOX_MESSAGES" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
-          <mxGeometry x="40" y="460" width="250" height="166" as="geometry" />
+          <mxGeometry x="40" y="460" width="250" height="206" as="geometry" />
         </mxCell>
         <mxCell id="p3-16" value="PK  id (uuid)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-15">
           <mxGeometry x="0" y="26" width="250" height="20" as="geometry" />
@@ -1588,8 +1642,14 @@
         <mxCell id="p3-22" value="next_attempt_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-15">
           <mxGeometry x="0" y="146" width="250" height="20" as="geometry" />
         </mxCell>
+        <mxCell id="p3-112" value="created_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-15">
+          <mxGeometry x="0" y="166" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-113" value="updated_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-15">
+          <mxGeometry x="0" y="186" width="250" height="20" as="geometry" />
+        </mxCell>
         <mxCell id="p3-23" value="ORDERS" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
-          <mxGeometry x="380" y="160" width="250" height="346" as="geometry" />
+          <mxGeometry x="380" y="160" width="250" height="366" as="geometry" />
         </mxCell>
         <mxCell id="p3-24" value="PK  id (uuid)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
           <mxGeometry x="0" y="26" width="250" height="20" as="geometry" />
@@ -1615,32 +1675,35 @@
         <mxCell id="p3-31" value="vehicle_year" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
           <mxGeometry x="0" y="166" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-32" value="city_code" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
+        <mxCell id="p3-110" value="vehicle_type" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
           <mxGeometry x="0" y="186" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-33" value="customer_ref (hash con clave)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
+        <mxCell id="p3-32" value="city_code" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
           <mxGeometry x="0" y="206" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-34" value="policy_number" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
+        <mxCell id="p3-33" value="customer_ref (hash con clave)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
           <mxGeometry x="0" y="226" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-35" value="external_ref" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
+        <mxCell id="p3-34" value="policy_number" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
           <mxGeometry x="0" y="246" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-36" value="version (bloqueo optimista)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
+        <mxCell id="p3-35" value="external_ref" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
           <mxGeometry x="0" y="266" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-37" value="correlation_id" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
+        <mxCell id="p3-36" value="version (bloqueo optimista)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
           <mxGeometry x="0" y="286" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-38" value="created_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
+        <mxCell id="p3-37" value="correlation_id" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
           <mxGeometry x="0" y="306" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-39" value="updated_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
+        <mxCell id="p3-38" value="created_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
           <mxGeometry x="0" y="326" width="250" height="20" as="geometry" />
         </mxCell>
+        <mxCell id="p3-39" value="updated_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-23">
+          <mxGeometry x="0" y="346" width="250" height="20" as="geometry" />
+        </mxCell>
         <mxCell id="p3-40" value="DEAD_LETTERS" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
-          <mxGeometry x="380" y="520" width="250" height="106" as="geometry" />
+          <mxGeometry x="380" y="545" width="250" height="106" as="geometry" />
         </mxCell>
         <mxCell id="p3-41" value="PK  id (uuid)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-40">
           <mxGeometry x="0" y="26" width="250" height="20" as="geometry" />
@@ -1655,7 +1718,7 @@
           <mxGeometry x="0" y="86" width="250" height="20" as="geometry" />
         </mxCell>
         <mxCell id="p3-45" value="PAYMENTS" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
-          <mxGeometry x="720" y="40" width="250" height="146" as="geometry" />
+          <mxGeometry x="720" y="40" width="250" height="186" as="geometry" />
         </mxCell>
         <mxCell id="p3-46" value="PK  id (uuid)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-45">
           <mxGeometry x="0" y="26" width="250" height="20" as="geometry" />
@@ -1675,6 +1738,12 @@
         <mxCell id="p3-51" value="currency" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-45">
           <mxGeometry x="0" y="126" width="250" height="20" as="geometry" />
         </mxCell>
+        <mxCell id="p3-114" value="created_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-45">
+          <mxGeometry x="0" y="146" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-115" value="updated_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-45">
+          <mxGeometry x="0" y="166" width="250" height="20" as="geometry" />
+        </mxCell>
         <mxCell id="p3-52" value="ORDER_EVENTS" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="720" y="240" width="250" height="186" as="geometry" />
         </mxCell>
@@ -1684,7 +1753,7 @@
         <mxCell id="p3-54" value="FK  order_id" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-52">
           <mxGeometry x="0" y="46" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-55" value="type" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-52">
+        <mxCell id="p3-55" value="type (incluye RECONCILIATION_ATTEMPT)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-52">
           <mxGeometry x="0" y="66" width="250" height="20" as="geometry" />
         </mxCell>
         <mxCell id="p3-56" value="from_status" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-52">
@@ -1724,22 +1793,34 @@
           <mxGeometry x="0" y="126" width="250" height="20" as="geometry" />
         </mxCell>
         <mxCell id="p3-68" value="WEBHOOK_EVENTS" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
-          <mxGeometry x="1060" y="40" width="250" height="126" as="geometry" />
+          <mxGeometry x="1060" y="40" width="250" height="206" as="geometry" />
         </mxCell>
         <mxCell id="p3-69" value="PK  id (uuid)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-68">
           <mxGeometry x="0" y="26" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-70" value="FK  payment_id" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-68">
+        <mxCell id="p3-116" value="FK order_id" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-68">
           <mxGeometry x="0" y="46" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-71" value="status" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-68">
+        <mxCell id="p3-117" value="provider_payment_id" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-68">
           <mxGeometry x="0" y="66" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-72" value="occurred_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-68">
+        <mxCell id="p3-118" value="provider_event_id (único)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-68">
           <mxGeometry x="0" y="86" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-73" value="processed" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-68">
+        <mxCell id="p3-70" value="FK payment_id (opcional)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-68">
           <mxGeometry x="0" y="106" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-71" value="status" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-68">
+          <mxGeometry x="0" y="126" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-72" value="occurred_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-68">
+          <mxGeometry x="0" y="146" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-119" value="received_at" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-68">
+          <mxGeometry x="0" y="166" width="250" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-73" value="processed" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;" vertex="1" parent="p3-68">
+          <mxGeometry x="0" y="186" width="250" height="20" as="geometry" />
         </mxCell>
         <mxCell id="p3-74" value="creada con" style="edgeStyle=entityRelationEdgeStyle;fontSize=10;html=1;endArrow=ERmany;startArrow=ERmandOne;endFill=0;startFill=0;" edge="1" parent="1" source="p3-23" target="p3-3">
           <mxGeometry relative="1" as="geometry" />
@@ -1759,8 +1840,11 @@
         <mxCell id="p3-79" value="recibe" style="edgeStyle=entityRelationEdgeStyle;fontSize=10;html=1;endArrow=ERmany;startArrow=ERmandOne;endFill=0;startFill=0;" edge="1" parent="1" source="p3-23" target="p3-61">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p3-80" value="recibe" style="edgeStyle=entityRelationEdgeStyle;fontSize=10;html=1;endArrow=ERmany;startArrow=ERmandOne;endFill=0;startFill=0;" edge="1" parent="1" source="p3-45" target="p3-68">
+        <mxCell id="p3-80" value="se enlaza si el pago existe" style="edgeStyle=entityRelationEdgeStyle;fontSize=10;html=1;endArrow=ERmany;startArrow=ERmandOne;endFill=0;startFill=0;" edge="1" parent="1" source="p3-45" target="p3-68">
           <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p3-120" value="recibe avisos (por order_id)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=10;html=1;endArrow=ERmany;startArrow=ERmandOne;endFill=0;startFill=0;exitX=1;exitY=0.1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="p3-23" target="p3-68">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="675" y="196" /><mxPoint x="675" y="28" /><mxPoint x="1185" y="28" /></Array></mxGeometry>
         </mxCell>
         <mxCell id="p3-81" value="agota reintentos" style="edgeStyle=entityRelationEdgeStyle;fontSize=10;html=1;endArrow=ERmany;startArrow=ERmandOne;endFill=0;startFill=0;" edge="1" parent="1" source="p3-15" target="p3-40">
           <mxGeometry relative="1" as="geometry" />
@@ -1784,7 +1868,7 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="p3-100" value="DELETION_REQUESTS (solo diseño)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;" vertex="1" parent="1">
-          <mxGeometry x="1060" y="240" width="250" height="166" as="geometry" />
+          <mxGeometry x="1060" y="270" width="250" height="166" as="geometry" />
         </mxCell>
         <mxCell id="p3-101" value="PK  id (uuid)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#666666;" vertex="1" parent="p3-100">
           <mxGeometry x="0" y="26" width="250" height="20" as="geometry" />
@@ -1807,20 +1891,20 @@
         <mxCell id="p3-107" value="reason" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;whiteSpace=wrap;html=1;fontSize=11;fontColor=#666666;" vertex="1" parent="p3-100">
           <mxGeometry x="0" y="146" width="250" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="p3-82" value="Placa y documento se guardan cifrados (se descifran solo al llamar a terceros); el hash sirve para buscar y la máscara para mostrar y para logs. El servicio de emisión no tiene base de datos propia." style="text;html=1;fontSize=10;align=left;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="40" y="700" width="1100" height="40" as="geometry" />
+        <mxCell id="p3-82" value="Placa y documento se guardan cifrados (se descifran solo al llamar a terceros); el hash sirve para buscar y la máscara para mostrar y para logs. El servicio de emisión no tiene base de datos propia. Los avisos de la pasarela se ligan a la orden por order_id (el pago es opcional); cada intento de reconciliación es un ORDER_EVENTS de tipo RECONCILIATION_ATTEMPT." style="text;html=1;fontSize=10;align=left;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="700" width="1100" height="60" as="geometry" />
         </mxCell>
         <mxCell id="p3-83" value="Leyenda" style="text;html=1;fontStyle=1;align=left;" vertex="1" parent="1">
-          <mxGeometry x="40" y="760" width="80" height="20" as="geometry" />
+          <mxGeometry x="40" y="790" width="80" height="20" as="geometry" />
         </mxCell>
         <mxCell id="p3-84" value="Se construye" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="130" y="760" width="110" height="24" as="geometry" />
+          <mxGeometry x="130" y="790" width="110" height="24" as="geometry" />
         </mxCell>
         <mxCell id="p3-85" value="Simulado (se construye)" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="250" y="760" width="150" height="24" as="geometry" />
+          <mxGeometry x="250" y="790" width="150" height="24" as="geometry" />
         </mxCell>
         <mxCell id="p3-86" value="No se construye (solo para entender)" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="410" y="760" width="220" height="24" as="geometry" />
+          <mxGeometry x="410" y="790" width="220" height="24" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
@@ -2240,10 +2324,10 @@
         <mxCell id="p6-5" value="&lt;b&gt;CREATED&lt;/b&gt;" style="rounded=1;arcSize=30;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="100" y="155" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="p6-6" value="&lt;b&gt;QUOTED&lt;/b&gt;" style="rounded=1;arcSize=30;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
+        <mxCell id="p6-6" value="&lt;b&gt;QUOTED&lt;/b&gt;&lt;br&gt;&lt;i&gt;avisos de pago adelantados:&lt;br&gt;quedan pendientes&lt;/i&gt;" style="rounded=1;arcSize=30;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="340" y="155" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="p6-7" value="&lt;b&gt;PAYMENT_PENDING&lt;/b&gt;&lt;br&gt;&lt;i&gt;eventos fuera de orden:&lt;br&gt;quedan pendientes&lt;/i&gt;" style="rounded=1;arcSize=30;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
+        <mxCell id="p6-7" value="&lt;b&gt;PAYMENT_PENDING&lt;/b&gt;" style="rounded=1;arcSize=30;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="580" y="155" width="170" height="60" as="geometry" />
         </mxCell>
         <mxCell id="p6-8" value="&lt;b&gt;PAID&lt;/b&gt;" style="rounded=1;arcSize=30;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
@@ -2261,8 +2345,11 @@
         <mxCell id="p6-12" value="&lt;b&gt;REFUND_REQUIRED&lt;/b&gt;&lt;br&gt;&lt;i&gt;sin reembolso automático&lt;/i&gt;" style="rounded=1;arcSize=30;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="1060" y="380" width="170" height="60" as="geometry" />
         </mxCell>
+        <mxCell id="p6-40" value="&lt;b&gt;REFUNDED&lt;/b&gt;&lt;br&gt;&lt;i&gt;reverso manual registrado&lt;/i&gt;" style="rounded=1;arcSize=30;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="1330" y="380" width="170" height="60" as="geometry" />
+        </mxCell>
         <mxCell id="p6-13" value="" style="ellipse;shape=doubleEllipse;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="1">
-          <mxGeometry x="1390" y="400" width="20" height="20" as="geometry" />
+          <mxGeometry x="1560" y="400" width="20" height="20" as="geometry" />
         </mxCell>
         <mxCell id="p6-14" value="" style="ellipse;shape=doubleEllipse;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="1">
           <mxGeometry x="1520" y="175" width="20" height="20" as="geometry" />
@@ -2309,11 +2396,17 @@
         <mxCell id="p6-28" value="operador reintenta&lt;br&gt;emisión" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;exitX=0.7;exitY=0;entryX=0.7;entryY=1;" edge="1" parent="1" source="p6-12" target="p6-9">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p6-29" value="operador marca&lt;br&gt;para reverso" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;" edge="1" parent="1" source="p6-12" target="p6-13">
+        <mxCell id="p6-29" value="operador registra&lt;br&gt;el reverso" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;" edge="1" parent="1" source="p6-12" target="p6-40">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p6-30" value="&lt;b&gt;Reglas&lt;/b&gt;&lt;br&gt;• Una orden nunca vuelve atrás: solo REFUND_REQUIRED permite volver a ISSUING, por acción registrada de un operador.&lt;br&gt;• ISSUING no cambia por un timeout: se consulta al emisor por referencia externa antes de reintentar.&lt;br&gt;• Un webhook duplicado no cambia el estado; uno fuera de orden se guarda y se reaplica al llegar a PAYMENT_PENDING.&lt;br&gt;• Un pago aprobado después de vencer la cotización igual se emite, con el precio cotizado." style="rounded=1;dashed=1;fillColor=#fff2cc;strokeColor=#d6b656;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=8;" vertex="1" parent="1">
-          <mxGeometry x="100" y="560" width="1100" height="100" as="geometry" />
+        <mxCell id="p6-42" value="pago aprobado&lt;br&gt;sobre FAILED" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;" edge="1" parent="1" source="p6-11" target="p6-12">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p6-41" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;" edge="1" parent="1" source="p6-40" target="p6-13">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p6-30" value="&lt;b&gt;Reglas&lt;/b&gt;&lt;br&gt;• Una orden nunca vuelve atrás: solo REFUND_REQUIRED permite volver a ISSUING, por acción registrada de un operador. La única transición que sale de FAILED es hacia REFUND_REQUIRED, cuando llega un pago aprobado.&lt;br&gt;• ISSUING no cambia por un timeout: se consulta al emisor por referencia externa antes de reintentar.&lt;br&gt;• Un webhook duplicado no cambia el estado; uno fuera de orden (la orden sigue en QUOTED) se guarda, ligado a su orden por orderId, y se reaplica al llegar a PAYMENT_PENDING.&lt;br&gt;• Un pago aprobado después de vencer la cotización igual se emite, con el precio cotizado.&lt;br&gt;• La reconciliación cubre los cuatro estados no finales (CREATED, QUOTED, PAYMENT_PENDING e ISSUING); cada intento se registra como evento." style="rounded=1;dashed=1;fillColor=#fff2cc;strokeColor=#d6b656;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="100" y="560" width="1100" height="120" as="geometry" />
         </mxCell>
         <mxCell id="p6-31" value="Leyenda" style="text;html=1;fontStyle=1;align=left;" vertex="1" parent="1">
           <mxGeometry x="20" y="690" width="80" height="20" as="geometry" />
@@ -2342,7 +2435,7 @@
           <mxGeometry x="20" y="42" width="1500" height="18" as="geometry" />
         </mxCell>
         <mxCell id="p7-4" value="Order" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
-          <mxGeometry x="440" y="60" width="300" height="362" as="geometry" />
+          <mxGeometry x="440" y="60" width="300" height="380" as="geometry" />
         </mxCell>
         <mxCell id="p7-5" value="id: uuid" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
           <mxGeometry x="0" y="26" width="300" height="18" as="geometry" />
@@ -2359,50 +2452,53 @@
         <mxCell id="p7-9" value="vehicleYear: int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
           <mxGeometry x="0" y="98" width="300" height="18" as="geometry" />
         </mxCell>
-        <mxCell id="p7-10" value="cityCode: string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
+        <mxCell id="p7-110" value="vehicleType: string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
           <mxGeometry x="0" y="116" width="300" height="18" as="geometry" />
         </mxCell>
-        <mxCell id="p7-11" value="customerRef: string (hash con clave)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
+        <mxCell id="p7-10" value="cityCode: string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
           <mxGeometry x="0" y="134" width="300" height="18" as="geometry" />
         </mxCell>
-        <mxCell id="p7-12" value="externalRef: string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
+        <mxCell id="p7-11" value="customerRef: string (hash con clave)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
           <mxGeometry x="0" y="152" width="300" height="18" as="geometry" />
         </mxCell>
-        <mxCell id="p7-13" value="policyNumber: string?" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
+        <mxCell id="p7-12" value="externalRef: string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
           <mxGeometry x="0" y="170" width="300" height="18" as="geometry" />
         </mxCell>
-        <mxCell id="p7-14" value="version: int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
+        <mxCell id="p7-13" value="policyNumber: string?" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
           <mxGeometry x="0" y="188" width="300" height="18" as="geometry" />
         </mxCell>
-        <mxCell id="p7-15" value="correlationId: string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
+        <mxCell id="p7-14" value="version: int" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
           <mxGeometry x="0" y="206" width="300" height="18" as="geometry" />
         </mxCell>
+        <mxCell id="p7-15" value="correlationId: string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
+          <mxGeometry x="0" y="224" width="300" height="18" as="geometry" />
+        </mxCell>
         <mxCell id="p7-16" value="" style="line;strokeColor=#666666;html=1;" vertex="1" parent="p7-4">
-          <mxGeometry x="0" y="224" width="300" height="8" as="geometry" />
+          <mxGeometry x="0" y="242" width="300" height="8" as="geometry" />
         </mxCell>
         <mxCell id="p7-17" value="markQuoted(quote)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
-          <mxGeometry x="0" y="232" width="300" height="18" as="geometry" />
-        </mxCell>
-        <mxCell id="p7-18" value="requestPayment()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
           <mxGeometry x="0" y="250" width="300" height="18" as="geometry" />
         </mxCell>
-        <mxCell id="p7-19" value="applyPayment(event)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
+        <mxCell id="p7-18" value="requestPayment()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
           <mxGeometry x="0" y="268" width="300" height="18" as="geometry" />
         </mxCell>
-        <mxCell id="p7-20" value="startIssuing()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
+        <mxCell id="p7-19" value="applyPayment(event)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
           <mxGeometry x="0" y="286" width="300" height="18" as="geometry" />
         </mxCell>
-        <mxCell id="p7-21" value="markIssued(policy)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
+        <mxCell id="p7-20" value="startIssuing()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
           <mxGeometry x="0" y="304" width="300" height="18" as="geometry" />
         </mxCell>
-        <mxCell id="p7-22" value="fail(reason)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
+        <mxCell id="p7-21" value="markIssued(policy)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
           <mxGeometry x="0" y="322" width="300" height="18" as="geometry" />
         </mxCell>
-        <mxCell id="p7-23" value="requireRefund(reason)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
+        <mxCell id="p7-22" value="fail(reason)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
           <mxGeometry x="0" y="340" width="300" height="18" as="geometry" />
         </mxCell>
+        <mxCell id="p7-23" value="requireRefund(reason)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-4">
+          <mxGeometry x="0" y="358" width="300" height="18" as="geometry" />
+        </mxCell>
         <mxCell id="p7-24" value="Quote" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
-          <mxGeometry x="60" y="60" width="250" height="128" as="geometry" />
+          <mxGeometry x="60" y="60" width="250" height="146" as="geometry" />
         </mxCell>
         <mxCell id="p7-25" value="providerQuoteId: string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-24">
           <mxGeometry x="0" y="26" width="250" height="18" as="geometry" />
@@ -2416,11 +2512,14 @@
         <mxCell id="p7-28" value="validUntil: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-24">
           <mxGeometry x="0" y="80" width="250" height="18" as="geometry" />
         </mxCell>
+        <mxCell id="p7-116" value="createdAt: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-24">
+          <mxGeometry x="0" y="98" width="250" height="18" as="geometry" />
+        </mxCell>
         <mxCell id="p7-29" value="" style="line;strokeColor=#666666;html=1;" vertex="1" parent="p7-24">
-          <mxGeometry x="0" y="98" width="250" height="8" as="geometry" />
+          <mxGeometry x="0" y="116" width="250" height="8" as="geometry" />
         </mxCell>
         <mxCell id="p7-30" value="isExpired(now): bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-24">
-          <mxGeometry x="0" y="106" width="250" height="18" as="geometry" />
+          <mxGeometry x="0" y="124" width="250" height="18" as="geometry" />
         </mxCell>
         <mxCell id="p7-31" value="OrderEvent" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="60" y="260" width="250" height="138" as="geometry" />
@@ -2444,7 +2543,7 @@
           <mxGeometry x="0" y="116" width="250" height="18" as="geometry" />
         </mxCell>
         <mxCell id="p7-38" value="OutboxMessage" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
-          <mxGeometry x="60" y="470" width="250" height="164" as="geometry" />
+          <mxGeometry x="60" y="470" width="250" height="200" as="geometry" />
         </mxCell>
         <mxCell id="p7-39" value="type: string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-38">
           <mxGeometry x="0" y="26" width="250" height="18" as="geometry" />
@@ -2461,17 +2560,23 @@
         <mxCell id="p7-43" value="nextAttemptAt: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-38">
           <mxGeometry x="0" y="98" width="250" height="18" as="geometry" />
         </mxCell>
+        <mxCell id="p7-119" value="createdAt: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-38">
+          <mxGeometry x="0" y="116" width="250" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="p7-120" value="updatedAt: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-38">
+          <mxGeometry x="0" y="134" width="250" height="18" as="geometry" />
+        </mxCell>
         <mxCell id="p7-44" value="" style="line;strokeColor=#666666;html=1;" vertex="1" parent="p7-38">
-          <mxGeometry x="0" y="116" width="250" height="8" as="geometry" />
+          <mxGeometry x="0" y="152" width="250" height="8" as="geometry" />
         </mxCell>
         <mxCell id="p7-45" value="markPublished()" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-38">
-          <mxGeometry x="0" y="124" width="250" height="18" as="geometry" />
+          <mxGeometry x="0" y="160" width="250" height="18" as="geometry" />
         </mxCell>
         <mxCell id="p7-46" value="moveToDlq(reason)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-38">
-          <mxGeometry x="0" y="142" width="250" height="18" as="geometry" />
+          <mxGeometry x="0" y="178" width="250" height="18" as="geometry" />
         </mxCell>
         <mxCell id="p7-47" value="Payment" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
-          <mxGeometry x="860" y="60" width="250" height="102" as="geometry" />
+          <mxGeometry x="860" y="60" width="250" height="138" as="geometry" />
         </mxCell>
         <mxCell id="p7-48" value="providerPaymentId: string (único)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-47">
           <mxGeometry x="0" y="26" width="250" height="18" as="geometry" />
@@ -2485,23 +2590,41 @@
         <mxCell id="p7-51" value="currency: string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-47">
           <mxGeometry x="0" y="80" width="250" height="18" as="geometry" />
         </mxCell>
+        <mxCell id="p7-117" value="createdAt: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-47">
+          <mxGeometry x="0" y="98" width="250" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="p7-118" value="updatedAt: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-47">
+          <mxGeometry x="0" y="116" width="250" height="18" as="geometry" />
+        </mxCell>
         <mxCell id="p7-52" value="WebhookEvent" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
-          <mxGeometry x="860" y="220" width="250" height="110" as="geometry" />
+          <mxGeometry x="860" y="220" width="250" height="186" as="geometry" />
         </mxCell>
-        <mxCell id="p7-53" value="status: APPROVED | REJECTED" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-52">
-          <mxGeometry x="0" y="26" width="250" height="18" as="geometry" />
-        </mxCell>
-        <mxCell id="p7-54" value="occurredAt: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-52">
-          <mxGeometry x="0" y="44" width="250" height="18" as="geometry" />
-        </mxCell>
-        <mxCell id="p7-55" value="processed: bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-52">
+        <mxCell id="p7-114" value="providerPaymentId: string" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-52">
           <mxGeometry x="0" y="62" width="250" height="18" as="geometry" />
         </mxCell>
+        <mxCell id="p7-113" value="orderId: uuid" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-52">
+          <mxGeometry x="0" y="44" width="250" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="p7-112" value="eventId: string (único)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-52">
+          <mxGeometry x="0" y="26" width="250" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="p7-53" value="status: APPROVED | REJECTED" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-52">
+          <mxGeometry x="0" y="80" width="250" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="p7-54" value="occurredAt: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-52">
+          <mxGeometry x="0" y="98" width="250" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="p7-115" value="receivedAt: datetime" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-52">
+          <mxGeometry x="0" y="116" width="250" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="p7-55" value="processed: bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-52">
+          <mxGeometry x="0" y="134" width="250" height="18" as="geometry" />
+        </mxCell>
         <mxCell id="p7-56" value="" style="line;strokeColor=#666666;html=1;" vertex="1" parent="p7-52">
-          <mxGeometry x="0" y="80" width="250" height="8" as="geometry" />
+          <mxGeometry x="0" y="152" width="250" height="8" as="geometry" />
         </mxCell>
         <mxCell id="p7-57" value="isDuplicate(): bool" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-52">
-          <mxGeometry x="0" y="88" width="250" height="18" as="geometry" />
+          <mxGeometry x="0" y="160" width="250" height="18" as="geometry" />
         </mxCell>
         <mxCell id="p7-58" value="OpsAction" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="860" y="410" width="250" height="102" as="geometry" />
@@ -2519,7 +2642,7 @@
           <mxGeometry x="0" y="80" width="250" height="18" as="geometry" />
         </mxCell>
         <mxCell id="p7-63" value="«enumeration»&lt;br&gt;OrderStatus" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=38;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
-          <mxGeometry x="440" y="480" width="220" height="186" as="geometry" />
+          <mxGeometry x="440" y="480" width="220" height="204" as="geometry" />
         </mxCell>
         <mxCell id="p7-64" value="CREATED" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-63">
           <mxGeometry x="0" y="38" width="220" height="18" as="geometry" />
@@ -2544,6 +2667,9 @@
         </mxCell>
         <mxCell id="p7-71" value="REFUND_REQUIRED" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-63">
           <mxGeometry x="0" y="164" width="220" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="p7-111" value="REFUNDED" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;overflow=hidden;whiteSpace=wrap;html=1;fontSize=10;" vertex="1" parent="p7-63">
+          <mxGeometry x="0" y="182" width="220" height="18" as="geometry" />
         </mxCell>
         <mxCell id="p7-72" value="«value object»&lt;br&gt;Plate" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=38;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;html=1;fontSize=11;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="740" y="650" width="180" height="96" as="geometry" />
@@ -2620,7 +2746,10 @@
         <mxCell id="p7-96" value="1 — 0..*" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;html=1;edgeStyle=none;endArrow=none;startArrow=diamondThin;startFill=1;fontSize=10;" edge="1" parent="1" source="p7-4" target="p7-58">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p7-97" value="1 — 0..*" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;html=1;edgeStyle=none;endArrow=none;startArrow=diamondThin;startFill=1;fontSize=10;" edge="1" parent="1" source="p7-47" target="p7-52">
+        <mxCell id="p7-97" value="0..1 — 0..*" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;html=1;edgeStyle=none;endArrow=none;startArrow=diamondThin;startFill=1;fontSize=10;" edge="1" parent="1" source="p7-47" target="p7-52">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="p7-121" value="1 — 0..*" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;html=1;edgeStyle=none;endArrow=none;startArrow=diamondThin;startFill=1;fontSize=10;" edge="1" parent="1" source="p7-4" target="p7-52">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="p7-98" value="usa" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;edgeStyle=none;" edge="1" parent="1" source="p7-4" target="p7-63">
@@ -2667,7 +2796,7 @@
         <mxCell id="p8a-2" value="policy-sale: secuencia de una compra exitosa" style="text;html=1;fontSize=16;fontStyle=1;align=left;" vertex="1" parent="1">
           <mxGeometry x="20" y="15" width="1100" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="p8a-3" value="Camino feliz de punta a punta. La consola ve los mismos cambios por SSE." style="text;html=1;fontSize=10;align=left;fontColor=#666666;" vertex="1" parent="1">
+        <mxCell id="p8a-3" value="Camino feliz de punta a punta. La consola ve los mismos cambios por SSE. POST /orders espera a cotizar y a crear el pago con un tope de tiempo total; si se agota, responde 202 con el estado actual y la reconciliación continúa (ADR-0011)." style="text;html=1;fontSize=10;align=left;fontColor=#666666;" vertex="1" parent="1">
           <mxGeometry x="20" y="42" width="1500" height="18" as="geometry" />
         </mxCell>
         <mxCell id="p8a-4" value="Cliente (app)" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
@@ -2733,13 +2862,13 @@
             <mxPoint x="1370" y="1176" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="p8a-18" value="POST /orders (Idempotency-Key)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
+        <mxCell id="p8a-18" value="POST /orders (Idempotency-Key + clave de API)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="116" y="174" as="sourcePoint" />
             <mxPoint x="314" y="174" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="p8a-19" value="crear orden CREATED" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
+        <mxCell id="p8a-19" value="guardar clave + orden CREATED (1 transacción)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="326" y="220" as="sourcePoint" />
             <mxPoint x="524" y="220" as="targetPoint" />
@@ -2766,7 +2895,7 @@
         <mxCell id="p8a-23" value="valida valid_until" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="235" y="388" width="170" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="p8a-24" value="POST /v1/payments" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
+        <mxCell id="p8a-24" value="POST /v1/payments (referencia = orderId)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="326" y="466" as="sourcePoint" />
             <mxPoint x="944" y="466" as="targetPoint" />
@@ -2790,7 +2919,7 @@
             <mxPoint x="116" y="604" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="p8a-28" value="webhook APPROVED (firma)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
+        <mxCell id="p8a-28" value="webhook APPROVED (firma; eventId, orderId)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="944" y="650" as="sourcePoint" />
             <mxPoint x="326" y="650" as="targetPoint" />
@@ -2876,7 +3005,7 @@
         <mxCell id="p8b-2" value="policy-sale: webhook duplicado, inválido o fuera de orden" style="text;html=1;fontSize=16;fontStyle=1;align=left;" vertex="1" parent="1">
           <mxGeometry x="20" y="15" width="1100" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="p8b-3" value="La pasarela reenvía duplicados y puede entregar fuera de orden. Siempre hay una respuesta a la pasarela." style="text;html=1;fontSize=10;align=left;fontColor=#666666;" vertex="1" parent="1">
+        <mxCell id="p8b-3" value="La pasarela reenvía duplicados y puede entregar fuera de orden. Siempre hay una respuesta a la pasarela. Un aviso con orderId inexistente se registra y responde 200 (ADR-0011)." style="text;html=1;fontSize=10;align=left;fontColor=#666666;" vertex="1" parent="1">
           <mxGeometry x="20" y="42" width="1500" height="18" as="geometry" />
         </mxCell>
         <mxCell id="p8b-4" value="Pasarela de pagos" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
@@ -2906,7 +3035,7 @@
             <mxPoint x="530" y="940" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="p8b-10" value="webhook APPROVED (firma)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
+        <mxCell id="p8b-10" value="webhook APPROVED (firma; eventId, orderId)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="116" y="174" as="sourcePoint" />
             <mxPoint x="314" y="174" as="targetPoint" />
@@ -2921,13 +3050,13 @@
             <mxPoint x="116" y="314" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="p8b-13" value="¿orden en PAYMENT_PENDING?" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
+        <mxCell id="p8b-13" value="liga por orderId: ¿orden en PAYMENT_PENDING?" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="326" y="384" as="sourcePoint" />
             <mxPoint x="524" y="384" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="p8b-14" value="guardar evento como pendiente" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
+        <mxCell id="p8b-14" value="guardar evento como pendiente (orden en QUOTED)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="326" y="462" as="sourcePoint" />
             <mxPoint x="524" y="462" as="targetPoint" />
@@ -2969,7 +3098,7 @@
         <mxCell id="p8b-21" value="alt: firma inválida o formato inválido" style="rounded=0;fillColor=none;strokeColor=#666666;align=left;verticalAlign=top;fontSize=10;spacingLeft=4;html=1;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="10" y="262" width="620" height="496" as="geometry" />
         </mxCell>
-        <mxCell id="p8b-22" value="webhook duplicado (mismo paymentId + status)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
+        <mxCell id="p8b-22" value="webhook duplicado (mismo eventId)" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="116" y="798" as="sourcePoint" />
             <mxPoint x="314" y="798" as="targetPoint" />
@@ -3458,7 +3587,7 @@
             <mxPoint x="524" y="706" as="targetPoint" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="p8e-23" value="OPS_ACTIONS + evento" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
+        <mxCell id="p8e-23" value="OPS_ACTIONS + REFUNDED + evento" style="html=1;endArrow=block;endFill=1;fontSize=10;verticalAlign=bottom;" edge="1" parent="1">
           <mxGeometry relative="1" as="geometry">
             <mxPoint x="536" y="752" as="sourcePoint" />
             <mxPoint x="734" y="752" as="targetPoint" />
@@ -3678,7 +3807,7 @@
         <mxCell id="p9c-8" value="&lt;b&gt;Relay del outbox&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Disparado por tiempo]&lt;/i&gt;&lt;br&gt;Publica los mensajes pendientes, al menos una vez (SKIP LOCKED)" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="610" y="210" width="250" height="110" as="geometry" />
         </mxCell>
-        <mxCell id="p9c-9" value="&lt;b&gt;Job de reconciliación&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Disparado por tiempo]&lt;/i&gt;&lt;br&gt;Órdenes atascadas más de N minutos: consulta primero, no reemite a ciegas" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
+        <mxCell id="p9c-9" value="&lt;b&gt;Job de reconciliación&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Disparado por tiempo]&lt;/i&gt;&lt;br&gt;Órdenes no finales atascadas más de N minutos: consulta primero, no reemite a ciegas" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
           <mxGeometry x="880" y="210" width="250" height="110" as="geometry" />
         </mxCell>
         <mxCell id="p9c-10" value="&lt;b&gt;Receptor de webhooks&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Adaptador de entrada]&lt;/i&gt;&lt;br&gt;POST /webhooks/payments: valida firma HMAC y formato, deduplica y responde 200, 401 o 400" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
