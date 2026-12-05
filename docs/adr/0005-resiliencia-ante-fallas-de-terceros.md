@@ -37,7 +37,7 @@ Son valores iniciales, sin medición. Se recalibran con las pruebas de caos (ít
 | Intentos de reconciliación antes de REFUND_REQUIRED | 3 |
 
 ### Reconciliación por estado (decidido el 5 dic 2026)
-La reconciliación cubre los cuatro estados no finales. Cada estado tiene su propia acción, siempre consultando antes de actuar:
+La reconciliación cubre cuatro estados no finales. Cada estado tiene su propia acción, siempre consultando antes de actuar:
 
 | Estado | Acción |
 |---|---|
@@ -45,6 +45,8 @@ La reconciliación cubre los cuatro estados no finales. Cada estado tiene su pro
 | `QUOTED` | Si la cotización sigue vigente, recrear el pago con la misma referencia (`orderId`), que la pasarela no duplica; si ya venció, la orden pasa a `FAILED` |
 | `PAYMENT_PENDING` | Consultar el estado del pago a la pasarela por `orderId` y aplicarlo como un evento de pago |
 | `ISSUING` | Consultar al emisor por `externalRef`; si no emitió, reintentar por el outbox; si se agotan los reintentos, DLQ y `REFUND_REQUIRED` |
+
+**`PAID` no tiene acción de reconciliación propia** (decidido el 5 dic 2026). El pago aprobado y el mensaje de emisión se guardan en la misma transacción (outbox), así que una orden no puede quedar en `PAID` sin su mensaje. Una orden detenida en `PAID` (relay parado, circuit breaker abierto) la cubre el outbox con sus reintentos y la DLQ, que termina en `REFUND_REQUIRED`. Sí cuenta en el indicador y la alerta de órdenes atascadas, para que sea visible.
 
 Cada intento queda registrado como un evento `RECONCILIATION_ATTEMPT` en `ORDER_EVENTS`, con la fecha y la respuesta del tercero, y los intentos de una orden se cuentan contando esos eventos. Así se puede ver el patrón de una orden atascada y distinguir una caída del tercero de un problema de la orden. Las razones de esta ampliación están en el [ADR-0011](0011-consistencia-del-circuito-de-pago.md).
 
@@ -58,3 +60,4 @@ Qué pasa cuando se agotan los intentos en `CREATED`, `QUOTED` y `PAYMENT_PENDIN
 - Si el cortacircuitos se abre con demasiada frecuencia por umbrales mal calibrados, se reajustan o se simplifica.
 - Si la reconciliación genera carga excesiva sobre el emisor, se espacia o se limita.
 - Si la DLQ acumula casos sin que operaciones los atienda, se revisa el proceso de atención antes de añadir más capas.
+- Si en las pruebas de caos aparece una orden en `PAID` sin mensaje en el outbox, se agrega `PAID` a la reconciliación.
