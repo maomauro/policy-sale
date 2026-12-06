@@ -1,0 +1,853 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "UML: secuencias de los escenarios críticos",
+    "parentHref": "index.html",
+    "quality_profile": "standard",
+    "locale": "es",
+    "output": "docs/diagramas/circuitos/circuito-uml-2.html",
+    "feedback_links": false,
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Cliente, consola u operador"
+        },
+        "backend": {
+          "label": "Paso del sistema"
+        },
+        "messagebus": {
+          "label": "Aviso o decisión"
+        },
+        "cloud": {
+          "label": "Job"
+        },
+        "security": {
+          "label": "Falla o rechazo"
+        },
+        "database": {
+          "label": "Emitida"
+        },
+        "external": {
+          "label": "Tercero o paso manual"
+        }
+      }
+    },
+    "views": [
+      {
+        "id": "v_8a",
+        "label": "8a Compra exitosa",
+        "focus": [
+          "a_post",
+          "a_quote",
+          "a_pay",
+          "a_wh",
+          "a_relay",
+          "a_issue",
+          "a_done",
+          "a_sse",
+          "a_cap"
+        ]
+      },
+      {
+        "id": "v_8b",
+        "label": "8b Webhook duplicado o fuera de orden",
+        "focus": [
+          "b_in",
+          "b_sig",
+          "b_dup",
+          "b_ord",
+          "b_apply",
+          "b_200",
+          "b_ign",
+          "b_none",
+          "b_final",
+          "b_pend",
+          "b_rej"
+        ]
+      },
+      {
+        "id": "v_8c",
+        "label": "8c Timeout pero sí emitió",
+        "focus": [
+          "c_iss",
+          "c_call",
+          "c_to",
+          "c_retry",
+          "c_exists",
+          "c_done",
+          "c_recon"
+        ]
+      },
+      {
+        "id": "v_8d",
+        "label": "8d Emisor caído y circuit breaker",
+        "focus": [
+          "d_relay",
+          "d_call",
+          "d_down",
+          "d_open",
+          "d_half",
+          "d_ok",
+          "d_dlq"
+        ]
+      },
+      {
+        "id": "v_8e",
+        "label": "8e Operador resuelve una orden",
+        "focus": [
+          "e_list",
+          "e_det",
+          "e_conf",
+          "e_retry",
+          "e_iss",
+          "e_sse",
+          "e_manual",
+          "e_mark",
+          "e_ref"
+        ]
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "a1",
+      "label": "8a Compra exitosa · cliente, orquestador y terceros"
+    },
+    {
+      "id": "a2",
+      "label": "8a Compra exitosa · resultado y alternativa"
+    },
+    {
+      "id": "b1",
+      "label": "8b Webhook duplicado o fuera de orden · camino principal"
+    },
+    {
+      "id": "b2",
+      "label": "8b Webhook duplicado o fuera de orden · alternativas con 200"
+    },
+    {
+      "id": "b3",
+      "label": "8b Webhook duplicado o fuera de orden · rechazo",
+      "variant": "exception"
+    },
+    {
+      "id": "c1",
+      "label": "8c Timeout pero sí emitió · reintento"
+    },
+    {
+      "id": "c2",
+      "label": "8c Timeout pero sí emitió · el emisor sigue sin responder"
+    },
+    {
+      "id": "d1",
+      "label": "8d Emisor caído y circuit breaker · el emisor vuelve"
+    },
+    {
+      "id": "d2",
+      "label": "8d Emisor caído y circuit breaker · sigue caído",
+      "variant": "exception"
+    },
+    {
+      "id": "e1",
+      "label": "8e Operador resuelve una orden · reintentar emisión"
+    },
+    {
+      "id": "e2",
+      "label": "8e Operador resuelve una orden · registrar el reverso ya hecho"
+    }
+  ],
+  "mainPath": [
+    "a_post",
+    "a_quote",
+    "a_pay",
+    "a_wh",
+    "a_relay",
+    "a_issue"
+  ],
+  "nodes": [
+    {
+      "id": "a_post",
+      "lane": "a1",
+      "col": 0,
+      "type": "frontend",
+      "label": "1 · POST /orders",
+      "sublabel": "Idempotency-Key + clave de API · CREATED",
+      "explanation": "Página 8a y ADR-0006: clave y orden CREATED en una transacción. ⚠ sin verificar: nombre de la cabecera de la clave de API (Contratos §1).",
+      "width": 320
+    },
+    {
+      "id": "a_quote",
+      "lane": "a1",
+      "col": 1,
+      "type": "external",
+      "label": "2 · Cotizar",
+      "sublabel": "QUOTED · valida valid_until",
+      "explanation": "Página 8a: 200 quoteId, premium, validUntil. Contratos §6 y §7 no fijan las rutas del simulador.",
+      "width": 320
+    },
+    {
+      "id": "a_pay",
+      "lane": "a1",
+      "col": 2,
+      "type": "external",
+      "label": "3 · Crear pago",
+      "sublabel": "ref = orderId · 202 PENDING",
+      "explanation": "Página 8a: la orden pasa a PAYMENT_PENDING y el cliente recibe 202 con orderId y status (Contratos §2).",
+      "width": 320
+    },
+    {
+      "id": "a_wh",
+      "lane": "a1",
+      "col": 3,
+      "type": "messagebus",
+      "label": "4 · Webhook APPROVED",
+      "sublabel": "PAID + outbox, 1 transacción",
+      "explanation": "Página 8a: firma; eventId, orderId (Contratos §3).",
+      "width": 320
+    },
+    {
+      "id": "a_relay",
+      "lane": "a1",
+      "col": 4,
+      "type": "backend",
+      "label": "5 · Relay publica",
+      "sublabel": "ISSUING",
+      "width": 320
+    },
+    {
+      "id": "a_issue",
+      "lane": "a1",
+      "col": 5,
+      "type": "backend",
+      "label": "6 · Consulta y emite",
+      "sublabel": "consulta por externalRef y emite",
+      "explanation": "Página 8a y Contratos §5: el servicio de emisión consulta antes de emitir; responde Emitida {policyNumber}.",
+      "width": 320
+    },
+    {
+      "id": "a_done",
+      "lane": "a2",
+      "col": 5,
+      "type": "database",
+      "label": "7 · ISSUED + evento",
+      "sublabel": "cliente: GET /orders/{id}",
+      "width": 320
+    },
+    {
+      "id": "a_sse",
+      "lane": "a2",
+      "col": 3,
+      "type": "frontend",
+      "label": "Consola",
+      "sublabel": "mismos cambios por SSE",
+      "explanation": "ADR-0010. ⚠ sin verificar: ruta y formato del evento SSE (Contratos §2).",
+      "width": 320
+    },
+    {
+      "id": "a_cap",
+      "lane": "a2",
+      "col": 1,
+      "type": "frontend",
+      "label": "Tope agotado",
+      "sublabel": "202 con el estado actual · sigue la reconciliación",
+      "explanation": "Página 8a y Contratos §2. ⚠ sin verificar: valor del tope de tiempo total (por fijar al implementar).",
+      "width": 320
+    },
+    {
+      "id": "b_in",
+      "lane": "b1",
+      "col": 0,
+      "type": "messagebus",
+      "label": "1 · Webhook",
+      "sublabel": "firma · eventId · orderId",
+      "explanation": "⚠ sin verificar: nombre de la cabecera de firma (Contratos §3).",
+      "width": 320
+    },
+    {
+      "id": "b_sig",
+      "lane": "b1",
+      "col": 1,
+      "type": "messagebus",
+      "label": "2 · ¿Firma HMAC y formato?",
+      "width": 320
+    },
+    {
+      "id": "b_dup",
+      "lane": "b1",
+      "col": 2,
+      "type": "messagebus",
+      "label": "3 · ¿Duplicado?",
+      "sublabel": "mismo eventId",
+      "width": 320
+    },
+    {
+      "id": "b_ord",
+      "lane": "b1",
+      "col": 3,
+      "type": "messagebus",
+      "label": "4 · ¿Estado de la orden?",
+      "sublabel": "liga por orderId",
+      "width": 320
+    },
+    {
+      "id": "b_apply",
+      "lane": "b1",
+      "col": 4,
+      "type": "backend",
+      "label": "5 · PAID + outbox",
+      "sublabel": "1 transacción",
+      "width": 320
+    },
+    {
+      "id": "b_200",
+      "lane": "b1",
+      "col": 5,
+      "type": "backend",
+      "label": "6 · 200 registrado",
+      "sublabel": "siempre hay respuesta",
+      "width": 320
+    },
+    {
+      "id": "b_ign",
+      "lane": "b2",
+      "col": 2,
+      "type": "backend",
+      "label": "Ya procesado",
+      "sublabel": "200 duplicado, sin cambios",
+      "width": 320
+    },
+    {
+      "id": "b_none",
+      "lane": "b2",
+      "col": 3,
+      "type": "backend",
+      "label": "orderId inexistente",
+      "sublabel": "se registra · 200",
+      "width": 320
+    },
+    {
+      "id": "b_final",
+      "lane": "b2",
+      "col": 4,
+      "type": "security",
+      "label": "PAID, ISSUING o estado final",
+      "sublabel": "sin cambio · aprobado sobre FAILED: REFUND_REQUIRED",
+      "width": 320
+    },
+    {
+      "id": "b_pend",
+      "lane": "b2",
+      "col": 5,
+      "type": "backend",
+      "label": "Guardar pendiente",
+      "sublabel": "QUOTED · 200 registrado, pendiente",
+      "width": 320
+    },
+    {
+      "id": "b_rej",
+      "lane": "b3",
+      "col": 1,
+      "type": "security",
+      "label": "401 / 400",
+      "sublabel": "no cambia la orden",
+      "width": 320
+    },
+    {
+      "id": "c_iss",
+      "lane": "c1",
+      "col": 0,
+      "type": "backend",
+      "label": "1 · Emitir",
+      "sublabel": "orden en ISSUING",
+      "width": 320
+    },
+    {
+      "id": "c_call",
+      "lane": "c1",
+      "col": 1,
+      "type": "backend",
+      "label": "2 · Consulta y emite",
+      "sublabel": "emite · externalRef = orderId",
+      "width": 320
+    },
+    {
+      "id": "c_to",
+      "lane": "c1",
+      "col": 2,
+      "type": "security",
+      "label": "3 · Emite pero no responde en 10 s",
+      "sublabel": "ResultadoDesconocido · sigue ISSUING",
+      "explanation": "ADR-0005: espera máxima 10 s por llamada. Contratos §5: reintentable con la misma externalRef.",
+      "width": 320
+    },
+    {
+      "id": "c_retry",
+      "lane": "c1",
+      "col": 3,
+      "type": "backend",
+      "label": "4 · Reintento: consulta previa",
+      "sublabel": "misma externalRef",
+      "width": 320
+    },
+    {
+      "id": "c_exists",
+      "lane": "c1",
+      "col": 4,
+      "type": "database",
+      "label": "5 · Póliza existe",
+      "sublabel": "Emitida · no reemite",
+      "width": 320
+    },
+    {
+      "id": "c_done",
+      "lane": "c1",
+      "col": 5,
+      "type": "database",
+      "label": "6 · ISSUED + evento",
+      "width": 320
+    },
+    {
+      "id": "c_recon",
+      "lane": "c2",
+      "col": 3,
+      "type": "cloud",
+      "label": "Reconciliación",
+      "sublabel": "ISSUING +30 min · reencola, no consulta",
+      "explanation": "ADR-0005 (Reconciliación por estado): asegura un mensaje pendiente en el outbox; el servicio de emisión consulta antes de emitir.",
+      "width": 320
+    },
+    {
+      "id": "d_relay",
+      "lane": "d1",
+      "col": 0,
+      "type": "backend",
+      "label": "1 · Relay toma pendientes",
+      "sublabel": "SKIP LOCKED",
+      "width": 320
+    },
+    {
+      "id": "d_call",
+      "lane": "d1",
+      "col": 1,
+      "type": "backend",
+      "label": "2 · Consulta y emite",
+      "sublabel": "consulta por externalRef y emite",
+      "width": 320
+    },
+    {
+      "id": "d_down",
+      "lane": "d1",
+      "col": 2,
+      "type": "security",
+      "label": "3 · Técnico: 5xx o red",
+      "sublabel": "caída total del emisor",
+      "width": 320
+    },
+    {
+      "id": "d_open",
+      "lane": "d1",
+      "col": 3,
+      "type": "security",
+      "label": "4 · Breaker ABIERTO",
+      "sublabel": "5 fallos · en cola sin gastar reintentos",
+      "explanation": "ADR-0005 (Breaker abierto y reintentos): la orden sigue en ISSUING, observable; solo cuentan las llamadas hechas.",
+      "width": 320
+    },
+    {
+      "id": "d_half",
+      "lane": "d1",
+      "col": 4,
+      "type": "messagebus",
+      "label": "5 · Semiabierto",
+      "sublabel": "llamada de prueba a los 30 s",
+      "width": 320
+    },
+    {
+      "id": "d_ok",
+      "lane": "d1",
+      "col": 5,
+      "type": "database",
+      "label": "6 · Emitida · ISSUED",
+      "sublabel": "2 éxitos: breaker CERRADO",
+      "width": 320
+    },
+    {
+      "id": "d_dlq",
+      "lane": "d2",
+      "col": 5,
+      "type": "security",
+      "label": "DLQ y REFUND_REQUIRED",
+      "sublabel": "5 reintentos agotados",
+      "width": 320
+    },
+    {
+      "id": "e_list",
+      "lane": "e1",
+      "col": 0,
+      "type": "frontend",
+      "label": "1 · Lista REFUND_REQUIRED",
+      "sublabel": "GET /orders?status=",
+      "width": 320
+    },
+    {
+      "id": "e_det",
+      "lane": "e1",
+      "col": 1,
+      "type": "frontend",
+      "label": "2 · Detalle y línea de tiempo",
+      "sublabel": "GET /orders/{id}",
+      "width": 320
+    },
+    {
+      "id": "e_conf",
+      "lane": "e1",
+      "col": 2,
+      "type": "messagebus",
+      "label": "3 · Confirmación",
+      "sublabel": "sesión autenticada",
+      "width": 320
+    },
+    {
+      "id": "e_retry",
+      "lane": "e1",
+      "col": 3,
+      "type": "frontend",
+      "label": "4 · retry-issue",
+      "sublabel": "POST /orders/{id}/actions",
+      "explanation": "Contratos §4. ⚠ sin verificar: la ruta de la acción es una propuesta.",
+      "width": 320
+    },
+    {
+      "id": "e_iss",
+      "lane": "e1",
+      "col": 4,
+      "type": "backend",
+      "label": "5 · OPS_ACTIONS + ISSUING",
+      "width": 320
+    },
+    {
+      "id": "e_sse",
+      "lane": "e1",
+      "col": 5,
+      "type": "frontend",
+      "label": "6 · Pantalla actualizada",
+      "sublabel": "SSE, sin recargar",
+      "explanation": "ADR-0010. ⚠ sin verificar: ruta y formato del evento SSE.",
+      "width": 320
+    },
+    {
+      "id": "e_manual",
+      "lane": "e2",
+      "col": 3,
+      "type": "external",
+      "label": "Reverso manual",
+      "sublabel": "operaciones, a mano",
+      "width": 320
+    },
+    {
+      "id": "e_mark",
+      "lane": "e2",
+      "col": 4,
+      "type": "frontend",
+      "label": "mark-reversal",
+      "sublabel": "confirmación · sesión autenticada",
+      "width": 320
+    },
+    {
+      "id": "e_ref",
+      "lane": "e2",
+      "col": 5,
+      "type": "external",
+      "label": "OPS_ACTIONS + REFUNDED",
+      "sublabel": "+ evento",
+      "width": 320
+    }
+  ],
+  "edges": [
+    {
+      "from": "a_post",
+      "to": "a_quote",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_quote",
+      "to": "a_pay",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_pay",
+      "to": "a_wh",
+      "label": "más tarde",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_wh",
+      "to": "a_relay",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_relay",
+      "to": "a_issue",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_issue",
+      "to": "a_done",
+      "label": "Emitida",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_post",
+      "to": "a_cap",
+      "label": "alt: tope agotado",
+      "role": "branch",
+      "variant": "dashed"
+    },
+    {
+      "from": "a_done",
+      "to": "a_sse",
+      "label": "SSE",
+      "role": "async",
+      "variant": "dashed"
+    },
+    {
+      "from": "b_in",
+      "to": "b_sig",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_sig",
+      "to": "b_dup",
+      "label": "válidos",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_dup",
+      "to": "b_ord",
+      "label": "no",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_ord",
+      "to": "b_apply",
+      "label": "PAYMENT_PENDING",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_apply",
+      "to": "b_200",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_sig",
+      "to": "b_rej",
+      "label": "alt: firma o formato inválido",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "b_dup",
+      "to": "b_ign",
+      "label": "alt: sí",
+      "role": "branch"
+    },
+    {
+      "from": "b_ord",
+      "to": "b_none",
+      "label": "alt: no existe",
+      "role": "branch"
+    },
+    {
+      "from": "b_ord",
+      "to": "b_final",
+      "label": "alt: PAID, ISSUING o final",
+      "role": "branch"
+    },
+    {
+      "from": "b_ord",
+      "to": "b_pend",
+      "label": "alt: QUOTED",
+      "role": "branch"
+    },
+    {
+      "from": "b_pend",
+      "to": "b_apply",
+      "label": "reaplica al llegar a PAYMENT_PENDING",
+      "role": "return",
+      "variant": "dashed"
+    },
+    {
+      "from": "c_iss",
+      "to": "c_call",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "c_call",
+      "to": "c_to",
+      "label": "timeout",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "c_to",
+      "to": "c_retry",
+      "label": "reintento",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "c_retry",
+      "to": "c_exists",
+      "label": "responde la consulta",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "c_exists",
+      "to": "c_done",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "c_to",
+      "to": "c_recon",
+      "label": "alt: sigue sin responder",
+      "role": "branch",
+      "variant": "dashed"
+    },
+    {
+      "from": "c_recon",
+      "to": "c_retry",
+      "label": "mensaje reencolado",
+      "role": "return",
+      "variant": "dashed"
+    },
+    {
+      "from": "d_relay",
+      "to": "d_call",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_call",
+      "to": "d_down",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_down",
+      "to": "d_open",
+      "label": "5 fallos seguidos",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_open",
+      "to": "d_half",
+      "label": "30 s",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_half",
+      "to": "d_ok",
+      "label": "200",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_half",
+      "to": "d_dlq",
+      "label": "alt: sigue caído",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "e_list",
+      "to": "e_det",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "e_det",
+      "to": "e_conf",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "e_conf",
+      "to": "e_retry",
+      "label": "reintentar",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "e_retry",
+      "to": "e_iss",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "e_iss",
+      "to": "e_sse",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "e_conf",
+      "to": "e_manual",
+      "label": "alt: registrar el reverso",
+      "role": "branch"
+    },
+    {
+      "from": "e_manual",
+      "to": "e_mark",
+      "label": "luego lo registra",
+      "role": "branch"
+    },
+    {
+      "from": "e_mark",
+      "to": "e_ref",
+      "role": "branch"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Idempotencia (ADR-0006)",
+      "items": [
+        "Misma clave, misma respuesta · eventId único",
+        "Emisión: consulta por externalRef antes de emitir"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Resiliencia (ADR-0005)",
+      "items": [
+        "10 s por llamada · 5 reintentos: 1, 2, 4, 8, 16 s ±20 %",
+        "Breaker: 5 fallos, 30 s, 2 éxitos"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Operación (ADR-0003, ADR-0008)",
+      "items": [
+        "Sin reembolso automático",
+        "Cada acción con confirmación y registro de quién"
+      ]
+    }
+  ]
+}

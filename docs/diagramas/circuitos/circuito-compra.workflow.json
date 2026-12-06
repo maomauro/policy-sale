@@ -1,0 +1,331 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "policy-sale: circuito de compra de punta a punta",
+    "parentHref": "index.html",
+    "quality_profile": "showcase",
+    "locale": "es",
+    "output": "docs/diagramas/circuitos/circuito-compra.html",
+    "feedback_links": false,
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Entrada HTTP"
+        },
+        "backend": {
+          "label": "Estado no final"
+        },
+        "database": {
+          "label": "Estado final: emitida"
+        },
+        "cloud": {
+          "label": "Job periódico"
+        },
+        "security": {
+          "label": "Falla o revisión"
+        },
+        "messagebus": {
+          "label": "Webhook"
+        },
+        "external": {
+          "label": "Cierre manual"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "entradas",
+      "label": "Entradas y procesos"
+    },
+    {
+      "id": "orden",
+      "label": "Estado de la orden (orquestador)"
+    },
+    {
+      "id": "excepciones",
+      "label": "Caminos de falla",
+      "variant": "exception"
+    }
+  ],
+  "phases": [
+    {
+      "id": "f_cotizar",
+      "label": "Solicitud y cotización",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "f_pagar",
+      "label": "Pago y webhook",
+      "fromCol": 2,
+      "toCol": 3,
+      "variant": "emphasis"
+    },
+    {
+      "id": "f_emitir",
+      "label": "Emisión",
+      "fromCol": 4,
+      "toCol": 5
+    }
+  ],
+  "mainPath": [
+    "post_orders",
+    "created",
+    "quoted",
+    "payment_pending",
+    "paid",
+    "issuing",
+    "issued"
+  ],
+  "nodes": [
+    {
+      "id": "post_orders",
+      "lane": "entradas",
+      "col": 0,
+      "type": "frontend",
+      "label": "POST /orders",
+      "sublabel": "Idempotency-Key",
+      "tag": "400 · 401 · 422 · 202"
+    },
+    {
+      "id": "webhook",
+      "lane": "entradas",
+      "col": 3,
+      "width": 120,
+      "type": "messagebus",
+      "label": "Webhook de pago",
+      "sublabel": "orderId · eventId",
+      "tag": "200 · 400 · 401 · 5xx"
+    },
+    {
+      "id": "recon",
+      "lane": "entradas",
+      "col": 5,
+      "type": "cloud",
+      "label": "Reconciliación",
+      "sublabel": "cada 5 min"
+    },
+    {
+      "id": "created",
+      "lane": "orden",
+      "col": 0,
+      "type": "backend",
+      "label": "CREATED",
+      "sublabel": "clave + orden, 1 tx"
+    },
+    {
+      "id": "quoted",
+      "lane": "orden",
+      "col": 1,
+      "type": "backend",
+      "label": "QUOTED",
+      "sublabel": "valid_until"
+    },
+    {
+      "id": "payment_pending",
+      "lane": "orden",
+      "col": 2,
+      "width": 120,
+      "type": "backend",
+      "label": "PAYMENT_PENDING",
+      "sublabel": "no vence"
+    },
+    {
+      "id": "paid",
+      "lane": "orden",
+      "col": 3,
+      "type": "backend",
+      "label": "PAID",
+      "sublabel": "+ outbox, 1 tx"
+    },
+    {
+      "id": "issuing",
+      "lane": "orden",
+      "col": 4,
+      "type": "backend",
+      "label": "ISSUING",
+      "sublabel": "breaker · 5 reintentos"
+    },
+    {
+      "id": "issued",
+      "lane": "orden",
+      "col": 5,
+      "type": "database",
+      "label": "ISSUED"
+    },
+    {
+      "id": "failed",
+      "lane": "excepciones",
+      "col": 1,
+      "type": "security",
+      "label": "FAILED",
+      "sublabel": "202 con FAILED"
+    },
+    {
+      "id": "refund_required",
+      "lane": "excepciones",
+      "col": 4,
+      "width": 120,
+      "type": "security",
+      "label": "REFUND_REQUIRED",
+      "sublabel": "decide un operador"
+    },
+    {
+      "id": "refunded",
+      "lane": "excepciones",
+      "col": 5,
+      "type": "external",
+      "label": "REFUNDED",
+      "sublabel": "reverso manual"
+    }
+  ],
+  "edges": [
+    {
+      "from": "post_orders",
+      "to": "created",
+      "label": "clave + orden, 1 tx",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "created",
+      "to": "quoted",
+      "label": "cotiza",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "quoted",
+      "to": "payment_pending",
+      "label": "vigente: pago ref=orderId",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "payment_pending",
+      "to": "paid",
+      "label": "APPROVED",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "paid",
+      "to": "issuing",
+      "label": "relay outbox",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "issuing",
+      "to": "issued",
+      "label": "Emitida",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "webhook",
+      "to": "paid",
+      "label": "por orderId",
+      "role": "async",
+      "variant": "dashed"
+    },
+    {
+      "from": "created",
+      "to": "failed",
+      "label": "cotizador caído o 3 intentos",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "quoted",
+      "to": "failed",
+      "label": "vencida o pasarela caída",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "payment_pending",
+      "to": "failed",
+      "label": "REJECTED o 3 intentos",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "issuing",
+      "to": "refund_required",
+      "label": "5 reintentos agotados (DLQ) o ErrorDeNegocio",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "failed",
+      "to": "refund_required",
+      "label": "aprobado sobre FAILED",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "refund_required",
+      "to": "refunded",
+      "label": "mark-reversal",
+      "role": "branch"
+    },
+    {
+      "from": "refund_required",
+      "to": "issuing",
+      "label": "retry-issue",
+      "role": "return",
+      "variant": "dashed"
+    },
+    {
+      "from": "recon",
+      "to": "issuing",
+      "label": "asegura mensaje en outbox",
+      "role": "async",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Solicitud (ADR-0006, ADR-0011)",
+      "items": [
+        "Sin Idempotency-Key: 400 · sin clave de API: 401 · otro cuerpo: 422",
+        "Tercero caído o breaker abierto: FAILED inmediato y 202 con FAILED",
+        "validUntil: 30 días (simulador); solo vence QUOTED, antes de crear el pago"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Webhook (ADR-0011)",
+      "items": [
+        "Duplicado (mismo eventId): sin cambios",
+        "Llega en QUOTED: pendiente y se reaplica en PAYMENT_PENDING",
+        "Orden en PAID, ISSUING o estado final: sin cambio; aprobado sobre FAILED: REFUND_REQUIRED"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Emisión (ADR-0005, contratos §5)",
+      "items": [
+        "Solo el servicio de emisión consulta por externalRef, antes de emitir",
+        "Espera máxima 10 s · 5 reintentos: 1, 2, 4, 8 y 16 s, jitter ±20 %",
+        "Breaker: abre tras 5 fallos, prueba a los 30 s, cierra tras 2 éxitos",
+        "Breaker abierto: en cola sin gastar reintentos; PAID solo si ya estaba abierto"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Reconciliación (ADR-0005)",
+      "items": [
+        "Cada 5 min · más de 30 min sin cambio · lotes de 50 · RECONCILIATION_ATTEMPT",
+        "CREATED re-cotiza · QUOTED recrea el pago o FAILED si venció",
+        "PAYMENT_PENDING consulta el pago · ISSUING asegura mensaje en el outbox (no consulta)",
+        "3 intentos agotados en CREATED, QUOTED o PAYMENT_PENDING: FAILED",
+        "PAID: sin acción propia (outbox y DLQ)"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,576 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Proceso to-be: de la solicitud al cierre",
+    "parentHref": "index.html",
+    "quality_profile": "standard",
+    "locale": "es",
+    "output": "docs/diagramas/circuitos/circuito-to-be.html",
+    "feedback_links": false,
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Cliente"
+        },
+        "backend": {
+          "label": "Paso del orquestador"
+        },
+        "messagebus": {
+          "label": "Decisión"
+        },
+        "cloud": {
+          "label": "Subproceso (ver circuito de subprocesos)"
+        },
+        "security": {
+          "label": "Falla o REFUND_REQUIRED"
+        },
+        "database": {
+          "label": "Emitida"
+        },
+        "external": {
+          "label": "Tercero o cierre manual"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "cli",
+      "label": "Cliente (canal de venta)"
+    },
+    {
+      "id": "orq1",
+      "label": "Orquestador (1 de 2): solicitud, cotización y pago"
+    },
+    {
+      "id": "ter",
+      "label": "Pasarela de pago (simulador)"
+    },
+    {
+      "id": "orq2",
+      "label": "Orquestador (2 de 2): pago aprobado y emisión"
+    },
+    {
+      "id": "cola",
+      "label": "Cola, reintentos y emitida"
+    },
+    {
+      "id": "exc",
+      "label": "Fallas, reconciliación y operaciones",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "c_post",
+    "o_valid",
+    "o_key",
+    "o_created",
+    "o_quote",
+    "o_vig",
+    "t_pay",
+    "o_pp"
+  ],
+  "nodes": [
+    {
+      "id": "c_post",
+      "lane": "cli",
+      "col": 0,
+      "type": "frontend",
+      "label": "1 · POST /orders",
+      "sublabel": "Idempotency-Key obligatoria",
+      "explanation": "Página 1 (1 de 2). Contratos §2 y ADR-0006: la Idempotency-Key es obligatoria. ⚠ sin verificar: nombre de la cabecera de la clave de API (Contratos §1, «por definir»).",
+      "width": 320
+    },
+    {
+      "id": "c_err",
+      "lane": "cli",
+      "col": 1,
+      "type": "frontend",
+      "label": "Error de validación",
+      "sublabel": "400 · 401 · no se crea orden",
+      "explanation": "Contratos §2: 400 si falta la Idempotency-Key o el formato es inválido; 401 si falta la clave de API o es inválida. No se crea orden.",
+      "width": 320
+    },
+    {
+      "id": "c_202",
+      "lane": "cli",
+      "col": 2,
+      "type": "frontend",
+      "label": "202 con el estado actual",
+      "sublabel": "misma clave · otro cuerpo: 422",
+      "explanation": "ADR-0006 y Contratos §2: misma clave y mismo cuerpo, 202 con el estado actual (aun en curso); misma clave y otro cuerpo, 422. También se responde 202 con el estado actual si se agota el tope de tiempo total.",
+      "width": 320
+    },
+    {
+      "id": "o_valid",
+      "lane": "orq1",
+      "col": 0,
+      "type": "messagebus",
+      "label": "2 · ¿Formato y credenciales?",
+      "sublabel": "✓11",
+      "explanation": "Página 1 (1 de 2). Validación de entrada (✓11).",
+      "width": 320
+    },
+    {
+      "id": "o_key",
+      "lane": "orq1",
+      "col": 1,
+      "type": "messagebus",
+      "label": "3 · ¿Clave ya vista?",
+      "sublabel": "✓10",
+      "explanation": "Página 1 (1 de 2). ADR-0006: misma clave, misma respuesta (✓10).",
+      "width": 320
+    },
+    {
+      "id": "o_created",
+      "lane": "orq1",
+      "col": 2,
+      "type": "backend",
+      "label": "4 · Guardar clave y orden",
+      "sublabel": "CREATED · 1 transacción · correlation-id",
+      "explanation": "ADR-0006: la clave y la orden CREATED se guardan en la misma transacción, antes de llamar a terceros. ✓8: el correlation-id nace aquí. Tope de tiempo total de POST /orders: ⚠ sin verificar (Contratos §2 y Decisiones y renuncias: «por fijar al implementar»).",
+      "width": 320
+    },
+    {
+      "id": "o_quote",
+      "lane": "orq1",
+      "col": 3,
+      "type": "messagebus",
+      "label": "5 · ¿Cotizó?",
+      "sublabel": "QUOTED · reintento con backoff",
+      "explanation": "Página 1 (1 de 2), nota de terceros: el cotizador falla con 500 en ~5 % y puede superar los 3 s; se reintenta con backoff. ⚠ sin verificar: número de reintentos y umbrales del breaker del cotizador (ADR-0005 solo fija los del emisor). Decisiones y renuncias: validUntil a 30 días, lo fija el simulador.",
+      "width": 320
+    },
+    {
+      "id": "o_vig",
+      "lane": "orq1",
+      "col": 4,
+      "type": "messagebus",
+      "label": "6 · ¿Cotización vigente?",
+      "sublabel": "valida valid_until",
+      "explanation": "Decisiones y renuncias (Vigencia) y ADR-0011: valid_until se valida solo antes de crear el pago. Solo QUOTED vence.",
+      "width": 320
+    },
+    {
+      "id": "o_pp",
+      "lane": "orq1",
+      "col": 5,
+      "type": "backend",
+      "label": "8 · Espera el webhook",
+      "sublabel": "PAYMENT_PENDING · no vence",
+      "explanation": "ADR-0011 y Decisiones y renuncias: PAYMENT_PENDING no vence por valid_until; si se atasca, la reconciliación consulta el pago.",
+      "width": 320
+    },
+    {
+      "id": "t_pay",
+      "lane": "ter",
+      "col": 4,
+      "type": "external",
+      "label": "7 · Crear pago",
+      "sublabel": "referencia = orderId · PENDING",
+      "explanation": "ADR-0011 regla 1: la pasarela es idempotente por la referencia orderId. Responde PENDING y avisa después por webhook firmado.",
+      "width": 320
+    },
+    {
+      "id": "o_wh",
+      "lane": "orq2",
+      "col": 0,
+      "type": "cloud",
+      "label": "9 · Procesar webhook",
+      "sublabel": "ver circuito de subprocesos",
+      "explanation": "Subproceso 1a. Contratos §3 y arc42 §6: 200, 401 o 400, y 5xx solo si falla el guardado. Dedupe por eventId; fuera de orden se guarda ligado por orderId y se reaplica; firma HMAC inválida se rechaza.",
+      "width": 320
+    },
+    {
+      "id": "o_paid",
+      "lane": "orq2",
+      "col": 1,
+      "type": "messagebus",
+      "label": "10 · ¿Pago aprobado?",
+      "sublabel": "Sí: PAID + outbox, 1 transacción",
+      "explanation": "Contratos §3: PAID (o FAILED si fue rechazado) más el mensaje de outbox en la misma transacción.",
+      "width": 320
+    },
+    {
+      "id": "o_cb",
+      "lane": "orq2",
+      "col": 2,
+      "type": "messagebus",
+      "label": "11 · ¿Breaker abierto?",
+      "sublabel": "abre 5 fallos · prueba 30 s",
+      "explanation": "ADR-0005: se abre tras 5 fallos seguidos, prueba a los 30 s y se cierra tras 2 éxitos.",
+      "width": 320
+    },
+    {
+      "id": "o_relay",
+      "lane": "orq2",
+      "col": 3,
+      "type": "backend",
+      "label": "12 · Relay publica",
+      "sublabel": "ISSUING · misma externalRef",
+      "explanation": "ADR-0005 y Contratos §5: el orquestador no consulta al emisor tras un timeout; reintenta con la misma externalRef (= orderId).",
+      "width": 320
+    },
+    {
+      "id": "o_issue",
+      "lane": "orq2",
+      "col": 4,
+      "type": "cloud",
+      "label": "13 · Emitir póliza (ACL)",
+      "sublabel": "ver circuito de subprocesos",
+      "explanation": "Subproceso 1b. Contratos §5 y ADR-0006: el servicio de emisión consulta por externalRef antes de emitir, en cada intento, y no reemite si ya existe. Espera máxima 10 s (ADR-0005).",
+      "width": 320
+    },
+    {
+      "id": "o_res",
+      "lane": "orq2",
+      "col": 5,
+      "type": "messagebus",
+      "label": "14 · ¿Resultado?",
+      "sublabel": "Emitida · negocio · técnico o desconocido",
+      "explanation": "Contratos §5: Emitida, ErrorDeNegocio (final), ErrorTécnico y ResultadoDesconocido (reintentables).",
+      "width": 320
+    },
+    {
+      "id": "q_hold",
+      "lane": "cola",
+      "col": 2,
+      "type": "backend",
+      "label": "Mantener en cola",
+      "sublabel": "sin gastar reintentos",
+      "explanation": "ADR-0005 (Breaker abierto y reintentos): no se llama al emisor; solo cuentan las llamadas hechas. Se retoma al pasar a semiabierto con los reintentos que quedaban.",
+      "width": 320
+    },
+    {
+      "id": "q_left",
+      "lane": "cola",
+      "col": 4,
+      "type": "messagebus",
+      "label": "¿Quedan reintentos (5)?",
+      "sublabel": "1, 2, 4, 8, 16 s · ±20 %",
+      "explanation": "ADR-0005: 5 reintentos con espera de 1, 2, 4, 8 y 16 s y jitter de ±20 %.",
+      "width": 320
+    },
+    {
+      "id": "q_issued",
+      "lane": "cola",
+      "col": 5,
+      "type": "database",
+      "label": "15 · ISSUED",
+      "sublabel": "cliente: GET /orders/{id}",
+      "explanation": "Página 1 (2 de 2): el cliente ve «póliza emitida» al consultar el estado.",
+      "width": 320
+    },
+    {
+      "id": "x_recon",
+      "lane": "cola",
+      "col": 0,
+      "type": "cloud",
+      "label": "Reconciliación",
+      "sublabel": "ver circuito de subprocesos",
+      "explanation": "Subproceso 1c. ADR-0005: cada 5 min, órdenes no finales sin cambio >30 min, lotes de 50. CREATED, QUOTED y PAYMENT_PENDING pasan a FAILED a los 3 intentos. ISSUING no consulta al emisor: asegura un mensaje pendiente en el outbox (lo vuelve a encolar si falta). PAID no tiene acción propia.",
+      "width": 320
+    },
+    {
+      "id": "x_failed",
+      "lane": "exc",
+      "col": 1,
+      "type": "security",
+      "label": "FAILED",
+      "sublabel": "cliente: 202 con FAILED",
+      "explanation": "Contratos §2: el cliente recibe 202 con status FAILED, o lo ve al consultar el estado.",
+      "width": 320
+    },
+    {
+      "id": "x_dlq",
+      "lane": "exc",
+      "col": 2,
+      "type": "security",
+      "label": "Enviar a la DLQ",
+      "explanation": "ADR-0005.",
+      "width": 320
+    },
+    {
+      "id": "x_rr",
+      "lane": "exc",
+      "col": 3,
+      "type": "security",
+      "label": "REFUND_REQUIRED",
+      "sublabel": "sin reembolso automático",
+      "explanation": "ADR-0003. Decisiones y renuncias: un pago aprobado sobre FAILED pasa a REFUND_REQUIRED (única transición desde FAILED).",
+      "width": 320
+    },
+    {
+      "id": "x_ops",
+      "lane": "exc",
+      "col": 4,
+      "type": "cloud",
+      "label": "Operaciones",
+      "sublabel": "retry-issue → ISSUING · ver subprocesos",
+      "explanation": "Subproceso 1d. ADR-0003 y ADR-0008: operador autenticado; revisa la línea de tiempo (incluye la consulta previa del servicio de emisión); la consola no consulta al emisor. Cada acción queda auditada. ⚠ sin verificar: ruta de las acciones (Contratos §4, propuesta).",
+      "width": 320
+    },
+    {
+      "id": "x_refunded",
+      "lane": "exc",
+      "col": 5,
+      "type": "external",
+      "label": "REFUNDED",
+      "sublabel": "reverso manual",
+      "explanation": "ADR-0003: mark-reversal registra el reverso manual.",
+      "width": 320
+    }
+  ],
+  "edges": [
+    {
+      "from": "c_post",
+      "to": "o_valid",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "o_valid",
+      "to": "o_key",
+      "label": "Sí",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "o_key",
+      "to": "o_created",
+      "label": "No",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "o_created",
+      "to": "o_quote",
+      "label": "cotizar",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "o_quote",
+      "to": "o_vig",
+      "label": "Sí",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "o_vig",
+      "to": "t_pay",
+      "label": "Sí",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "t_pay",
+      "to": "o_pp",
+      "label": "PENDING",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "o_pp",
+      "to": "o_wh",
+      "label": "webhook",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "o_wh",
+      "to": "o_paid",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "o_paid",
+      "to": "o_cb",
+      "label": "PAID",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "o_cb",
+      "to": "o_relay",
+      "label": "No",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "o_relay",
+      "to": "o_issue",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "o_issue",
+      "to": "o_res",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "o_res",
+      "to": "q_issued",
+      "label": "Emitida",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "o_valid",
+      "to": "c_err",
+      "label": "No",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "o_key",
+      "to": "c_202",
+      "label": "Sí",
+      "role": "branch"
+    },
+    {
+      "from": "o_created",
+      "to": "c_202",
+      "label": "tope agotado",
+      "role": "branch",
+      "variant": "dashed"
+    },
+    {
+      "from": "o_quote",
+      "to": "x_failed",
+      "label": "reintentos agotados o breaker abierto",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "o_vig",
+      "to": "x_failed",
+      "label": "vencida",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "t_pay",
+      "to": "x_failed",
+      "label": "caída o breaker abierto",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "o_paid",
+      "to": "x_failed",
+      "label": "rechazado",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "x_recon",
+      "to": "x_failed",
+      "label": "3 intentos",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "x_failed",
+      "to": "x_rr",
+      "label": "aprobado después",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "o_cb",
+      "to": "q_hold",
+      "label": "Sí",
+      "role": "branch"
+    },
+    {
+      "from": "q_hold",
+      "to": "o_relay",
+      "label": "al pasar a semiabierto",
+      "role": "return",
+      "variant": "dashed"
+    },
+    {
+      "from": "o_res",
+      "to": "q_left",
+      "label": "técnico o desconocido",
+      "role": "branch"
+    },
+    {
+      "from": "q_left",
+      "to": "o_relay",
+      "label": "Sí",
+      "role": "return",
+      "variant": "dashed"
+    },
+    {
+      "from": "q_left",
+      "to": "x_dlq",
+      "label": "No",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "x_dlq",
+      "to": "x_rr",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "o_res",
+      "to": "x_rr",
+      "label": "error de negocio",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "x_recon",
+      "to": "o_relay",
+      "label": "ISSUING: reencola si falta",
+      "role": "async",
+      "variant": "dashed"
+    },
+    {
+      "from": "x_rr",
+      "to": "x_ops",
+      "role": "branch"
+    },
+    {
+      "from": "x_ops",
+      "to": "x_refunded",
+      "label": "mark-reversal",
+      "role": "branch"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Solicitud (ADR-0006, Contratos §2)",
+      "items": [
+        "Sin clave o formato inválido: 400 · clave de API: 401",
+        "Tope de tiempo total: 202 con el estado actual (⚠ valor sin fijar)",
+        "Tercero caído o breaker abierto: FAILED y 202 con ese estado"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Emisión (ADR-0005, Contratos §5)",
+      "items": [
+        "Consulta por externalRef antes de emitir, en cada intento",
+        "10 s por llamada · 5 reintentos: 1, 2, 4, 8, 16 s ±20 %",
+        "Breaker abierto: en cola sin gastar reintentos"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Cierre (ADR-0003)",
+      "items": [
+        "Nunca hay reembolso automático",
+        "retry-issue vuelve a ISSUING · mark-reversal: REFUNDED",
+        "Cada acción queda auditada con la identidad de la sesión"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,549 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Situación actual (as-is): dónde se rompe",
+    "parentHref": "index.html",
+    "quality_profile": "standard",
+    "locale": "es",
+    "output": "docs/diagramas/circuitos/circuito-as-is.html",
+    "feedback_links": false,
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Cliente u operaciones"
+        },
+        "backend": {
+          "label": "Backend actual"
+        },
+        "messagebus": {
+          "label": "Aviso o decisión"
+        },
+        "security": {
+          "label": "Paso con hallazgo [1]–[13]"
+        },
+        "external": {
+          "label": "Tercero"
+        }
+      }
+    },
+    "views": [
+      {
+        "id": "v_0a",
+        "label": "0a Flujo directo",
+        "focus": [
+          "a_app",
+          "a_wh",
+          "a_ops",
+          "a_quo",
+          "a_psp",
+          "a_iss",
+          "f13",
+          "f10",
+          "fwh",
+          "fiss",
+          "fops"
+        ]
+      },
+      {
+        "id": "v_0b",
+        "label": "0b Proceso BPMN",
+        "focus": [
+          "c_req",
+          "c_rej",
+          "c_ok",
+          "b_recv",
+          "b_pay",
+          "b_wh",
+          "b_ok",
+          "b_call",
+          "q_quote",
+          "p_psp",
+          "e_iss",
+          "e_retry",
+          "o_lost",
+          "o_rev"
+        ]
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "a1",
+      "label": "0a Flujo directo · app y backend actual (sin orquestador)"
+    },
+    {
+      "id": "a2",
+      "label": "0a Flujo directo · terceros"
+    },
+    {
+      "id": "a3",
+      "label": "0a Flujo directo · dónde se rompe y su solución en el to-be",
+      "variant": "exception"
+    },
+    {
+      "id": "cli",
+      "label": "0b BPMN · Cliente (app móvil)"
+    },
+    {
+      "id": "be",
+      "label": "0b BPMN · Backend actual (sin orquestador)"
+    },
+    {
+      "id": "quo",
+      "label": "0b BPMN · Cotizador"
+    },
+    {
+      "id": "psp",
+      "label": "0b BPMN · Pasarela de pago (PSP)"
+    },
+    {
+      "id": "iss",
+      "label": "0b BPMN · Emisor legado"
+    },
+    {
+      "id": "ops",
+      "label": "0b BPMN · Operaciones (sin herramientas)",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "a_app",
+    "a_psp",
+    "a_wh",
+    "a_iss",
+    "a_ops"
+  ],
+  "nodes": [
+    {
+      "id": "a_app",
+      "lane": "a1",
+      "col": 0,
+      "type": "backend",
+      "label": "App y backend",
+      "sublabel": "llaman directo, sin estado de la compra",
+      "explanation": "Página 0a: escenario de partida; no hay implementación actual.",
+      "width": 320
+    },
+    {
+      "id": "a_wh",
+      "lane": "a1",
+      "col": 3,
+      "type": "messagebus",
+      "label": "Webhook, más tarde",
+      "sublabel": "llega a la app y backend",
+      "width": 320
+    },
+    {
+      "id": "a_ops",
+      "lane": "a1",
+      "col": 5,
+      "type": "frontend",
+      "label": "Operaciones",
+      "sublabel": "sin herramientas para ver ni resolver",
+      "width": 320
+    },
+    {
+      "id": "a_quo",
+      "lane": "a2",
+      "col": 1,
+      "type": "external",
+      "label": "Cotizador",
+      "sublabel": "prima y vigencia",
+      "width": 320
+    },
+    {
+      "id": "a_psp",
+      "lane": "a2",
+      "col": 2,
+      "type": "external",
+      "label": "Pasarela (PSP)",
+      "sublabel": "aquí queda el DINERO · PENDING",
+      "width": 320
+    },
+    {
+      "id": "a_iss",
+      "lane": "a2",
+      "col": 4,
+      "type": "external",
+      "label": "Emisor legado",
+      "sublabel": "aquí queda la PÓLIZA · 200, error en 200 o timeout",
+      "width": 320
+    },
+    {
+      "id": "f13",
+      "lane": "a3",
+      "col": 1,
+      "type": "security",
+      "label": "[13] Cotizador falla sin registro",
+      "sublabel": "to-be: reintento con backoff; FAILED con evento",
+      "width": 320
+    },
+    {
+      "id": "f10",
+      "lane": "a3",
+      "col": 2,
+      "type": "security",
+      "label": "[10] Compra duplicada",
+      "sublabel": "to-be: Idempotency-Key en POST /orders",
+      "width": 320
+    },
+    {
+      "id": "fwh",
+      "lane": "a3",
+      "col": 3,
+      "type": "security",
+      "label": "[1][2][3][11][12] Webhook",
+      "sublabel": "to-be: eventId, orderId, HMAC, validación, reconciliación",
+      "explanation": "1 duplicado → idempotencia por eventId. 2 fuera de orden → se guarda ligado a su orden por orderId y se reaplica. 3 sin firma → firma HMAC. 11 formato inválido → validación y rechazo. 12 nunca llega → la reconciliación consulta el estado del pago.",
+      "width": 320
+    },
+    {
+      "id": "fiss",
+      "lane": "a3",
+      "col": 4,
+      "type": "security",
+      "label": "[4][5][6] Emisión",
+      "sublabel": "to-be: ACL, consulta antes de emitir, outbox y breaker",
+      "explanation": "5 error de negocio leído como éxito → la capa anticorrupción lo vuelve error explícito. 6 timeout → el servicio de emisión consulta por referencia externa antes de emitir. 4 pago aprobado y emisor caído → outbox y circuit breaker.",
+      "width": 320
+    },
+    {
+      "id": "fops",
+      "lane": "a3",
+      "col": 5,
+      "type": "security",
+      "label": "[7][8][9] Operación",
+      "sublabel": "to-be: reconciliación, REFUND_REQUIRED en consola, correlation-id",
+      "explanation": "7 atascadas → job de reconciliación sobre CREATED, QUOTED, PAYMENT_PENDING e ISSUING. 9 sin acción operativa → REFUND_REQUIRED visible en la consola, acciones registradas por usuario, sin reembolso automático. 8 sin trazabilidad → correlation-id desde la creación de la orden.",
+      "width": 320
+    },
+    {
+      "id": "c_req",
+      "lane": "cli",
+      "col": 0,
+      "type": "security",
+      "label": "[10] Envía datos del vehículo",
+      "sublabel": "to-be: Idempotency-Key en POST /orders",
+      "explanation": "Hallazgo 10: sin Idempotency-Key, un doble envío crea dos compras.",
+      "width": 320
+    },
+    {
+      "id": "c_rej",
+      "lane": "cli",
+      "col": 3,
+      "type": "frontend",
+      "label": "Muestra «pago rechazado»",
+      "width": 320
+    },
+    {
+      "id": "c_ok",
+      "lane": "cli",
+      "col": 5,
+      "type": "frontend",
+      "label": "Muestra «póliza emitida»",
+      "width": 320
+    },
+    {
+      "id": "b_recv",
+      "lane": "be",
+      "col": 0,
+      "type": "security",
+      "label": "[8][11] Recibe el pedido",
+      "sublabel": "to-be: correlation-id y validación de entrada",
+      "explanation": "Hallazgo 8: sin correlation-id no hay trazabilidad. Hallazgo 11: sin validación de entrada.",
+      "width": 320
+    },
+    {
+      "id": "b_pay",
+      "lane": "be",
+      "col": 1,
+      "type": "security",
+      "label": "[12] Inicia el pago y espera",
+      "sublabel": "to-be: la reconciliación consulta el pago",
+      "explanation": "Hallazgo 12: el webhook puede no llegar nunca y no hay estado persistido de la compra.",
+      "width": 320
+    },
+    {
+      "id": "b_wh",
+      "lane": "be",
+      "col": 2,
+      "type": "security",
+      "label": "[2][3] Procesa el webhook tal cual",
+      "sublabel": "to-be: firma HMAC y aviso ligado por orderId",
+      "explanation": "Hallazgo 2: fuera de orden → se guarda ligado a su orden por orderId y se reaplica. Hallazgo 3: sin firma → HMAC.",
+      "width": 320
+    },
+    {
+      "id": "b_ok",
+      "lane": "be",
+      "col": 3,
+      "type": "messagebus",
+      "label": "¿Aprobado?",
+      "width": 320
+    },
+    {
+      "id": "b_call",
+      "lane": "be",
+      "col": 4,
+      "type": "security",
+      "label": "[4] Marca pagado y llama al emisor",
+      "sublabel": "to-be: outbox y circuit breaker",
+      "explanation": "Hallazgo 4: llamada directa, sin cola ni breaker; si el emisor está caído, el pago queda sin póliza.",
+      "width": 320
+    },
+    {
+      "id": "q_quote",
+      "lane": "quo",
+      "col": 1,
+      "type": "security",
+      "label": "[13] Devuelve prima y vigencia",
+      "sublabel": "to-be: reintento con backoff; FAILED con evento",
+      "explanation": "Hallazgo 13: si el cotizador falla, no queda registro.",
+      "width": 320
+    },
+    {
+      "id": "p_psp",
+      "lane": "psp",
+      "col": 2,
+      "type": "security",
+      "label": "[1] Responde PENDING; luego el webhook",
+      "sublabel": "to-be: idempotencia por eventId",
+      "explanation": "Hallazgo 1: el webhook puede llegar duplicado o fuera de orden.",
+      "width": 320
+    },
+    {
+      "id": "e_iss",
+      "lane": "iss",
+      "col": 4,
+      "type": "security",
+      "label": "[5] Emite · ¿respuesta?",
+      "sublabel": "to-be: la ACL vuelve el error explícito",
+      "explanation": "Hallazgo 5: el emisor responde 200 con un error dentro y se lee como emitida.",
+      "width": 320
+    },
+    {
+      "id": "e_retry",
+      "lane": "iss",
+      "col": 5,
+      "type": "security",
+      "label": "[6] El backend reintenta a ciegas o abandona",
+      "sublabel": "to-be: consulta por externalRef antes de emitir",
+      "explanation": "Hallazgo 6: tras un timeout, reintentar puede duplicar la póliza.",
+      "width": 320
+    },
+    {
+      "id": "o_lost",
+      "lane": "ops",
+      "col": 4,
+      "type": "security",
+      "label": "[7] Pago sin póliza: nadie lo ve",
+      "sublabel": "to-be: job de reconciliación",
+      "explanation": "Hallazgo 7: la compra queda atascada; se entera por el reclamo del cliente.",
+      "width": 320
+    },
+    {
+      "id": "o_rev",
+      "lane": "ops",
+      "col": 5,
+      "type": "security",
+      "label": "[9] Revisa y reversa a mano",
+      "sublabel": "to-be: REFUND_REQUIRED en la consola",
+      "explanation": "Hallazgo 9: sin datos, acciones ni registro. To-be: acciones registradas por usuario, sin reembolso automático.",
+      "width": 320
+    }
+  ],
+  "edges": [
+    {
+      "from": "a_app",
+      "to": "a_quo",
+      "label": "cotiza",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_app",
+      "to": "a_psp",
+      "label": "paga → PENDING",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_psp",
+      "to": "a_wh",
+      "label": "más tarde",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_wh",
+      "to": "a_iss",
+      "label": "emite póliza",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_iss",
+      "to": "a_ops",
+      "label": "compra atascada",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_psp",
+      "to": "a_iss",
+      "label": "sin coordinación",
+      "role": "async",
+      "variant": "dashed",
+      "labelDx": 110
+    },
+    {
+      "from": "a_quo",
+      "to": "f13",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "a_psp",
+      "to": "f10",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "a_wh",
+      "to": "fwh",
+      "role": "error",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "from": "a_iss",
+      "to": "fiss",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "a_ops",
+      "to": "fops",
+      "role": "error",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "from": "c_req",
+      "to": "b_recv",
+      "label": "envía",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_recv",
+      "to": "q_quote",
+      "label": "cotiza",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "q_quote",
+      "to": "b_pay",
+      "label": "prima",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_pay",
+      "to": "p_psp",
+      "label": "paga",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "p_psp",
+      "to": "b_wh",
+      "label": "webhook, más tarde",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_wh",
+      "to": "b_ok",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_ok",
+      "to": "b_call",
+      "label": "Sí",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_call",
+      "to": "e_iss",
+      "label": "emitir",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "e_iss",
+      "to": "c_ok",
+      "label": "200 OK o error en 200: marca emitida",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_ok",
+      "to": "c_rej",
+      "label": "No",
+      "role": "branch"
+    },
+    {
+      "from": "e_iss",
+      "to": "e_retry",
+      "label": "timeout o caído",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "e_retry",
+      "to": "e_iss",
+      "label": "reintenta: puede duplicar",
+      "role": "return",
+      "variant": "dashed"
+    },
+    {
+      "from": "e_retry",
+      "to": "o_lost",
+      "label": "abandona",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "o_lost",
+      "to": "o_rev",
+      "label": "reclamo del cliente",
+      "role": "error",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Escenario de partida",
+      "items": [
+        "No hay implementación actual: as-is inferido del caso",
+        "Sin orquestador: dinero y póliza fallan por separado"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Hallazgos 1 a 13",
+      "items": [
+        "[n] al inicio del título: el hallazgo de ese paso",
+        "Debajo, su solución en el to-be (página 1); detalle en la explicación del nodo"
+      ]
+    }
+  ]
+}

@@ -23,7 +23,9 @@ services:
   simulator:
     build: ./simulator
     image: policy-sale/simulator:${TAG:-dev}
-    networks: [backend]
+    ports:
+      - "127.0.0.1:8081:8081"  # solo tu máquina: el evaluador llama POST /chaos
+    networks: [backend, edge]
 
   issuing-service:
     build: ./issuing-service
@@ -65,6 +67,7 @@ services:
 
 networks:
   backend:
+    internal: true  # sin salida a internet ni puertos publicados
   edge:
 
 volumes:

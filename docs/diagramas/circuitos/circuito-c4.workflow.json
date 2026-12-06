@@ -1,0 +1,889 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "C4: contexto, contenedores y componentes",
+    "parentHref": "index.html",
+    "quality_profile": "standard",
+    "locale": "es",
+    "output": "docs/diagramas/circuitos/circuito-c4.html",
+    "feedback_links": false,
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Persona, entrada o pantalla"
+        },
+        "backend": {
+          "label": "Sistema, contenedor o componente"
+        },
+        "messagebus": {
+          "label": "Aviso, decisión o evento"
+        },
+        "cloud": {
+          "label": "Disparado por tiempo"
+        },
+        "security": {
+          "label": "Protección o rechazo"
+        },
+        "database": {
+          "label": "Datos o póliza existente"
+        },
+        "external": {
+          "label": "Sistema externo o simulado"
+        }
+      }
+    },
+    "views": [
+      {
+        "id": "v_9a",
+        "label": "9a Contexto",
+        "focus": [
+          "a_cli",
+          "a_sys",
+          "a_op",
+          "a_quo",
+          "a_psp",
+          "a_iss",
+          "a_tel"
+        ]
+      },
+      {
+        "id": "v_9b",
+        "label": "9b Contenedores",
+        "focus": [
+          "b_chan",
+          "b_con",
+          "b_op",
+          "b_orq",
+          "b_sim",
+          "b_iss",
+          "b_pg"
+        ]
+      },
+      {
+        "id": "v_9c",
+        "label": "9c Componentes del Orquestador",
+        "focus": [
+          "c_api",
+          "c_wh",
+          "c_relay",
+          "c_ops",
+          "c_job",
+          "c_uc",
+          "c_sm",
+          "c_res",
+          "c_repo",
+          "c_tp",
+          "c_iss"
+        ]
+      },
+      {
+        "id": "v_9d",
+        "label": "9d Componentes del Servicio de emisión",
+        "focus": [
+          "d_orq",
+          "d_ep",
+          "d_val",
+          "d_idem",
+          "d_tr",
+          "d_cli",
+          "d_leg",
+          "d_cls",
+          "d_out",
+          "d_inv",
+          "d_exist"
+        ]
+      },
+      {
+        "id": "v_9e",
+        "label": "9e Componentes de la Consola",
+        "focus": [
+          "e_op",
+          "e_list",
+          "e_det",
+          "e_act",
+          "e_api",
+          "e_orq",
+          "e_sse"
+        ]
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "a1",
+      "label": "9a Contexto · personas y sistema"
+    },
+    {
+      "id": "a2",
+      "label": "9a Contexto · sistemas externos (simulados)"
+    },
+    {
+      "id": "a3",
+      "label": "9a Contexto · no se construye",
+      "variant": "exception"
+    },
+    {
+      "id": "b1",
+      "label": "9b Contenedores · entrada"
+    },
+    {
+      "id": "b2",
+      "label": "9b Contenedores · contenedores (docker-compose)"
+    },
+    {
+      "id": "b3",
+      "label": "9b Contenedores · datos"
+    },
+    {
+      "id": "c1",
+      "label": "9c Componentes del Orquestador · entradas"
+    },
+    {
+      "id": "c2",
+      "label": "9c Componentes del Orquestador · aplicación y dominio"
+    },
+    {
+      "id": "c3",
+      "label": "9c Componentes del Orquestador · salidas"
+    },
+    {
+      "id": "d1",
+      "label": "9d Componentes del Servicio de emisión · camino"
+    },
+    {
+      "id": "d2",
+      "label": "9d Componentes del Servicio de emisión · respuesta"
+    },
+    {
+      "id": "d3",
+      "label": "9d Componentes del Servicio de emisión · sin llamar a emitir",
+      "variant": "exception"
+    },
+    {
+      "id": "e1",
+      "label": "9e Componentes de la Consola · acción del operador"
+    },
+    {
+      "id": "e2",
+      "label": "9e Componentes de la Consola · actualización en vivo"
+    }
+  ],
+  "mainPath": [
+    "a_cli",
+    "a_sys"
+  ],
+  "nodes": [
+    {
+      "id": "a_cli",
+      "lane": "a1",
+      "col": 0,
+      "type": "frontend",
+      "label": "1 · Cliente",
+      "sublabel": "persona · app, no se construye",
+      "explanation": "Página 9a. Decisiones y renuncias («Quién crea las órdenes»): un canal de venta simulado; no hay interfaz de cliente.",
+      "width": 320
+    },
+    {
+      "id": "a_sys",
+      "lane": "a1",
+      "col": 2,
+      "type": "backend",
+      "label": "2 · policy-sale",
+      "sublabel": "sin perder ni duplicar compras",
+      "width": 320
+    },
+    {
+      "id": "a_op",
+      "lane": "a1",
+      "col": 4,
+      "type": "frontend",
+      "label": "Operador",
+      "sublabel": "persona · resuelve las atascadas",
+      "width": 320
+    },
+    {
+      "id": "a_quo",
+      "lane": "a2",
+      "col": 1,
+      "type": "external",
+      "label": "3 · Cotizador",
+      "sublabel": "calcula la prima",
+      "width": 320
+    },
+    {
+      "id": "a_psp",
+      "lane": "a2",
+      "col": 2,
+      "type": "external",
+      "label": "4 · Pasarela de pagos",
+      "sublabel": "cobra y avisa por webhook",
+      "width": 320
+    },
+    {
+      "id": "a_iss",
+      "lane": "a2",
+      "col": 3,
+      "type": "external",
+      "label": "5 · Emisor legado",
+      "sublabel": "emite y se consulta por referencia",
+      "width": 320
+    },
+    {
+      "id": "a_tel",
+      "lane": "a3",
+      "col": 5,
+      "type": "external",
+      "label": "Servicio de telemetría",
+      "sublabel": "validación opcional",
+      "width": 320
+    },
+    {
+      "id": "b_chan",
+      "lane": "b1",
+      "col": 0,
+      "type": "frontend",
+      "label": "1 · Canal de venta",
+      "sublabel": "sistema simulado",
+      "width": 320
+    },
+    {
+      "id": "b_con",
+      "lane": "b1",
+      "col": 4,
+      "type": "frontend",
+      "label": "Consola de operaciones",
+      "sublabel": "Next.js + React + TypeScript",
+      "width": 320
+    },
+    {
+      "id": "b_op",
+      "lane": "b1",
+      "col": 5,
+      "type": "frontend",
+      "label": "Operador",
+      "sublabel": "persona",
+      "width": 320
+    },
+    {
+      "id": "b_orq",
+      "lane": "b2",
+      "col": 1,
+      "type": "backend",
+      "label": "2 · Orquestador",
+      "sublabel": "Go · estados, webhooks, outbox, breaker",
+      "explanation": "Página 9b: máquina de estados, webhooks, outbox y relay, circuit breaker y reconciliación.",
+      "width": 320
+    },
+    {
+      "id": "b_sim",
+      "lane": "b2",
+      "col": 2,
+      "type": "external",
+      "label": "4 · Simulador de terceros",
+      "sublabel": "Go · caos con POST /chaos",
+      "width": 320
+    },
+    {
+      "id": "b_iss",
+      "lane": "b2",
+      "col": 3,
+      "type": "backend",
+      "label": "5 · Servicio de emisión",
+      "sublabel": "C# / .NET · capa anticorrupción · sin base propia",
+      "explanation": "Página 9b y Modelo de datos: el servicio de emisión no tiene base de datos propia. ⚠ sin verificar: rutas y códigos HTTP entre orquestador y emisión (Contratos §5).",
+      "width": 320
+    },
+    {
+      "id": "b_pg",
+      "lane": "b3",
+      "col": 1,
+      "type": "database",
+      "label": "3 · Postgres",
+      "sublabel": "órdenes, eventos, outbox, DLQ, idempotencia",
+      "width": 320
+    },
+    {
+      "id": "c_api",
+      "lane": "c1",
+      "col": 0,
+      "type": "frontend",
+      "label": "1 · API de órdenes",
+      "sublabel": "POST /orders con Idempotency-Key · GET · SSE",
+      "explanation": "Página 9c. ⚠ sin verificar: ruta y formato del canal SSE (Contratos §2).",
+      "width": 320
+    },
+    {
+      "id": "c_wh",
+      "lane": "c1",
+      "col": 2,
+      "type": "messagebus",
+      "label": "5 · Receptor de webhooks",
+      "sublabel": "HMAC, formato, dedupe · 200, 401, 400, 5xx",
+      "width": 320
+    },
+    {
+      "id": "c_relay",
+      "lane": "c1",
+      "col": 3,
+      "type": "cloud",
+      "label": "6 · Relay del outbox",
+      "sublabel": "al menos una vez · SKIP LOCKED",
+      "width": 320
+    },
+    {
+      "id": "c_ops",
+      "lane": "c1",
+      "col": 4,
+      "type": "frontend",
+      "label": "API de operación",
+      "sublabel": "operador autenticado · registra quién",
+      "explanation": "Página 9c y ADR-0008. ⚠ sin verificar: la ruta de las acciones es una propuesta (Contratos §4).",
+      "width": 320
+    },
+    {
+      "id": "c_job",
+      "lane": "c1",
+      "col": 5,
+      "type": "cloud",
+      "label": "Job de reconciliación",
+      "sublabel": "atascadas +30 min · sin reemitir a ciegas",
+      "width": 320
+    },
+    {
+      "id": "c_uc",
+      "lane": "c2",
+      "col": 1,
+      "type": "backend",
+      "label": "2 · Casos de uso de órdenes",
+      "sublabel": "estado + outbox en la misma transacción",
+      "width": 320
+    },
+    {
+      "id": "c_sm",
+      "lane": "c2",
+      "col": 0,
+      "type": "backend",
+      "label": "Máquina de estados",
+      "sublabel": "dominio · 9 estados",
+      "width": 320
+    },
+    {
+      "id": "c_res",
+      "lane": "c2",
+      "col": 3,
+      "type": "security",
+      "label": "Resiliencia",
+      "sublabel": "breaker, backoff y jitter, DLQ",
+      "width": 320
+    },
+    {
+      "id": "c_repo",
+      "lane": "c3",
+      "col": 0,
+      "type": "database",
+      "label": "3 · Repositorio de órdenes",
+      "sublabel": "→ Postgres",
+      "width": 320
+    },
+    {
+      "id": "c_tp",
+      "lane": "c3",
+      "col": 1,
+      "type": "external",
+      "label": "4 · Clientes de cotizador y pasarela",
+      "sublabel": "→ Simulador · cotizar, pagar, consultar",
+      "width": 320
+    },
+    {
+      "id": "c_iss",
+      "lane": "c3",
+      "col": 3,
+      "type": "backend",
+      "label": "7 · Cliente de emisión",
+      "sublabel": "→ Servicio de emisión",
+      "width": 320
+    },
+    {
+      "id": "d_orq",
+      "lane": "d1",
+      "col": 0,
+      "type": "backend",
+      "label": "Orquestador",
+      "sublabel": "solicita emisión [HTTP]",
+      "width": 320
+    },
+    {
+      "id": "d_ep",
+      "lane": "d1",
+      "col": 1,
+      "type": "backend",
+      "label": "1 · Endpoint de emisión",
+      "sublabel": "contrato limpio",
+      "width": 320
+    },
+    {
+      "id": "d_val",
+      "lane": "d1",
+      "col": 2,
+      "type": "messagebus",
+      "label": "2 · Validador de solicitud",
+      "width": 320
+    },
+    {
+      "id": "d_idem",
+      "lane": "d1",
+      "col": 3,
+      "type": "messagebus",
+      "label": "3 · Control de idempotencia",
+      "sublabel": "consulta por externalRef, en cada intento",
+      "explanation": "Página 9d, Contratos §5 y ADR-0006: antes de emitir, en cada intento.",
+      "width": 320
+    },
+    {
+      "id": "d_tr",
+      "lane": "d1",
+      "col": 4,
+      "type": "backend",
+      "label": "4 · Traductor de contrato",
+      "sublabel": "campos redundantes y formatos",
+      "width": 320
+    },
+    {
+      "id": "d_cli",
+      "lane": "d1",
+      "col": 5,
+      "type": "backend",
+      "label": "5 · Cliente del emisor",
+      "sublabel": "tiempo límite: 10 s",
+      "explanation": "ADR-0005: espera máxima de 10 s por llamada.",
+      "width": 320
+    },
+    {
+      "id": "d_leg",
+      "lane": "d2",
+      "col": 5,
+      "type": "external",
+      "label": "Emisor legado",
+      "sublabel": "simulado · contrato legado",
+      "width": 320
+    },
+    {
+      "id": "d_cls",
+      "lane": "d2",
+      "col": 4,
+      "type": "messagebus",
+      "label": "6 · Clasificador de resultados",
+      "sublabel": "Emitida · ErrorDeNegocio · ErrorTécnico · ResultadoDesconocido",
+      "width": 320
+    },
+    {
+      "id": "d_out",
+      "lane": "d2",
+      "col": 1,
+      "type": "backend",
+      "label": "7 · Resultado tipado",
+      "sublabel": "Endpoint → orquestador",
+      "width": 320
+    },
+    {
+      "id": "d_inv",
+      "lane": "d3",
+      "col": 2,
+      "type": "security",
+      "label": "SolicitudInválida",
+      "sublabel": "ErrorDeNegocio · final",
+      "width": 320
+    },
+    {
+      "id": "d_exist",
+      "lane": "d3",
+      "col": 3,
+      "type": "database",
+      "label": "Ya emitida",
+      "sublabel": "devuelve la póliza · no reemite",
+      "width": 320
+    },
+    {
+      "id": "e_op",
+      "lane": "e1",
+      "col": 0,
+      "type": "frontend",
+      "label": "Operador",
+      "sublabel": "persona",
+      "width": 320
+    },
+    {
+      "id": "e_list",
+      "lane": "e1",
+      "col": 1,
+      "type": "frontend",
+      "label": "1 · Lista de órdenes",
+      "sublabel": "filtro por estado y búsqueda",
+      "width": 320
+    },
+    {
+      "id": "e_det",
+      "lane": "e1",
+      "col": 2,
+      "type": "frontend",
+      "label": "2 · Detalle de la orden",
+      "sublabel": "línea de tiempo: qué, cuándo, respuesta",
+      "width": 320
+    },
+    {
+      "id": "e_act",
+      "lane": "e1",
+      "col": 3,
+      "type": "frontend",
+      "label": "3 · Acciones de operación",
+      "sublabel": "confirmación · registra al operador",
+      "width": 320
+    },
+    {
+      "id": "e_api",
+      "lane": "e1",
+      "col": 4,
+      "type": "backend",
+      "label": "4 · Cliente de la API",
+      "sublabel": "GET /orders · acciones · sesión autenticada",
+      "width": 320
+    },
+    {
+      "id": "e_orq",
+      "lane": "e1",
+      "col": 5,
+      "type": "backend",
+      "label": "5 · Orquestador",
+      "sublabel": "API REST [HTTPS]",
+      "width": 320
+    },
+    {
+      "id": "e_sse",
+      "lane": "e2",
+      "col": 3,
+      "type": "messagebus",
+      "label": "6 · Actualización en vivo",
+      "sublabel": "SSE · refresca lista y detalle",
+      "explanation": "ADR-0010. ⚠ sin verificar: ruta y formato del evento SSE.",
+      "width": 320
+    }
+  ],
+  "edges": [
+    {
+      "from": "a_cli",
+      "to": "a_sys",
+      "label": "crea y consulta órdenes [HTTPS, JSON]",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_sys",
+      "to": "a_quo",
+      "label": "pide cotización",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_sys",
+      "to": "a_psp",
+      "label": "inicia el pago",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_psp",
+      "to": "a_sys",
+      "label": "webhook de pago",
+      "role": "return",
+      "variant": "dashed"
+    },
+    {
+      "from": "a_sys",
+      "to": "a_iss",
+      "label": "emite y consulta por referencia",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "a_op",
+      "to": "a_sys",
+      "label": "revisa y actúa [HTTPS]",
+      "role": "branch"
+    },
+    {
+      "from": "a_sys",
+      "to": "a_tel",
+      "label": "opcional",
+      "role": "async",
+      "variant": "dashed"
+    },
+    {
+      "from": "b_chan",
+      "to": "b_orq",
+      "label": "POST /orders · GET /orders/{id} [HTTPS]",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_orq",
+      "to": "b_pg",
+      "label": "SQL",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_orq",
+      "to": "b_sim",
+      "label": "cotizar y pagar [HTTP]",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_sim",
+      "to": "b_orq",
+      "label": "webhook de pago",
+      "role": "return",
+      "variant": "dashed"
+    },
+    {
+      "from": "b_orq",
+      "to": "b_iss",
+      "label": "emitir póliza [HTTP]",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_iss",
+      "to": "b_sim",
+      "label": "contrato legado [HTTP]",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "b_op",
+      "to": "b_con",
+      "label": "usa [HTTPS]",
+      "role": "branch"
+    },
+    {
+      "from": "b_con",
+      "to": "b_orq",
+      "label": "API REST + SSE",
+      "role": "branch"
+    },
+    {
+      "from": "c_api",
+      "to": "c_uc",
+      "label": "crear orden",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "c_uc",
+      "to": "c_repo",
+      "label": "persiste",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "c_uc",
+      "to": "c_tp",
+      "label": "cotiza y cobra",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "c_tp",
+      "to": "c_wh",
+      "label": "webhook de pago",
+      "role": "async",
+      "variant": "dashed"
+    },
+    {
+      "from": "c_wh",
+      "to": "c_uc",
+      "label": "aplicar evento de pago",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "c_relay",
+      "to": "c_uc",
+      "label": "solicitar emisión",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "c_uc",
+      "to": "c_sm",
+      "label": "aplica transiciones",
+      "role": "branch"
+    },
+    {
+      "from": "c_uc",
+      "to": "c_res",
+      "label": "protege las llamadas",
+      "role": "branch"
+    },
+    {
+      "from": "c_res",
+      "to": "c_iss",
+      "label": "emite",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "c_ops",
+      "to": "c_uc",
+      "label": "resolver",
+      "role": "branch"
+    },
+    {
+      "from": "c_job",
+      "to": "c_uc",
+      "label": "reconciliar",
+      "role": "branch"
+    },
+    {
+      "from": "d_orq",
+      "to": "d_ep",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_ep",
+      "to": "d_val",
+      "label": "valida",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_val",
+      "to": "d_idem",
+      "label": "si es válida",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_idem",
+      "to": "d_tr",
+      "label": "si no está emitida",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_tr",
+      "to": "d_cli",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_cli",
+      "to": "d_leg",
+      "label": "contrato legado [HTTP]",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_leg",
+      "to": "d_cls",
+      "label": "respuesta cruda",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_cls",
+      "to": "d_out",
+      "label": "resultado tipado",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_val",
+      "to": "d_inv",
+      "label": "alt: inválida",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "d_idem",
+      "to": "d_exist",
+      "label": "alt: ya emitida",
+      "role": "branch"
+    },
+    {
+      "from": "e_op",
+      "to": "e_list",
+      "label": "usa",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "e_list",
+      "to": "e_det",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "e_det",
+      "to": "e_act",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "e_act",
+      "to": "e_api",
+      "label": "ejecuta",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "e_api",
+      "to": "e_orq",
+      "label": "API REST [HTTPS]",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "e_orq",
+      "to": "e_sse",
+      "label": "eventos [SSE]",
+      "role": "async",
+      "variant": "dashed"
+    },
+    {
+      "from": "e_sse",
+      "to": "e_list",
+      "label": "actualiza",
+      "role": "return",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Arquitectura (ADR-0004)",
+      "items": [
+        "Hexagonal: el dominio no importa adaptadores",
+        "El orquestador es el único dueño del estado"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Emisión (ADR-0002, Contratos §5)",
+      "items": [
+        "Capa anticorrupción en C#, sin estado de negocio",
+        "Cuatro resultados tipados"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Consola (ADR-0008, ADR-0010)",
+      "items": [
+        "Operador autenticado; acciones auditadas",
+        "Actualización en vivo por SSE"
+      ]
+    }
+  ]
+}

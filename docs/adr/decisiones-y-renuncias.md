@@ -25,11 +25,11 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 
 ### Producto y proceso
 - El nombre de la solución es **policy-sale** (venta de póliza).
-- **FAILED:** la orden pasa a FAILED por pago rechazado o por cotización fallida o vencida. El estado vive en el orquestador; el simulador solo provoca la falla.
+- **FAILED:** la orden pasa a FAILED por pago rechazado, por cotización fallida o vencida, o por agotar los intentos de reconciliación en CREATED, QUOTED o PAYMENT_PENDING. El estado vive en el orquestador; el simulador solo provoca la falla.
 - **Cotización:** se reintenta con backoff antes de pasar a FAILED (el cotizador falla cerca del 5 % y puede superar los 3 s).
 - **Quién crea las órdenes:** un canal de venta simulado (o las pruebas) llama a `POST /orders` y consulta con `GET /orders/{id}`; no hay interfaz de cliente.
 - **Flujo automático** (decidido el 5 dic 2026): `POST /orders` cotiza y crea el pago de una vez; no hay un paso en el que el cliente decida después. El enunciado define así el flujo y no pide cancelación ni espera de decisión.
-- **Pagos tardíos o contradictorios:** un aviso sobre una orden en estado final (FAILED, ISSUED, REFUND_REQUIRED, REFUNDED) no cambia el estado y se registra. Si llega un pago aprobado sobre una orden FAILED, la orden pasa a REFUND_REQUIRED; es la única transición permitida desde FAILED.
+- **Pagos tardíos o contradictorios:** un aviso sobre una orden en estado final (FAILED, ISSUED, REFUND_REQUIRED, REFUNDED) no cambia el estado y se registra. Si llega un pago aprobado sobre una orden FAILED, la orden pasa a REFUND_REQUIRED; es la única transición permitida desde FAILED. Un aviso sobre una orden en PAID o ISSUING (decidido el 5 dic 2026) también se registra, sin cambiar el estado, y responde 200.
 - **Cierre del reverso:** al registrar el reverso manual (acción `mark-reversal`), la orden pasa de REFUND_REQUIRED a REFUNDED, con el operador y la fecha.
 - **Operadores:** un único perfil, cargado por semilla; sin alta desde la consola.
 - **Consola:** filtros por estado, fecha y placa o documento exactos; campos: id, estado, valor y fechas.
@@ -45,7 +45,7 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 - **Operador:** se autentica con usuario y credencial; el nombre se toma de la sesión autenticada y se guarda como `OPS_ACTIONS.operator_id` (tabla `OPERATORS`). La cabecera `X-Operator` ya no es fuente de identidad ([ADR-0008](0008-autenticacion-de-la-consola.md)).
 - **Acciones del operador:** `POST /orders/{id}/actions` (propuesta).
 - **Solicitud inválida:** el servicio de emisión la devuelve como `ErrorDeNegocio`, sin reintento; se mantienen los cuatro resultados tipados del ADR-0002.
-- **Control del caos:** `POST /chaos` en el simulador. Permite activar caída del emisor, «timeout pero sí emitió», porcentaje de duplicados, pago rechazado y cotización fallida.
+- **Control del caos:** `POST /chaos` en el simulador. Permite activar caída del emisor, «timeout pero sí emitió», porcentaje de duplicados, pago rechazado y cotización fallida. El simulador publica el puerto 8081 solo en la máquina local (`127.0.0.1:8081`) para que el evaluador lo llame (decidido el 5 dic 2026).
 - **Simulador:** en Go.
 
 ### Datos
@@ -61,8 +61,10 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 
 ### Resiliencia
 - **Circuito de pago** (decidido el 5 dic 2026, [ADR-0011](0011-consistencia-del-circuito-de-pago.md)): el orquestador envía su `orderId` como referencia al crear el pago; la pasarela es idempotente por esa referencia y se puede consultar por `orderId`; los avisos se ligan a la orden por `orderId` y se detectan duplicados por `eventId`; un aviso con `orderId` inexistente se registra y responde 200.
-- **Reconciliación:** cubre los cuatro estados no finales: CREATED (volver a cotizar), QUOTED (recrear el pago con la misma referencia si la cotización sigue vigente; si venció, FAILED), PAYMENT_PENDING (consultar el pago a la pasarela) e ISSUING (consultar al emisor por referencia). Se mantienen las cuatro en P-15, sin recorte.
-- **Parámetros** (valores de partida del 4 dic 2026, sin medición; detalle en [ADR-0005](0005-resiliencia-ante-fallas-de-terceros.md)): espera máxima hacia el emisor de 10 s; 5 reintentos con espera de 1, 2, 4, 8 y 16 s y jitter de ±20 %; circuit breaker que se abre tras 5 fallos seguidos, prueba a los 30 s y se cierra tras 2 éxitos; reconciliación cada 5 min sobre órdenes sin cambio de estado por más de 30 min (el umbral del SLO), en lotes de 50 y con 3 intentos antes de REFUND_REQUIRED.
+- **Reconciliación:** cubre los cuatro estados no finales: CREATED (volver a cotizar), QUOTED (recrear el pago con la misma referencia si la cotización sigue vigente; si venció, FAILED), PAYMENT_PENDING (consultar el pago a la pasarela) e ISSUING (asegurar un mensaje pendiente en el outbox; el servicio de emisión consulta al emisor antes de emitir). Se mantienen las cuatro en P-15, sin recorte.
+- **Intentos agotados** (decidido el 5 dic 2026, [ADR-0005](0005-resiliencia-ante-fallas-de-terceros.md)): al agotarse los 3 intentos de reconciliación, CREATED, QUOTED y PAYMENT_PENDING pasan a FAILED. Un pago aprobado que llegue después sobre esa FAILED la pasa a REFUND_REQUIRED. En ISSUING el límite lo ponen los 5 reintentos del outbox (no los 3 intentos): al agotarse, DLQ y REFUND_REQUIRED.
+- **Circuit breaker** (decidido el 5 dic 2026, [ADR-0005](0005-resiliencia-ante-fallas-de-terceros.md)): uno por tercero (cotizador, pasarela y emisor), con los mismos valores. Con el emisor el mensaje queda en cola; con el cotizador y la pasarela la orden pasa de inmediato a FAILED.
+- **Parámetros** (valores de partida del 4 dic 2026, sin medición; detalle en [ADR-0005](0005-resiliencia-ante-fallas-de-terceros.md)): espera máxima hacia el emisor de 10 s; 5 reintentos con espera de 1, 2, 4, 8 y 16 s y jitter de ±20 %; circuit breaker que se abre tras 5 fallos seguidos, prueba a los 30 s y se cierra tras 2 éxitos; reconciliación cada 5 min sobre órdenes sin cambio de estado por más de 30 min (el umbral del SLO), en lotes de 50 y con 3 intentos en CREATED, QUOTED y PAYMENT_PENDING antes de FAILED.
 - **Primer cuello de botella:** el emisor legado; se detecta por la edad del mensaje más antiguo del outbox.
 
 ### Infraestructura y seguridad
@@ -75,5 +77,4 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 ## Pendiente
 
 - Recalibrar los parámetros de resiliencia con las pruebas de caos (P-15).
-- Qué pasa al agotarse los intentos de reconciliación en CREATED, QUOTED y PAYMENT_PENDING (propuesta en el [ADR-0005](0005-resiliencia-ante-fallas-de-terceros.md)).
 - Valor del tope de tiempo total de `POST /orders` y nombre de la cabecera de la clave de API del canal de venta (ver [Contratos de API](../api/contratos.md)).

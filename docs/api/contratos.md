@@ -53,6 +53,7 @@ Cuerpo mínimo (nombres exactos por definir): `eventId`, `paymentId`, `orderId`,
 |---|---|---|
 | Evento válido y orden en PAYMENT_PENDING | PAID (o FAILED si el pago fue rechazado), más el mensaje de outbox en la misma transacción | `200` registrado |
 | Evento válido que llega antes de PAYMENT_PENDING (la orden sigue en QUOTED) | Se guarda como pendiente, ligado a su orden, y se reaplica al llegar a PAYMENT_PENDING | `200` registrado, pendiente |
+| Evento válido sobre una orden en PAID o ISSUING (decidido el 5 dic 2026) | Ninguno; se registra, igual que en un estado final. La orden ya tiene su pago y sigue su curso | `200` registrado |
 | Evento válido sobre una orden en estado final (FAILED, ISSUED, REFUND_REQUIRED, REFUNDED) | Ninguno; se registra. Un pago aprobado sobre una orden FAILED la pasa a REFUND_REQUIRED | `200` registrado |
 | Duplicado (mismo `eventId`) | Ninguno. Regla de negocio: repetir el mismo estado sobre el mismo pago nunca cambia la orden | `200` duplicado |
 | `orderId` inexistente | Ninguno; se registra y queda en el log para revisión | `200` registrado |
@@ -78,14 +79,14 @@ Nombre de la cabecera de firma: por definir. Durante una rotación se aceptan do
 - Los endpoints de inicio y cierre de sesión: por definir.
 
 ## 5. Orquestador y servicio de emisión
-El orquestador envía el contrato limpio, con `externalRef` igual al `orderId`. El servicio de emisión responde un resultado tipado y consulta al emisor por `externalRef` antes de emitir.
+El orquestador envía el contrato limpio, con `externalRef` igual al `orderId`. El servicio de emisión responde un resultado tipado y consulta al emisor por `externalRef` antes de emitir. La consulta es siempre del servicio de emisión (decidido el 5 dic 2026): el orquestador no consulta al emisor tras un timeout, solo reintenta con la misma `externalRef`.
 
 | Resultado | Datos | Qué significa para el orquestador |
 |---|---|---|
 | `Emitida` | `policyNumber` | ISSUED |
 | `ErrorDeNegocio` | `code`, `message` | Final: no se reintenta |
 | `ErrorTécnico` | `cause` | Reintentable (ADR-0005) |
-| `ResultadoDesconocido` | `externalRef` | Consultar por referencia antes de reintentar |
+| `ResultadoDesconocido` | `externalRef` | Reintentable con la misma `externalRef`: el servicio de emisión consulta al emisor antes de emitir y no reemite si la póliza ya existe |
 
 **Solicitud inválida** (decidido el 4 dic 2026): cuando el validador de solicitud del servicio de emisión rechaza la solicitud, devuelve `ErrorDeNegocio` con `code` `SolicitudInválida`. No se crea un quinto resultado y no se reintenta, porque una solicitud inválida no mejora al repetirla. Se mantienen los cuatro resultados del ADR-0002.
 
@@ -93,6 +94,8 @@ Rutas y códigos HTTP entre ambos servicios: por definir.
 
 ## 6. Simulador de terceros
 `POST /chaos` activa fallos controlados: caída del emisor, «timeout pero sí emitió», porcentaje de duplicados de webhook, pago rechazado y cotización fallida. Parámetros y formato: por definir.
+
+Acceso (decidido el 5 dic 2026): el simulador publica el puerto `8081` solo en la máquina local (`127.0.0.1:8081`), además de estar en la red interna. Así el evaluador llama a `POST /chaos` desde su equipo, y nadie más.
 
 ## 7. Pendiente
 - Rutas definitivas, incluidos el SSE y el inicio y cierre de sesión.

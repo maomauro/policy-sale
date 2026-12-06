@@ -24,7 +24,7 @@ Opción C, con un mecanismo en cada frontera:
   - Si la misma clave llega mientras la primera solicitud sigue en curso, recibe `202` con el estado actual de la orden, sin error.
   - Si llega la misma clave con un cuerpo distinto (se compara el `request_hash`), la respuesta es `422`.
 - **Avisos de la pasarela de pagos:** cada aviso se identifica por su `eventId` (`provider_event_id`, único) y se descarta si ya se procesó; se liga a la orden por `orderId` (ver [ADR-0011](0011-consistencia-del-circuito-de-pago.md)). Los avisos fuera de orden se toleran: una orden solo avanza hacia estados posteriores y un aviso tardío no la hace retroceder.
-- **Emisión:** el emisor se llama con la **referencia de la orden** como identificador. Antes de reintentar se consulta si ya existe (ver ADR-0005).
+- **Emisión:** el emisor se llama con la **referencia de la orden** como identificador. Antes de emitir, en cada intento, el servicio de emisión consulta si ya existe y no reemite si es así (ver ADR-0005).
 - Las restricciones de unicidad se aplican en PostgreSQL, para que las proteja la base y no solo el código.
 - El tiempo que se conservan las claves queda por definir y se documenta cuando se fije.
 

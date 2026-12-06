@@ -1,0 +1,739 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "UML: casos de uso, estados y dominio",
+    "parentHref": "index.html",
+    "quality_profile": "standard",
+    "locale": "es",
+    "output": "docs/diagramas/circuitos/circuito-uml-1.html",
+    "feedback_links": false,
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Actor o caso de usuario"
+        },
+        "backend": {
+          "label": "Caso, estado o clase"
+        },
+        "messagebus": {
+          "label": "Aviso o evento externo"
+        },
+        "cloud": {
+          "label": "Temporizador o job"
+        },
+        "security": {
+          "label": "Falla, protección o resultado tipado"
+        },
+        "database": {
+          "label": "Final o registro"
+        },
+        "external": {
+          "label": "Tercero, demo o no se construye"
+        }
+      }
+    },
+    "views": [
+      {
+        "id": "v_5",
+        "label": "5 Casos de uso",
+        "focus": [
+          "u_cli",
+          "u_01",
+          "u_02",
+          "u_03",
+          "u_04",
+          "u_05",
+          "u_12",
+          "u_tmr",
+          "u_06",
+          "u_ext",
+          "u_op",
+          "u_11",
+          "u_07",
+          "u_08",
+          "u_eval",
+          "u_09",
+          "u_sim",
+          "u_10"
+        ]
+      },
+      {
+        "id": "v_6",
+        "label": "6 Estados de la orden",
+        "focus": [
+          "s_cr",
+          "s_qu",
+          "s_pp",
+          "s_pa",
+          "s_is",
+          "s_ok",
+          "s_fa",
+          "s_rr",
+          "s_rf"
+        ]
+      },
+      {
+        "id": "v_7",
+        "label": "7 Modelo de dominio",
+        "focus": [
+          "m_order",
+          "m_quote",
+          "m_pay",
+          "m_wh",
+          "m_out",
+          "m_res",
+          "m_vo",
+          "m_st",
+          "m_ev",
+          "m_ops"
+        ]
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "u1",
+      "label": "5 Casos de uso · compra (cliente y terceros simulados)"
+    },
+    {
+      "id": "u2",
+      "label": "5 Casos de uso · consulta, job e include"
+    },
+    {
+      "id": "u3",
+      "label": "5 Casos de uso · operador autenticado"
+    },
+    {
+      "id": "u4",
+      "label": "5 Casos de uso · demo y solo diseño",
+      "variant": "exception"
+    },
+    {
+      "id": "s1",
+      "label": "6 Estados · camino de la orden"
+    },
+    {
+      "id": "s2",
+      "label": "6 Estados · falla y cierre manual",
+      "variant": "exception"
+    },
+    {
+      "id": "m1",
+      "label": "7 Dominio · agregado Order en una compra"
+    },
+    {
+      "id": "m2",
+      "label": "7 Dominio · valores, enumeración y registro"
+    },
+    {
+      "id": "m3",
+      "label": "7 Dominio · REFUND_REQUIRED y operación",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "u_cli",
+    "u_01",
+    "u_02",
+    "u_03",
+    "u_04",
+    "u_05"
+  ],
+  "nodes": [
+    {
+      "id": "u_cli",
+      "lane": "u1",
+      "col": 0,
+      "type": "external",
+      "label": "Cliente",
+      "sublabel": "app móvil · no se construye",
+      "explanation": "Página 5. Casos de uso: el actor de CU-01 y CU-12 es «Canal de venta (simulado) o pruebas».",
+      "width": 320
+    },
+    {
+      "id": "u_01",
+      "lane": "u1",
+      "col": 1,
+      "type": "frontend",
+      "label": "CU-01 Crear orden",
+      "sublabel": "Idempotency-Key",
+      "width": 320
+    },
+    {
+      "id": "u_02",
+      "lane": "u1",
+      "col": 2,
+      "type": "backend",
+      "label": "CU-02 Cotizar",
+      "sublabel": "«include» · Cotizador",
+      "width": 320
+    },
+    {
+      "id": "u_03",
+      "lane": "u1",
+      "col": 3,
+      "type": "backend",
+      "label": "CU-03 Iniciar el pago",
+      "sublabel": "Pasarela",
+      "width": 320
+    },
+    {
+      "id": "u_04",
+      "lane": "u1",
+      "col": 4,
+      "type": "messagebus",
+      "label": "CU-04 Recibir pago",
+      "sublabel": "webhook · Pasarela",
+      "width": 320
+    },
+    {
+      "id": "u_05",
+      "lane": "u1",
+      "col": 5,
+      "type": "backend",
+      "label": "CU-05 Emitir póliza",
+      "sublabel": "Emisor legado",
+      "width": 320
+    },
+    {
+      "id": "u_12",
+      "lane": "u2",
+      "col": 1,
+      "type": "frontend",
+      "label": "CU-12 Consultar estado",
+      "sublabel": "GET /orders/{id}",
+      "width": 320
+    },
+    {
+      "id": "u_tmr",
+      "lane": "u2",
+      "col": 2,
+      "type": "cloud",
+      "label": "Temporizador",
+      "width": 320
+    },
+    {
+      "id": "u_06",
+      "lane": "u2",
+      "col": 3,
+      "type": "cloud",
+      "label": "CU-06 Reconciliar",
+      "sublabel": "CREATED, QUOTED, PAYMENT_PENDING, ISSUING",
+      "width": 320
+    },
+    {
+      "id": "u_ext",
+      "lane": "u2",
+      "col": 5,
+      "type": "backend",
+      "label": "Consultar emisor por externalRef",
+      "sublabel": "«include» · antes de emitir, en cada intento",
+      "explanation": "Página 5. Contratos §5 y ADR-0006: el servicio de emisión consulta antes de emitir, en cada intento (no solo tras un timeout).",
+      "width": 320
+    },
+    {
+      "id": "u_op",
+      "lane": "u3",
+      "col": 0,
+      "type": "frontend",
+      "label": "Operador",
+      "sublabel": "usuario y credencial (ADR-0008)",
+      "width": 320
+    },
+    {
+      "id": "u_11",
+      "lane": "u3",
+      "col": 1,
+      "type": "frontend",
+      "label": "CU-11 Iniciar sesión",
+      "width": 320
+    },
+    {
+      "id": "u_07",
+      "lane": "u3",
+      "col": 2,
+      "type": "frontend",
+      "label": "CU-07 Consultar y filtrar",
+      "sublabel": "consola",
+      "width": 320
+    },
+    {
+      "id": "u_08",
+      "lane": "u3",
+      "col": 3,
+      "type": "frontend",
+      "label": "CU-08 Reintentar o marcar",
+      "sublabel": "confirmación · registra quién · reverso manual",
+      "explanation": "Página 5: «Registrar reverso manual (REFUND_REQUIRED → REFUNDED)» es variante de CU-08.",
+      "width": 320
+    },
+    {
+      "id": "u_eval",
+      "lane": "u4",
+      "col": 0,
+      "type": "external",
+      "label": "Evaluador",
+      "sublabel": "demo",
+      "width": 320
+    },
+    {
+      "id": "u_09",
+      "lane": "u4",
+      "col": 1,
+      "type": "external",
+      "label": "CU-09 Inyectar caos",
+      "sublabel": "POST /chaos",
+      "width": 320
+    },
+    {
+      "id": "u_sim",
+      "lane": "u4",
+      "col": 2,
+      "type": "external",
+      "label": "Simuladores",
+      "sublabel": "responden según el caos",
+      "width": 320
+    },
+    {
+      "id": "u_10",
+      "lane": "u4",
+      "col": 4,
+      "type": "external",
+      "label": "CU-10 Borrado de datos",
+      "sublabel": "solo diseño · no se construye",
+      "width": 320
+    },
+    {
+      "id": "s_cr",
+      "lane": "s1",
+      "col": 0,
+      "type": "backend",
+      "label": "CREATED",
+      "sublabel": "POST /orders",
+      "width": 320
+    },
+    {
+      "id": "s_qu",
+      "lane": "s1",
+      "col": 1,
+      "type": "backend",
+      "label": "QUOTED",
+      "sublabel": "avisos adelantados: pendientes",
+      "width": 320
+    },
+    {
+      "id": "s_pp",
+      "lane": "s1",
+      "col": 2,
+      "type": "backend",
+      "label": "PAYMENT_PENDING",
+      "sublabel": "no vence",
+      "width": 320
+    },
+    {
+      "id": "s_pa",
+      "lane": "s1",
+      "col": 3,
+      "type": "backend",
+      "label": "PAID",
+      "sublabel": "+ outbox",
+      "width": 320
+    },
+    {
+      "id": "s_is",
+      "lane": "s1",
+      "col": 4,
+      "type": "backend",
+      "label": "ISSUING",
+      "sublabel": "backoff · reconciliación",
+      "explanation": "Página 6: ISSUING no cambia por un timeout; el servicio de emisión consulta al emisor por referencia externa antes de emitir, en cada intento.",
+      "width": 320
+    },
+    {
+      "id": "s_ok",
+      "lane": "s1",
+      "col": 5,
+      "type": "database",
+      "label": "ISSUED",
+      "width": 320
+    },
+    {
+      "id": "s_fa",
+      "lane": "s2",
+      "col": 1,
+      "type": "security",
+      "label": "FAILED",
+      "sublabel": "solo sale a REFUND_REQUIRED",
+      "width": 320
+    },
+    {
+      "id": "s_rr",
+      "lane": "s2",
+      "col": 3,
+      "type": "security",
+      "label": "REFUND_REQUIRED",
+      "sublabel": "sin reembolso automático",
+      "width": 320
+    },
+    {
+      "id": "s_rf",
+      "lane": "s2",
+      "col": 5,
+      "type": "external",
+      "label": "REFUNDED",
+      "sublabel": "reverso manual registrado",
+      "width": 320
+    },
+    {
+      "id": "m_order",
+      "lane": "m1",
+      "col": 0,
+      "type": "backend",
+      "label": "Order",
+      "sublabel": "raíz de agregado · version · correlationId",
+      "explanation": "Página 7: status, plate, documentId, vehicleYear, vehicleType, cityCode, customerRef (hash con clave), externalRef, policyNumber, version, correlationId.",
+      "width": 320
+    },
+    {
+      "id": "m_quote",
+      "lane": "m1",
+      "col": 1,
+      "type": "backend",
+      "label": "Quote",
+      "sublabel": "premium · validUntil · isExpired()",
+      "width": 320
+    },
+    {
+      "id": "m_pay",
+      "lane": "m1",
+      "col": 2,
+      "type": "backend",
+      "label": "Payment",
+      "sublabel": "providerPaymentId único",
+      "width": 320
+    },
+    {
+      "id": "m_wh",
+      "lane": "m1",
+      "col": 3,
+      "type": "messagebus",
+      "label": "WebhookEvent",
+      "sublabel": "eventId único · isDuplicate()",
+      "width": 320
+    },
+    {
+      "id": "m_out",
+      "lane": "m1",
+      "col": 4,
+      "type": "backend",
+      "label": "OutboxMessage",
+      "sublabel": "markPublished() · moveToDlq()",
+      "width": 320
+    },
+    {
+      "id": "m_res",
+      "lane": "m1",
+      "col": 5,
+      "type": "security",
+      "label": "IssuerResult (C#)",
+      "sublabel": "Emitida · ErrorDeNegocio · ErrorTécnico · ResultadoDesconocido",
+      "explanation": "Página 7, capa anticorrupción: Emitida (policyNumber), ErrorDeNegocio (final), ErrorTécnico (reintentable), ResultadoDesconocido (el servicio de emisión consulta antes de emitir).",
+      "width": 320
+    },
+    {
+      "id": "m_vo",
+      "lane": "m2",
+      "col": 0,
+      "type": "security",
+      "label": "Plate · DocumentId",
+      "sublabel": "value objects · cifrado y hash; máscara solo en Plate",
+      "explanation": "Página 7 y Modelo de datos (solo plate_masked). ADR-0007 pide máscara al mostrar para placa y documento.",
+      "width": 320
+    },
+    {
+      "id": "m_st",
+      "lane": "m2",
+      "col": 1,
+      "type": "backend",
+      "label": "OrderStatus",
+      "sublabel": "9 estados",
+      "width": 320
+    },
+    {
+      "id": "m_ev",
+      "lane": "m2",
+      "col": 3,
+      "type": "database",
+      "label": "OrderEvent",
+      "sublabel": "fromStatus · toStatus · correlationId",
+      "width": 320
+    },
+    {
+      "id": "m_ops",
+      "lane": "m3",
+      "col": 5,
+      "type": "frontend",
+      "label": "OpsAction",
+      "sublabel": "operatorId de la sesión · retry-issue o mark-reversal",
+      "width": 320
+    }
+  ],
+  "edges": [
+    {
+      "from": "u_cli",
+      "to": "u_01",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "u_01",
+      "to": "u_02",
+      "label": "«include»",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "u_02",
+      "to": "u_03",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "u_03",
+      "to": "u_04",
+      "label": "webhook",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "u_04",
+      "to": "u_05",
+      "label": "asíncrono (outbox)",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "u_cli",
+      "to": "u_12",
+      "role": "branch"
+    },
+    {
+      "from": "u_tmr",
+      "to": "u_06",
+      "label": "dispara",
+      "role": "branch"
+    },
+    {
+      "from": "u_05",
+      "to": "u_ext",
+      "label": "«include»",
+      "role": "branch",
+      "variant": "dashed"
+    },
+    {
+      "from": "u_op",
+      "to": "u_11",
+      "role": "branch"
+    },
+    {
+      "from": "u_11",
+      "to": "u_07",
+      "role": "branch"
+    },
+    {
+      "from": "u_07",
+      "to": "u_08",
+      "role": "branch"
+    },
+    {
+      "from": "u_op",
+      "to": "u_10",
+      "label": "solo diseño",
+      "role": "async",
+      "variant": "dashed"
+    },
+    {
+      "from": "u_eval",
+      "to": "u_09",
+      "role": "branch"
+    },
+    {
+      "from": "u_09",
+      "to": "u_sim",
+      "label": "configura",
+      "role": "branch"
+    },
+    {
+      "from": "s_cr",
+      "to": "s_qu",
+      "label": "cotización ok",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "s_qu",
+      "to": "s_pp",
+      "label": "vigente: pago creado",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "s_pp",
+      "to": "s_pa",
+      "label": "APPROVED",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "s_pa",
+      "to": "s_is",
+      "label": "relay (breaker cerrado)",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "s_is",
+      "to": "s_ok",
+      "label": "Emitida",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "s_cr",
+      "to": "s_fa",
+      "label": "cotización falla, cotizador caído o 3 intentos",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "s_qu",
+      "to": "s_fa",
+      "label": "vencida, pasarela caída o 3 intentos",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "s_pp",
+      "to": "s_fa",
+      "label": "REJECTED o 3 intentos",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "s_is",
+      "to": "s_rr",
+      "label": "error de negocio o DLQ",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "s_fa",
+      "to": "s_rr",
+      "label": "pago aprobado",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "s_rr",
+      "to": "s_is",
+      "label": "operador reintenta",
+      "role": "return",
+      "variant": "dashed"
+    },
+    {
+      "from": "s_rr",
+      "to": "s_rf",
+      "label": "operador registra el reverso",
+      "role": "branch"
+    },
+    {
+      "from": "m_order",
+      "to": "m_quote",
+      "label": "markQuoted",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "m_quote",
+      "to": "m_pay",
+      "label": "requestPayment",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "m_pay",
+      "to": "m_wh",
+      "label": "applyPayment",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "m_wh",
+      "to": "m_out",
+      "label": "startIssuing",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "m_out",
+      "to": "m_res",
+      "label": "emisión (ACL)",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "m_order",
+      "to": "m_vo",
+      "label": "plate · documentId",
+      "role": "branch"
+    },
+    {
+      "from": "m_order",
+      "to": "m_st",
+      "label": "usa",
+      "role": "branch"
+    },
+    {
+      "from": "m_order",
+      "to": "m_ev",
+      "label": "cada transición",
+      "role": "async",
+      "variant": "dashed"
+    },
+    {
+      "from": "m_res",
+      "to": "m_ops",
+      "label": "requireRefund",
+      "role": "error",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "5 Casos de uso",
+      "items": [
+        "Terceros simulados sí se construyen; la app del cliente no",
+        "CU-08 pide confirmación y registra quién (ADR-0008)"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "6 Reglas de estado",
+      "items": [
+        "Nunca vuelve atrás: solo REFUND_REQUIRED → ISSUING",
+        "Webhook duplicado no cambia el estado",
+        "Cada transición: ORDER_EVENTS con correlation-id"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "7 Dominio",
+      "items": [
+        "Raíz de agregado: Order",
+        "OrderStatus: 9 estados, de CREATED a REFUNDED"
+      ]
+    }
+  ]
+}

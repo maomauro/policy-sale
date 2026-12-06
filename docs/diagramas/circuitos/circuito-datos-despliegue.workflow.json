@@ -1,0 +1,669 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Datos y despliegue",
+    "parentHref": "index.html",
+    "quality_profile": "standard",
+    "locale": "es",
+    "output": "docs/diagramas/circuitos/circuito-datos-despliegue.html",
+    "feedback_links": false,
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Entrada o consola"
+        },
+        "backend": {
+          "label": "Servicio"
+        },
+        "database": {
+          "label": "Tabla o base"
+        },
+        "security": {
+          "label": "Protección o falla"
+        },
+        "cloud": {
+          "label": "Red o monitoreo"
+        },
+        "external": {
+          "label": "Tercero, persona o solo diseño"
+        }
+      }
+    },
+    "views": [
+      {
+        "id": "v_3",
+        "label": "3 Datos",
+        "focus": [
+          "d_new",
+          "d_quote",
+          "d_pay",
+          "d_wh",
+          "d_paid",
+          "d_issued",
+          "d_pii",
+          "d_events",
+          "d_ops",
+          "d_del",
+          "d_dlq"
+        ]
+      },
+      {
+        "id": "v_4",
+        "label": "4 Local",
+        "focus": [
+          "l_chan",
+          "l_orq",
+          "l_console",
+          "l_eval",
+          "l_pg",
+          "l_sim",
+          "l_iss"
+        ]
+      },
+      {
+        "id": "v_4b",
+        "label": "4b AWS",
+        "focus": [
+          "w_in",
+          "w_alb",
+          "w_nat",
+          "w_3p",
+          "w_console",
+          "w_orq",
+          "w_iss",
+          "w_sec",
+          "w_rds",
+          "w_bak",
+          "w_cw",
+          "w_ops"
+        ]
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "d1",
+      "label": "3 Datos · la compra en Postgres del orquestador"
+    },
+    {
+      "id": "d2",
+      "label": "3 Datos · protección, trazabilidad y operación"
+    },
+    {
+      "id": "d3",
+      "label": "3 Datos · fallas y solo diseño",
+      "variant": "exception"
+    },
+    {
+      "id": "l1",
+      "label": "4 Local · red edge (publicada)"
+    },
+    {
+      "id": "l2",
+      "label": "4 Local · red backend (interna, sin salida a internet)"
+    },
+    {
+      "id": "w1",
+      "label": "4b AWS · entrada y salida pública (us-east-1)"
+    },
+    {
+      "id": "w2",
+      "label": "4b AWS · subred privada de aplicación (us-east-1a y 1b)"
+    },
+    {
+      "id": "w3",
+      "label": "4b AWS · subred privada de datos y servicios regionales"
+    },
+    {
+      "id": "w4",
+      "label": "4b AWS · alarmas",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "d_new",
+    "d_quote",
+    "d_pay",
+    "d_wh",
+    "d_paid",
+    "d_issued"
+  ],
+  "nodes": [
+    {
+      "id": "d_new",
+      "lane": "d1",
+      "col": 0,
+      "type": "database",
+      "label": "1 · IDEMPOTENCY_KEYS + ORDERS",
+      "sublabel": "CREATED · 1 transacción",
+      "explanation": "Modelo de datos (Reglas) y ADR-0006: key (PK), request_hash, order_id, response_snapshot; la clave y la orden CREATED se guardan en la misma transacción, antes de llamar a terceros. ⚠ sin verificar: tiempo de conservación de las claves (Modelo de datos, Pendiente).",
+      "width": 320
+    },
+    {
+      "id": "d_quote",
+      "lane": "d1",
+      "col": 1,
+      "type": "database",
+      "label": "2 · QUOTES",
+      "sublabel": "premium · valid_until",
+      "explanation": "Modelo de datos: order_id, provider_quote_id, premium, currency, valid_until, created_at.",
+      "width": 320
+    },
+    {
+      "id": "d_pay",
+      "lane": "d1",
+      "col": 2,
+      "type": "database",
+      "label": "3 · PAYMENTS",
+      "sublabel": "provider_payment_id único",
+      "explanation": "Modelo de datos: la unicidad la aplica la base (ADR-0006, ADR-0011).",
+      "width": 320
+    },
+    {
+      "id": "d_wh",
+      "lane": "d1",
+      "col": 3,
+      "type": "database",
+      "label": "4 · WEBHOOK_EVENTS",
+      "sublabel": "por order_id · provider_event_id único",
+      "explanation": "Modelo de datos y ADR-0011: se ligan por order_id porque pueden llegar antes de que el pago exista; payment_id es opcional.",
+      "width": 320
+    },
+    {
+      "id": "d_paid",
+      "lane": "d1",
+      "col": 4,
+      "type": "database",
+      "label": "5 · PAID + OUTBOX_MESSAGES",
+      "sublabel": "misma transacción",
+      "explanation": "ADR-0001: cada cambio de estado y su mensaje de outbox, en la misma transacción. El relay lee con FOR UPDATE SKIP LOCKED. ⚠ sin verificar: purga de la outbox (Modelo de datos, Pendiente).",
+      "width": 320
+    },
+    {
+      "id": "d_issued",
+      "lane": "d1",
+      "col": 5,
+      "type": "database",
+      "label": "6 · ORDERS ISSUED",
+      "sublabel": "policy_number · external_ref",
+      "explanation": "Modelo de datos: ORDERS guarda policy_number y external_ref. El servicio de emisión no tiene base de datos propia.",
+      "width": 320
+    },
+    {
+      "id": "d_pii",
+      "lane": "d2",
+      "col": 0,
+      "type": "security",
+      "label": "Placa y documento",
+      "sublabel": "cifrados · hash con clave · máscara",
+      "explanation": "ADR-0007 y Modelo de datos: el hash con clave sirve para buscar y la máscara para mostrar y para logs; customer_ref es el hash con clave del documento.",
+      "width": 320
+    },
+    {
+      "id": "d_events",
+      "lane": "d2",
+      "col": 2,
+      "type": "database",
+      "label": "ORDER_EVENTS",
+      "sublabel": "cada transición · RECONCILIATION_ATTEMPT · correlation_id",
+      "explanation": "Modelo de datos: from_status, to_status, third_party_response y correlation_id; los intentos de reconciliación se cuentan contando estos eventos (ADR-0005).",
+      "width": 320
+    },
+    {
+      "id": "d_ops",
+      "lane": "d2",
+      "col": 5,
+      "type": "frontend",
+      "label": "OPS_ACTIONS",
+      "sublabel": "operator_id de la sesión · OPERATORS.credential_hash",
+      "explanation": "ADR-0008 y Modelo de datos: el operador sale de la sesión autenticada; la credencial se guarda solo como credential_hash.",
+      "width": 320
+    },
+    {
+      "id": "d_del",
+      "lane": "d3",
+      "col": 0,
+      "type": "external",
+      "label": "DELETION_REQUESTS",
+      "sublabel": "solo diseño · no se construye",
+      "explanation": "Modelo de datos y Operación en AWS §4 (CU-10): guarda document_hash, no el documento, para reaplicar el borrado si se restaura un respaldo.",
+      "width": 320
+    },
+    {
+      "id": "d_dlq",
+      "lane": "d3",
+      "col": 4,
+      "type": "security",
+      "label": "DEAD_LETTERS",
+      "sublabel": "outbox_id · reason · failed_at",
+      "width": 320
+    },
+    {
+      "id": "l_chan",
+      "lane": "l1",
+      "col": 0,
+      "type": "frontend",
+      "label": "1 · Canal de venta",
+      "sublabel": "POST /orders · clave de API",
+      "explanation": "Página 4: canal simulado o pruebas. Un solo comando: docker compose up --build.",
+      "width": 320
+    },
+    {
+      "id": "l_orq",
+      "lane": "l1",
+      "col": 1,
+      "type": "backend",
+      "label": "2 · Orquestador :8080",
+      "sublabel": "Go · redes backend y edge",
+      "explanation": "docker-compose.yml: publica 8080 y está en backend y edge. El relay del outbox corre dentro del orquestador.",
+      "width": 320
+    },
+    {
+      "id": "l_console",
+      "lane": "l1",
+      "col": 4,
+      "type": "frontend",
+      "label": "Consola :3000",
+      "sublabel": "Next.js · solo edge",
+      "explanation": "docker-compose.yml: solo edge; habla únicamente con el orquestador.",
+      "width": 320
+    },
+    {
+      "id": "l_eval",
+      "lane": "l1",
+      "col": 5,
+      "type": "external",
+      "label": "Evaluador",
+      "sublabel": "navegador",
+      "width": 320
+    },
+    {
+      "id": "l_pg",
+      "lane": "l2",
+      "col": 1,
+      "type": "database",
+      "label": "3 · Postgres",
+      "sublabel": "solo backend · orden y outbox",
+      "explanation": "Página 4 y ADR-0001: la cola es el outbox en Postgres; sin caché ni Redis por decisión. docker-compose.yml: postgres:17-alpine.",
+      "width": 320
+    },
+    {
+      "id": "l_sim",
+      "lane": "l2",
+      "col": 3,
+      "type": "external",
+      "label": "4 · Simulador :8081",
+      "sublabel": "cotizador, pasarela y emisor legado",
+      "explanation": "docker-compose.yml: un solo binario en backend, publicado solo en 127.0.0.1:8081 para que el evaluador llame POST /chaos.",
+      "width": 320
+    },
+    {
+      "id": "l_iss",
+      "lane": "l2",
+      "col": 2,
+      "type": "backend",
+      "label": "5 · Emisión :8082",
+      "sublabel": "C# · sin puertos publicados",
+      "explanation": "docker-compose.yml: solo backend; solo el orquestador la alcanza (ISSUING_URL).",
+      "width": 320
+    },
+    {
+      "id": "w_in",
+      "lane": "w1",
+      "col": 0,
+      "type": "frontend",
+      "label": "1 · Clientes, operador y pasarela",
+      "sublabel": "HTTPS · webhook firmado",
+      "explanation": "Página 4b: canal de venta y operador entran por HTTPS; la pasarela envía el webhook firmado.",
+      "width": 320
+    },
+    {
+      "id": "w_alb",
+      "lane": "w1",
+      "col": 1,
+      "type": "security",
+      "label": "2 · AWS WAF + ALB",
+      "sublabel": "subredes públicas de dos zonas",
+      "explanation": "Operación en AWS §1: ALB con WAF en subredes públicas de dos zonas; reparte solo entre destinos sanos.",
+      "width": 320
+    },
+    {
+      "id": "w_nat",
+      "lane": "w1",
+      "col": 4,
+      "type": "cloud",
+      "label": "6 · NAT Gateway",
+      "sublabel": "una por zona",
+      "explanation": "Operación en AWS §1: una NAT por zona para que la caída de una zona no deje sin salida a la otra.",
+      "width": 320
+    },
+    {
+      "id": "w_3p",
+      "lane": "w1",
+      "col": 5,
+      "type": "external",
+      "label": "7 · Terceros",
+      "sublabel": "simulados: cotizar, cobrar, emitir",
+      "width": 320
+    },
+    {
+      "id": "w_console",
+      "lane": "w2",
+      "col": 1,
+      "type": "frontend",
+      "label": "Consola",
+      "sublabel": "2 tareas, una por zona",
+      "explanation": "Operación en AWS §1: ECS Fargate, mínimo dos tareas por servicio. ⚠ sin verificar: camino de red entre la consola y el orquestador en AWS (ningún documento lo fija).",
+      "width": 320
+    },
+    {
+      "id": "w_orq",
+      "lane": "w2",
+      "col": 2,
+      "type": "backend",
+      "label": "3 · Orquestador",
+      "sublabel": "2 tareas, una por zona",
+      "explanation": "Operación en AWS §1: no guarda estado en memoria; cualquier réplica atiende.",
+      "width": 320
+    },
+    {
+      "id": "w_iss",
+      "lane": "w2",
+      "col": 3,
+      "type": "backend",
+      "label": "5 · Emisión (privada)",
+      "sublabel": "2 tareas · solo el orquestador",
+      "explanation": "Operación en AWS §1 y página 4b: sin ruta desde internet; el emisor legado se alcanza por la NAT.",
+      "width": 320
+    },
+    {
+      "id": "w_sec",
+      "lane": "w3",
+      "col": 1,
+      "type": "security",
+      "label": "Secrets Manager y KMS",
+      "sublabel": "secretos y llaves de cifrado",
+      "explanation": "Secretos y configuración: secretos en Secrets Manager; llave de cifrado de campo en KMS; rotación anual de la llave.",
+      "width": 320
+    },
+    {
+      "id": "w_rds",
+      "lane": "w3",
+      "col": 2,
+      "type": "database",
+      "label": "4 · RDS PostgreSQL Multi-AZ",
+      "sublabel": "primaria y réplica síncrona · conmutación automática",
+      "explanation": "Operación en AWS §1: cifrado con KMS; la interrupción breve de escrituras durante la conmutación la absorben el outbox y los reintentos.",
+      "width": 320
+    },
+    {
+      "id": "w_bak",
+      "lane": "w3",
+      "col": 3,
+      "type": "database",
+      "label": "Respaldos de RDS",
+      "sublabel": "7 días · punto en el tiempo",
+      "width": 320
+    },
+    {
+      "id": "w_cw",
+      "lane": "w4",
+      "col": 2,
+      "type": "cloud",
+      "label": "CloudWatch",
+      "sublabel": "alarmas de ALB y RDS",
+      "explanation": "Operación en AWS §2: umbrales propuestos; las métricas de ORDER_EVENTS y del outbox se publican de forma aún por definir.",
+      "width": 320
+    },
+    {
+      "id": "w_ops",
+      "lane": "w4",
+      "col": 3,
+      "type": "external",
+      "label": "Responsable de operación",
+      "sublabel": "correo por SNS",
+      "explanation": "Operación en AWS §2: un solo tema de SNS; la severidad va en el asunto.",
+      "width": 320
+    }
+  ],
+  "edges": [
+    {
+      "from": "d_new",
+      "to": "d_quote",
+      "label": "cotiza",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_quote",
+      "to": "d_pay",
+      "label": "crea el pago",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_pay",
+      "to": "d_wh",
+      "label": "aviso",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_wh",
+      "to": "d_paid",
+      "label": "aprobado",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_paid",
+      "to": "d_issued",
+      "label": "relay y emisión",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "d_new",
+      "to": "d_pii",
+      "label": "protege",
+      "role": "branch"
+    },
+    {
+      "from": "d_new",
+      "to": "d_events",
+      "label": "registra cada transición",
+      "role": "async",
+      "variant": "dashed"
+    },
+    {
+      "from": "d_paid",
+      "to": "d_dlq",
+      "label": "reintentos agotados",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "d_dlq",
+      "to": "d_ops",
+      "label": "REFUND_REQUIRED",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "from": "d_pii",
+      "to": "d_del",
+      "label": "habeas data",
+      "role": "async",
+      "variant": "dashed"
+    },
+    {
+      "from": "l_chan",
+      "to": "l_orq",
+      "label": "POST /orders",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "l_orq",
+      "to": "l_pg",
+      "label": "SQL",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "l_orq",
+      "to": "l_sim",
+      "label": "cotizar y pagar",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "l_sim",
+      "to": "l_orq",
+      "label": "webhook",
+      "role": "return",
+      "variant": "dashed"
+    },
+    {
+      "from": "l_orq",
+      "to": "l_iss",
+      "label": "emitir",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "l_iss",
+      "to": "l_sim",
+      "label": "contrato legado",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "l_eval",
+      "to": "l_console",
+      "label": "HTTP",
+      "role": "branch"
+    },
+    {
+      "from": "l_console",
+      "to": "l_orq",
+      "label": "API + SSE",
+      "role": "branch"
+    },
+    {
+      "from": "w_in",
+      "to": "w_alb",
+      "label": "HTTPS",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "w_alb",
+      "to": "w_orq",
+      "label": "POST /orders · webhook",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "w_orq",
+      "to": "w_rds",
+      "label": "SQL",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "w_orq",
+      "to": "w_iss",
+      "label": "emitir",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "w_iss",
+      "to": "w_nat",
+      "label": "emisor legado",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "w_nat",
+      "to": "w_3p",
+      "label": "salida",
+      "role": "main",
+      "variant": "emphasis"
+    },
+    {
+      "from": "w_orq",
+      "to": "w_nat",
+      "label": "cotizar y cobrar",
+      "role": "branch"
+    },
+    {
+      "from": "w_alb",
+      "to": "w_console",
+      "label": "operador",
+      "role": "branch"
+    },
+    {
+      "from": "w_console",
+      "to": "w_orq",
+      "label": "API + SSE",
+      "role": "branch"
+    },
+    {
+      "from": "w_orq",
+      "to": "w_sec",
+      "label": "secretos",
+      "role": "async",
+      "variant": "dashed"
+    },
+    {
+      "from": "w_rds",
+      "to": "w_bak",
+      "label": "respaldo",
+      "role": "async",
+      "variant": "dashed"
+    },
+    {
+      "from": "w_rds",
+      "to": "w_cw",
+      "label": "métricas",
+      "role": "async",
+      "variant": "dashed"
+    },
+    {
+      "from": "w_cw",
+      "to": "w_ops",
+      "label": "alarma por SNS",
+      "role": "error",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "3 Datos (Modelo de datos)",
+      "items": [
+        "El servicio de emisión no tiene base de datos propia",
+        "Unicidad en la base: key, provider_payment_id, provider_event_id"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "4 Local (docker-compose.yml)",
+      "items": [
+        "Cola = outbox en Postgres; relay dentro del orquestador",
+        "Sin caché ni Redis (ADR-0001)"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "4b AWS (Operación en AWS)",
+      "items": [
+        "ECS Fargate, mínimo 2 tareas por servicio en 2 zonas",
+        "Nada desplegado: es diseño"
+      ]
+    }
+  ]
+}
