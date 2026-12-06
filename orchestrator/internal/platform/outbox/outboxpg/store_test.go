@@ -2,65 +2,17 @@ package outboxpg
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"io"
 	"log/slog"
-	"os"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/maomauro/policy-sale/orchestrator/internal/platform/database"
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/outbox"
-	"github.com/maomauro/policy-sale/orchestrator/migrations"
+	"github.com/maomauro/policy-sale/orchestrator/internal/platform/testdb"
 )
-
-// Estas pruebas necesitan TEST_DATABASE_URL (una base PostgreSQL desechable).
-// Cada una trabaja en un esquema propio que se borra al terminar.
-func newPool(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("TEST_DATABASE_URL no definida")
-	}
-	ctx := context.Background()
-
-	suffix := make([]byte, 4)
-	_, _ = rand.Read(suffix)
-	schema := "test_" + hex.EncodeToString(suffix)
-
-	admin, err := pgxpool.New(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = admin.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
-		admin.Close()
-	})
-
-	cfg, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
-
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	if _, err := database.Migrate(ctx, pool, migrations.FS, log); err != nil {
-		t.Fatal(err)
-	}
-	return pool
-}
 
 // enqueue crea una orden y un mensaje de outbox con el estado y la hora dados.
 func enqueue(t *testing.T, pool *pgxpool.Pool, status string, nextAt time.Time, lockedUntil *time.Time) string {
@@ -101,7 +53,7 @@ func load(t *testing.T, pool *pgxpool.Pool, id string) row {
 }
 
 func TestClaim_ReclamaLosPendientesQueYaLlegaronYSumaUnIntento(t *testing.T) {
-	pool := newPool(t)
+	pool := testdb.Pool(t)
 	store := New(pool)
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	due := enqueue(t, pool, "PENDING", now.Add(-time.Second), nil)
@@ -128,7 +80,7 @@ func TestClaim_ReclamaLosPendientesQueYaLlegaronYSumaUnIntento(t *testing.T) {
 }
 
 func TestClaim_UnMensajeReclamadoNoSeReclamaMientrasDuraSuPlazo(t *testing.T) {
-	pool := newPool(t)
+	pool := testdb.Pool(t)
 	store := New(pool)
 	now := time.Now().UTC()
 	enqueue(t, pool, "PENDING", now.Add(-time.Second), nil)
@@ -142,7 +94,7 @@ func TestClaim_UnMensajeReclamadoNoSeReclamaMientrasDuraSuPlazo(t *testing.T) {
 }
 
 func TestClaim_SeRetomaUnMensajeCuyoRelaySeCayo(t *testing.T) {
-	pool := newPool(t)
+	pool := testdb.Pool(t)
 	store := New(pool)
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	expired := now.Add(-time.Second)
@@ -163,7 +115,7 @@ func TestClaim_SeRetomaUnMensajeCuyoRelaySeCayo(t *testing.T) {
 }
 
 func TestRC12_DosRelaysNoReclamanElMismoMensaje(t *testing.T) {
-	pool := newPool(t)
+	pool := testdb.Pool(t)
 	store := New(pool)
 	now := time.Now().UTC()
 	const total = 60
@@ -210,7 +162,7 @@ func TestRC12_DosRelaysNoReclamanElMismoMensaje(t *testing.T) {
 }
 
 func TestRetry_ProgramaLaHoraYConservaElIntento(t *testing.T) {
-	pool := newPool(t)
+	pool := testdb.Pool(t)
 	store := New(pool)
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	id := enqueue(t, pool, "PENDING", now.Add(-time.Second), nil)
@@ -233,7 +185,7 @@ func TestRetry_ProgramaLaHoraYConservaElIntento(t *testing.T) {
 }
 
 func TestDefer_DevuelveElIntentoYNuncaBajaDeCero(t *testing.T) {
-	pool := newPool(t)
+	pool := testdb.Pool(t)
 	store := New(pool)
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	id := enqueue(t, pool, "PENDING", now.Add(-time.Second), nil)
@@ -255,7 +207,7 @@ func TestDefer_DevuelveElIntentoYNuncaBajaDeCero(t *testing.T) {
 }
 
 func TestRetry_NoPisaAUnMensajeQueYaNoEstaEnCurso(t *testing.T) {
-	pool := newPool(t)
+	pool := testdb.Pool(t)
 	store := New(pool)
 	now := time.Now().UTC()
 	id := enqueue(t, pool, "DONE", now, nil)
@@ -269,7 +221,7 @@ func TestRetry_NoPisaAUnMensajeQueYaNoEstaEnCurso(t *testing.T) {
 }
 
 func TestRelay_ConPostgresUnReintentoQuedaProgramadoYSeRetomaAlLlegarSuHora(t *testing.T) {
-	pool := newPool(t)
+	pool := testdb.Pool(t)
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	id := enqueue(t, pool, "PENDING", now.Add(-time.Second), nil)
 
@@ -300,7 +252,7 @@ func TestRelay_ConPostgresUnReintentoQuedaProgramadoYSeRetomaAlLlegarSuHora(t *t
 }
 
 func TestRC12_UnRelayRezagadoNoDevuelveALaColaUnMensajeQueOtroTieneReclamado(t *testing.T) {
-	pool := newPool(t)
+	pool := testdb.Pool(t)
 	store := New(pool)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Millisecond)

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/maomauro/policy-sale/orchestrator/internal/operations/application"
+
+	"github.com/maomauro/policy-sale/orchestrator/internal/platform/testdb"
 )
 
 type fakePublisher struct {
@@ -44,7 +46,7 @@ func next(t *testing.T, f *fakePublisher, orderID string) application.OrderChang
 }
 
 func TestListener_AvisaCadaCambioConfirmadoYNingunoRevertido(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	pub := newFakePublisher()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
