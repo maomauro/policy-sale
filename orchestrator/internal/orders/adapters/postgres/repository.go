@@ -150,6 +150,22 @@ func (r *Repository) Get(ctx context.Context, id string) (domain.Order, error) {
 	return order, nil
 }
 
+// LatestQuote implementa application.Repository.
+func (r *Repository) LatestQuote(ctx context.Context, orderID string) (application.QuoteRecord, error) {
+	var q application.QuoteRecord
+	err := r.pool.QueryRow(ctx,
+		`SELECT provider_quote_id, premium::text, currency, valid_until
+		   FROM quotes WHERE order_id = $1 ORDER BY created_at DESC, id LIMIT 1`, orderID).
+		Scan(&q.ProviderQuoteID, &q.Premium, &q.Currency, &q.ValidUntil)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+			return application.QuoteRecord{}, application.ErrNotFound
+		}
+		return application.QuoteRecord{}, fmt.Errorf("orders: leer la cotización: %w", err)
+	}
+	return q, nil
+}
+
 // Transition implementa application.Repository.
 func (r *Repository) Transition(ctx context.Context, current domain.Order, change application.Change) (domain.Order, error) {
 	tx, err := r.pool.Begin(ctx)

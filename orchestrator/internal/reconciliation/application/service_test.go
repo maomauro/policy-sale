@@ -115,8 +115,31 @@ func candidate(status domain.Status, attempt int) Candidate {
 	return Candidate{OrderID: "o-1", Status: status, CorrelationID: "corr-1", Attempt: attempt, AttemptID: "a-1"}
 }
 
+// fakeResumer simula el servicio de órdenes: devuelve la orden en el estado `to` (o la misma si to
+// está vacío) y cuenta las llamadas.
+type fakeResumer struct {
+	to    domain.Status
+	err   error
+	calls int
+}
+
+func (f *fakeResumer) Resume(_ context.Context, order domain.Order) (domain.Order, error) {
+	f.calls++
+	if f.err != nil {
+		return order, f.err
+	}
+	if f.to != "" {
+		order.Status = f.to
+	}
+	return order, nil
+}
+
 func newSvc(store *fakeStore, orders *fakeOrders, psp *fakeLookup) *Service {
-	svc := NewService(store, orders, psp, Config{}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	return newSvcResume(store, orders, psp, &fakeResumer{})
+}
+
+func newSvcResume(store *fakeStore, orders *fakeOrders, psp *fakeLookup, resume *fakeResumer) *Service {
+	svc := NewService(store, orders, psp, resume, Config{}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 	svc.now = func() time.Time { return time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC) }
 	return svc
 }
@@ -132,7 +155,8 @@ func TestRunOnce_ReclamaConLosParametrosDeLaADR(t *testing.T) {
 	if a.stuckAfter != 30*time.Minute || a.limit != 50 || a.minGap != 150*time.Second {
 		t.Fatalf("parámetros = %+v", a)
 	}
-	if len(a.statuses) != 2 || a.statuses[0] != domain.StatusPaymentPending || a.statuses[1] != domain.StatusIssuing {
+	want := []domain.Status{domain.StatusCreated, domain.StatusQuoted, domain.StatusPaymentPending, domain.StatusIssuing}
+	if len(a.statuses) != len(want) || a.statuses[0] != want[0] || a.statuses[1] != want[1] || a.statuses[2] != want[2] || a.statuses[3] != want[3] {
 		t.Fatalf("estados = %v", a.statuses)
 	}
 }
@@ -306,5 +330,110 @@ func TestIssuing_ErrorDeBaseNoAnotaNada(t *testing.T) {
 	}
 	if len(store.records) != 0 {
 		t.Fatalf("anotado = %v", store.records)
+	}
+}
+
+// --- CREATED y QUOTED: se retoman con el servicio de órdenes ---
+
+func stuckOrder(status domain.Status) domain.Order {
+	return domain.Order{ID: "o-1", Status: status, CorrelationID: "corr-1", Version: 2}
+}
+
+func TestResume_RetomaLasOrdenesEnCreatedYQuoted(t *testing.T) {
+	for _, status := range []domain.Status{domain.StatusCreated, domain.StatusQuoted} {
+		store := &fakeStore{candidates: []Candidate{candidate(status, 1)}}
+		orders := &fakeOrders{order: stuckOrder(status)}
+		resume := &fakeResumer{to: domain.StatusPaymentPending}
+		psp := &fakeLookup{}
+		if _, err := newSvcResume(store, orders, psp, resume).RunOnce(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if resume.calls != 1 || psp.calls != 0 || len(orders.transitions) != 0 {
+			t.Fatalf("%s: retomadas=%d consultas a la pasarela=%d transiciones=%d", status, resume.calls, psp.calls, len(orders.transitions))
+		}
+		got := store.records["a-1"]
+		if got["result"] != "RESUMED" || got["to"] != "PAYMENT_PENDING" {
+			t.Fatalf("%s: anotado = %v", status, got)
+		}
+	}
+}
+
+func TestResume_SiLaOrdenSeFallaSeAnotaYNoCuentaComoAgotada(t *testing.T) {
+	store := &fakeStore{candidates: []Candidate{candidate(domain.StatusQuoted, 1)}}
+	orders := &fakeOrders{order: stuckOrder(domain.StatusQuoted)}
+	resume := &fakeResumer{to: domain.StatusFailed}
+	if _, err := newSvcResume(store, orders, &fakeLookup{}, resume).RunOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.records["a-1"]; got["result"] != "RESUMED" || got["to"] != "FAILED" || len(orders.transitions) != 0 {
+		t.Fatalf("anotado = %v transiciones=%d", got, len(orders.transitions))
+	}
+}
+
+func TestResume_SinAvanzarCuentaElIntentoYAlTercerosPasaAFailed(t *testing.T) {
+	for _, status := range []domain.Status{domain.StatusCreated, domain.StatusQuoted} {
+		for attempt := 1; attempt <= 3; attempt++ {
+			store := &fakeStore{candidates: []Candidate{candidate(status, attempt)}}
+			orders := &fakeOrders{order: stuckOrder(status)}
+			if _, err := newSvcResume(store, orders, &fakeLookup{}, &fakeResumer{}).RunOnce(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if got := store.records["a-1"]["result"]; got != "NOT_RESOLVED" {
+				t.Fatalf("%s intento %d: anotado = %v", status, attempt, got)
+			}
+			if attempt < 3 {
+				if len(orders.transitions) != 0 {
+					t.Fatalf("%s intento %d: no debe fallar todavía", status, attempt)
+				}
+				continue
+			}
+			if len(orders.transitions) != 1 || orders.transitions[0].To != domain.StatusFailed {
+				t.Fatalf("%s: al tercer intento debe pasar a FAILED: %+v", status, orders.transitions)
+			}
+			var body map[string]any
+			_ = json.Unmarshal(orders.transitions[0].ThirdPartyResponse, &body)
+			if body["code"] != CodeReconciliationExhausted || body["attempts"] != float64(3) {
+				t.Fatalf("%s: motivo = %v", status, body)
+			}
+			if orders.pendingRuns != 1 {
+				t.Fatalf("%s: tras FAILED deben aplicarse los avisos pendientes (RC-14): %d", status, orders.pendingRuns)
+			}
+		}
+	}
+}
+
+func TestResume_BreakerAbiertoNoGastaElIntentoNiFallaLaOrden(t *testing.T) {
+	store := &fakeStore{candidates: []Candidate{candidate(domain.StatusCreated, 3)}}
+	orders := &fakeOrders{order: stuckOrder(domain.StatusCreated)}
+	resume := &fakeResumer{err: ordersapp.ErrDeferred}
+	if _, err := newSvcResume(store, orders, &fakeLookup{}, resume).RunOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.released) != 1 || store.released[0] != "a-1" || len(store.records) != 0 || len(orders.transitions) != 0 {
+		t.Fatalf("liberados=%v anotados=%v transiciones=%d", store.released, store.records, len(orders.transitions))
+	}
+}
+
+func TestResume_LaOrdenYaCambioNoSeRetoma(t *testing.T) {
+	store := &fakeStore{candidates: []Candidate{candidate(domain.StatusCreated, 1)}}
+	orders := &fakeOrders{order: stuckOrder(domain.StatusQuoted)}
+	resume := &fakeResumer{}
+	if _, err := newSvcResume(store, orders, &fakeLookup{}, resume).RunOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if resume.calls != 0 || store.records["a-1"]["result"] != "STATE_CHANGED" {
+		t.Fatalf("retomadas=%d anotado=%v", resume.calls, store.records["a-1"])
+	}
+}
+
+func TestResume_ErrorInesperadoNoAnotaNada(t *testing.T) {
+	store := &fakeStore{candidates: []Candidate{candidate(domain.StatusCreated, 3)}}
+	orders := &fakeOrders{order: stuckOrder(domain.StatusCreated)}
+	resume := &fakeResumer{err: errors.New("boom")}
+	if _, err := newSvcResume(store, orders, &fakeLookup{}, resume).RunOnce(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.records) != 0 || len(store.released) != 0 || len(orders.transitions) != 0 {
+		t.Fatalf("anotados=%v liberados=%v", store.records, store.released)
 	}
 }

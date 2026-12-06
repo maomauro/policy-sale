@@ -397,3 +397,34 @@ func TestTransition_CotizacionOPagoEnElEstadoEquivocado(t *testing.T) {
 		t.Fatalf("se esperaba ErrInvalidChange, llegó %v", err)
 	}
 }
+
+func TestRC18_LatestQuoteDevuelveLaCotizacionMasReciente(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	ctx := context.Background()
+	order, _, err := repo.CreateWithKey(ctx, sampleOrder(), "k-latest-quote", "h-latest-quote")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := repo.LatestQuote(ctx, order.ID); !errors.Is(err, application.ErrNotFound) {
+		t.Fatalf("una orden sin cotización devuelve ErrNotFound, no %v", err)
+	}
+
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO quotes (order_id, provider_quote_id, premium, currency, valid_until, created_at) VALUES
+		 ($1, 'q-vieja', 100, 'COP', now() + interval '1 hour', now() - interval '2 hours'),
+		 ($1, 'q-nueva', 200.5, 'COP', now() + interval '1 hour', now())`, order.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := repo.LatestQuote(ctx, order.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ProviderQuoteID != "q-nueva" || got.Premium != "200.50" || got.Currency != "COP" || !got.ValidUntil.After(time.Now()) {
+		t.Fatalf("cotización = %+v", got)
+	}
+
+	if _, err := repo.LatestQuote(ctx, "no-es-un-uuid"); !errors.Is(err, application.ErrNotFound) {
+		t.Fatalf("un id que no es uuid devuelve ErrNotFound, no %v", err)
+	}
+}

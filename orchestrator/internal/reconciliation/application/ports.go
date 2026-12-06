@@ -75,3 +75,10 @@ type Orders interface {
 	RegisterPaymentEvent(ctx context.Context, ev paymentsapp.Event, correlationID string) (paymentsapp.EventResult, error)
 	ApplyPendingPaymentEvents(ctx context.Context, orderID, correlationID string) (ordersapp.PendingResult, error)
 }
+
+// Resumer retoma las órdenes que se quedaron en CREATED o QUOTED (lo implementa el servicio de
+// órdenes, para que haya un solo camino de cotizar y cobrar). Devuelve la orden como quedó, y
+// ordersapp.ErrDeferred si no pudo avanzar porque un tercero tiene el breaker abierto.
+type Resumer interface {
+	Resume(ctx context.Context, order domain.Order) (domain.Order, error)
+}

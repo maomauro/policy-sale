@@ -123,7 +123,7 @@ func run(log *slog.Logger) error {
 	// Reconciliación de órdenes atascadas (ADR-0005, ADR-0011): cada ReconciliationInterval busca las
 	// órdenes sin cambio de estado desde hace más de ReconciliationStuckAfter y comprueba con el
 	// tercero qué pasó. Varias instancias pueden correrla a la vez: el reclamo usa SKIP LOCKED.
-	reconciler := reconciliationapp.NewService(reconciliationpg.New(pool), repo, pspLookup, reconciliationapp.Config{
+	reconciler := reconciliationapp.NewService(reconciliationpg.New(pool), repo, pspLookup, orders, reconciliationapp.Config{
 		Interval: cfg.ReconciliationInterval, StuckAfter: cfg.ReconciliationStuckAfter,
 	}, log)
 	reconcileCtx, stopReconcile := context.WithCancel(ctx)

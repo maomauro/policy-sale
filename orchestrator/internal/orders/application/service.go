@@ -59,7 +59,36 @@ func (s *Service) Create(ctx context.Context, in NewOrder, key, requestHash stri
 	return s.advance(ctx, order), nil
 }
 
+// ErrDeferred lo devuelve Resume cuando no pudo avanzar la orden porque el breaker de un
+// tercero está abierto: no se llamó a nadie, así que no cuenta como intento y se retoma luego.
+var ErrDeferred = errors.New("orders: tercero no disponible, se retoma más tarde")
+
+// Resume retoma una orden que quedó en CREATED o QUOTED (la reconciliación, CU-06): desde
+// CREATED repite todo el camino de Create (cotizar, crear el pago, aplicar avisos pendientes);
+// desde QUOTED usa la cotización guardada: si ya venció la orden pasa a FAILED, y si no, crea
+// el pago. Crear el pago es idempotente por orderId, así que repetirlo no cobra dos veces.
+// Devuelve la orden como quedó; si no avanzó, el mismo estado. Con un breaker abierto
+// no llama a nadie ni falla la orden: devuelve ErrDeferred. En otros estados no hace nada.
+func (s *Service) Resume(ctx context.Context, order domain.Order) (domain.Order, error) {
+	switch order.Status {
+	case domain.StatusCreated:
+		return s.run(ctx, order, true)
+	case domain.StatusQuoted:
+		return s.resumeQuoted(ctx, order)
+	default:
+		return order, nil
+	}
+}
+
 func (s *Service) advance(ctx context.Context, order domain.Order) domain.Order {
+	next, _ := s.run(ctx, order, false)
+	return next
+}
+
+// run lleva una orden CREATED lo más lejos que pueda. Con resuming (la reconciliación) un
+// breaker abierto no falla la orden: devuelve ErrDeferred; en Create falla de inmediato
+// porque quien la pidió no tiene por qué esperar.
+func (s *Service) run(ctx context.Context, order domain.Order, resuming bool) (domain.Order, error) {
 	// Solo las llamadas a terceros usan el tope y la cancelación del cliente. Guardar
 	// lo que ya se sabe no depende de ellos: si el cliente corta la conexión después
 	// de que la pasarela creó el pago, el pago igual se registra.
@@ -85,20 +114,27 @@ func (s *Service) advance(ctx context.Context, order domain.Order) domain.Order 
 	if err != nil {
 		if limited.Err() != nil {
 			s.log.Warn("tope de tiempo agotado al cotizar", "orderId", order.ID, "attempts", attempts, "correlationId", corr)
-			return order
+			return order, nil
 		}
 		code, made := CodeQuoterUnavailable, attempts
 		switch {
 		case errors.Is(err, quotingapp.ErrRejected):
 			code = CodeQuoterRejected
 		case errors.Is(err, quotingapp.ErrCircuitOpen):
+			if resuming {
+				return order, ErrDeferred
+			}
 			// El breaker cortó la llamada: no hay nada que esperar ni reintentar.
 			code, made = CodeQuoterCircuitOpen, attempts-1
+		case resuming:
+			// La reconciliación cuenta los intentos: tres seguidos sin respuesta la fallan.
+			s.log.Warn("el cotizador no respondió al retomar la orden", "orderId", order.ID, "attempts", attempts, "correlationId", corr)
+			return order, nil
 		}
-		return s.fail(ctx, order, code, made, err)
+		return s.fail(ctx, order, code, made, err), nil
 	}
 	if !quote.ValidUntil.After(s.now()) {
-		return s.fail(ctx, order, CodeQuoteExpired, attempts, nil)
+		return s.fail(ctx, order, CodeQuoteExpired, attempts, nil), nil
 	}
 
 	quoted, err := s.repo.Transition(ctx, order, Change{
@@ -110,46 +146,76 @@ func (s *Service) advance(ctx context.Context, order domain.Order) domain.Order 
 	})
 	if err != nil {
 		s.log.Error("no se pudo guardar la cotización", "orderId", order.ID, "error", err, "correlationId", corr)
-		return order
+		return order, nil
 	}
+	return s.pay(limited, ctx, quoted, quote.Premium, quote.Currency, resuming)
+}
 
-	// 2. Crear el pago. No hay ninguna transacción abierta sobre la orden mientras
-	// se espera a la pasarela, que puede tardar hasta que se agote el tope.
+// resumeQuoted retoma una orden QUOTED con su cotización guardada.
+func (s *Service) resumeQuoted(ctx context.Context, order domain.Order) (domain.Order, error) {
+	quote, err := s.repo.LatestQuote(ctx, order.ID)
+	if err != nil {
+		// Sin cotización no hay con qué cobrar: se deja como está y los intentos de la
+		// reconciliación la llevan a FAILED si no se arregla.
+		s.log.Error("no se pudo leer la cotización de la orden", "orderId", order.ID, "error", err, "correlationId", order.CorrelationID)
+		return order, nil
+	}
+	if !quote.ValidUntil.After(s.now()) {
+		// Si la pasarela alcanzó a crear el pago y a avisar, el aviso quedó pendiente y fail lo aplica.
+		return s.fail(context.WithoutCancel(ctx), order, CodeQuoteExpired, 0, nil), nil
+	}
+	limited, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+	return s.pay(limited, context.WithoutCancel(ctx), order, quote.Premium, quote.Currency, true)
+}
+
+// pay crea el pago de una orden QUOTED y la pasa a PAYMENT_PENDING. limited gobierna la
+// espera a la pasarela; ctx, lo que se guarda. No hay ninguna transacción abierta sobre la
+// orden mientras se espera a la pasarela, que puede tardar hasta que se agote el tope.
+func (s *Service) pay(limited, ctx context.Context, quoted domain.Order, premium, currency string, resuming bool) (domain.Order, error) {
+	corr := quoted.CorrelationID
 	payment, err := s.psp.CreatePayment(limited, paymentsapp.Request{
-		OrderID: quoted.ID, Amount: quote.Premium, Currency: quote.Currency, CorrelationID: corr,
+		OrderID: quoted.ID, Amount: premium, Currency: currency, CorrelationID: corr,
 	})
 	if err != nil {
 		switch {
 		case limited.Err() != nil || errors.Is(err, paymentsapp.ErrUnknownOutcome):
 			// No se sabe si el pago existe. Crearlo es idempotente por orderId, así que
 			// la reconciliación lo consulta o lo reintenta sin riesgo de duplicarlo.
-			s.log.Warn("resultado desconocido al crear el pago", "orderId", order.ID, "correlationId", corr)
-			return quoted
+			s.log.Warn("resultado desconocido al crear el pago", "orderId", quoted.ID, "correlationId", corr)
+			return quoted, nil
 		case errors.Is(err, paymentsapp.ErrRejected):
-			return s.fail(ctx, quoted, CodePSPRejected, 1, err)
+			return s.fail(ctx, quoted, CodePSPRejected, 1, err), nil
 		case errors.Is(err, paymentsapp.ErrCircuitOpen):
+			if resuming {
+				return quoted, ErrDeferred
+			}
 			// No se llamó a la pasarela: se sabe que no hay pago, y no hay por qué esperar.
-			return s.fail(ctx, quoted, CodePSPCircuitOpen, 0, err)
+			return s.fail(ctx, quoted, CodePSPCircuitOpen, 0, err), nil
+		case resuming:
+			// La reconciliación cuenta los intentos: tres seguidos sin respuesta la fallan.
+			s.log.Warn("la pasarela no respondió al retomar la orden", "orderId", quoted.ID, "correlationId", corr)
+			return quoted, nil
 		default:
-			return s.fail(ctx, quoted, CodePSPUnavailable, 1, err)
+			return s.fail(ctx, quoted, CodePSPUnavailable, 1, err), nil
 		}
 	}
 
 	pending, err := s.repo.Transition(ctx, quoted, Change{
 		To: domain.StatusPaymentPending, CorrelationID: corr, ThirdPartyResponse: payment.Raw,
 		Payment: &PaymentRecord{
-			ProviderPaymentID: payment.ProviderPaymentID, Amount: quote.Premium, Currency: quote.Currency,
+			ProviderPaymentID: payment.ProviderPaymentID, Amount: premium, Currency: currency,
 		},
 	})
 	if err != nil {
 		// El pago ya existe en la pasarela; la reconciliación lo encuentra por orderId.
-		s.log.Error("no se pudo guardar el pago", "orderId", order.ID, "error", err, "correlationId", corr)
-		return quoted
+		s.log.Error("no se pudo guardar el pago", "orderId", quoted.ID, "error", err, "correlationId", corr)
+		return quoted, nil
 	}
 
-	// 3. La pasarela pudo avisar antes de que se guardara el pago (webhook adelantado):
+	// La pasarela pudo avisar antes de que se guardara el pago (webhook adelantado):
 	// ese aviso quedó pendiente y se aplica ahora, sin esperar a la reconciliación.
-	return s.applyPending(ctx, pending)
+	return s.applyPending(ctx, pending), nil
 }
 
 // applyPending aplica los avisos de pago que esperaban a esta orden. Si no puede,
