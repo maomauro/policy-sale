@@ -104,3 +104,26 @@ func PostJSON(ctx context.Context, hc *http.Client, url, correlationID string, i
 	}
 	return resp.StatusCode, body, nil
 }
+
+// Get hace una solicitud GET a url con el correlation-id y devuelve el código HTTP y el
+// cuerpo de la respuesta. Igual que PostJSON, un código 4xx o 5xx no es error aquí.
+func Get(ctx context.Context, hc *http.Client, url, correlationID string) (int, []byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return 0, nil, fmt.Errorf("httpx: crear la solicitud: %w", err)
+	}
+	req.Header.Set("Accept", "application/json")
+	if correlationID != "" {
+		req.Header.Set("X-Correlation-Id", correlationID)
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	if err != nil {
+		return 0, nil, err
+	}
+	return resp.StatusCode, body, nil
+}

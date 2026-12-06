@@ -50,3 +50,42 @@ func (g *Guarded) CreatePayment(ctx context.Context, req Request) (Payment, erro
 	}
 	return payment, err
 }
+
+// GuardedLookup envuelve a un Lookup con el circuit breaker de la pasarela. Comparte el breaker
+// con Guarded: crear pagos y consultarlos hablan con el mismo tercero (ADR-0005).
+type GuardedLookup struct {
+	inner   Lookup
+	breaker *resilience.Breaker
+}
+
+var _ Lookup = (*GuardedLookup)(nil)
+
+// GuardLookup crea el Lookup protegido.
+func GuardLookup(inner Lookup, breaker *resilience.Breaker) *GuardedLookup {
+	return &GuardedLookup{inner: inner, breaker: breaker}
+}
+
+// GetPayment implementa Lookup. Un pago que no existe (404) muestra que la pasarela contestó,
+// así que cuenta como éxito para el breaker.
+func (g *GuardedLookup) GetPayment(ctx context.Context, orderID, correlationID string) (Payment, error) {
+	if _, err := g.breaker.Allow(); err != nil {
+		return Payment{}, ErrCircuitOpen
+	}
+	counted := false
+	defer func() {
+		if !counted {
+			g.breaker.Release()
+		}
+	}()
+	payment, err := g.inner.GetPayment(ctx, orderID, correlationID)
+	switch {
+	case err == nil || errors.Is(err, ErrPaymentNotFound) || errors.Is(err, ErrRejected):
+		g.breaker.Success()
+		counted = true
+	case ctx.Err() != nil:
+	default:
+		g.breaker.Failure()
+		counted = true
+	}
+	return payment, err
+}

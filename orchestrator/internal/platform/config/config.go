@@ -15,7 +15,10 @@ const (
 	defaultIssuingURL     = "http://issuing-service:8082"
 	defaultRequestTimeout = 8 * time.Second
 	defaultSessionTTL     = time.Hour
-	minSessionSecretLen   = 32
+
+	defaultReconciliationInterval   = 5 * time.Minute
+	defaultReconciliationStuckAfter = 30 * time.Minute
+	minSessionSecretLen             = 32
 )
 
 // Config reúne la configuración del orquestador.
@@ -45,6 +48,12 @@ type Config struct {
 	// RequestTimeout es el tope total de POST /orders para cotizar y crear el pago.
 	RequestTimeout time.Duration
 
+	// ReconciliationInterval es cada cuánto corre la reconciliación de órdenes atascadas y
+	// ReconciliationStuckAfter cuánto lleva una orden sin cambiar de estado para considerarla atascada
+	// (ADR-0005: 5 min y 30 min; valores iniciales, sin medir).
+	ReconciliationInterval   time.Duration
+	ReconciliationStuckAfter time.Duration
+
 	// ConsoleSessionSecret firma el token de sesión del operador (ADR-0008); ConsoleSessionTTL es
 	// lo que dura cada token.
 	ConsoleSessionSecret string
@@ -68,6 +77,9 @@ func Load() (Config, error) {
 		HTTPAddr:       os.Getenv("HTTP_ADDR"),
 		ChannelAPIKey:  os.Getenv("CHANNEL_API_KEY"),
 		RequestTimeout: defaultRequestTimeout,
+
+		ReconciliationInterval:   defaultReconciliationInterval,
+		ReconciliationStuckAfter: defaultReconciliationStuckAfter,
 
 		WebhookSecretCurrent:  os.Getenv("WEBHOOK_SECRET_CURRENT"),
 		WebhookSecretPrevious: os.Getenv("WEBHOOK_SECRET_PREVIOUS"),
@@ -114,6 +126,20 @@ func Load() (Config, error) {
 	cfg.QuoterURL = envOr("QUOTER_URL", simulator)
 	cfg.PSPURL = envOr("PSP_URL", simulator)
 	cfg.IssuingURL = envOr("ISSUING_URL", defaultIssuingURL)
+
+	for _, d := range []struct {
+		name string
+		dst  *time.Duration
+	}{
+		{"RECONCILIATION_INTERVAL", &cfg.ReconciliationInterval},
+		{"RECONCILIATION_STUCK_AFTER", &cfg.ReconciliationStuckAfter},
+	} {
+		if raw := os.Getenv(d.name); raw != "" {
+			if *d.dst, err = time.ParseDuration(raw); err != nil || *d.dst <= 0 {
+				return Config{}, fmt.Errorf("config: %s debe ser una duración positiva, por ejemplo 5m", d.name)
+			}
+		}
+	}
 
 	if raw := os.Getenv("REQUEST_TIMEOUT"); raw != "" {
 		if cfg.RequestTimeout, err = time.ParseDuration(raw); err != nil || cfg.RequestTimeout <= 0 {

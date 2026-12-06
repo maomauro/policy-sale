@@ -120,3 +120,62 @@ func TestRC20_ElPlazoPorLlamadaPorDefectoDeLaPasarelaEsDeCincoSegundos(t *testin
 		t.Fatalf("plazo = %v", New("http://x", nil, 0).timeout)
 	}
 }
+
+func lookupServer(t *testing.T, status int, body string) *Client {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/psp/payments" || r.URL.Query().Get("orderId") != "o 1&x" ||
+			r.Header.Get("X-Correlation-Id") != "corr-1" {
+			t.Errorf("solicitud inesperada: %s %s %v", r.Method, r.URL.String(), r.Header)
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	return New(srv.URL, srv.Client(), 0)
+}
+
+func TestGetPayment_CaminoFelizYEscapaLaReferencia(t *testing.T) {
+	body := `{"paymentId":"pay-1","orderId":"o 1&x","status":"APPROVED"}`
+	p, err := lookupServer(t, 200, body).GetPayment(context.Background(), "o 1&x", "corr-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.ProviderPaymentID != "pay-1" || p.Status != "APPROVED" || string(p.Raw) != body {
+		t.Fatalf("pago inesperado: %+v", p)
+	}
+}
+
+func TestGetPayment_ClasificaLosErrores(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+		want   error
+	}{
+		{"404: no hay pago", 404, `{}`, application.ErrPaymentNotFound},
+		{"400 se rechaza", 400, `{}`, application.ErrRejected},
+		{"503 no disponible", 503, ``, application.ErrUnavailable},
+		{"JSON ilegible: no se sabe", 200, `no es json`, application.ErrUnknownOutcome},
+		{"otra orden: no se sabe", 200, `{"paymentId":"p","orderId":"otra","status":"PENDING"}`, application.ErrUnknownOutcome},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := lookupServer(t, tc.status, tc.body).GetPayment(context.Background(), "o 1&x", "corr-1"); !errors.Is(err, tc.want) {
+				t.Fatalf("err = %v, esperaba %v", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestGetPayment_ConexionCortadaEsResultadoDesconocido(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hj, _ := w.(http.Hijacker)
+		conn, _, _ := hj.Hijack()
+		_ = conn.Close()
+	}))
+	t.Cleanup(srv.Close)
+	_, err := New(srv.URL, srv.Client(), time.Second).GetPayment(context.Background(), "o-1", "corr-1")
+	if !errors.Is(err, application.ErrUnknownOutcome) {
+		t.Fatalf("err = %v", err)
+	}
+}
