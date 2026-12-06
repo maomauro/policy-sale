@@ -58,10 +58,10 @@ Otras carpetas: `review/` (informe de code review), `lead/` (liderazgo técnico)
 
 ## Comandos
 
-Aún no hay código (solo carpetas con `.gitkeep`). Los comandos son los que ejecuta `.github/workflows/ci.yml`; el CI salta cada servicio hasta que exista su `go.mod`, `*.csproj` o `package.json`.
+El orquestador ya tiene código (aplicador de migraciones y `/health`); los demás servicios son aún carpetas con `.gitkeep`. Los comandos son los que ejecuta `.github/workflows/ci.yml`; el CI salta cada servicio hasta que exista su `go.mod`, `*.csproj` o `package.json`.
 
-- Entorno local: `cp .env.example .env` y `docker compose up --build` (hasta que haya código, solo `docker compose up postgres`).
-- Go (`orchestrator/` y `simulator/`, desde la carpeta del servicio): `go vet ./...` y `go test -race ./...`. Una prueba: `go test -race ./internal/orders/... -run 'TestNombre'`.
+- Entorno local: `cp .env.example .env` y `docker compose up --build` (hasta que existan los demás servicios, solo `docker compose up postgres`; el orquestador aplica las migraciones de `orchestrator/migrations/` al arrancar).
+- Go (`orchestrator/` y `simulator/`, desde la carpeta del servicio): `go vet ./...` y `go test -race ./...`. Una prueba: `go test -race ./internal/orders/... -run 'TestNombre'`. Sin Go instalado: `docker run --rm -v "${PWD}:/app" -w /app golang:1.27 go test -race ./...`. La prueba de integración de migraciones corre solo si `TEST_DATABASE_URL` apunta a un PostgreSQL desechable.
 - .NET (`issuing-service/`): `dotnet restore`, `dotnet format --verify-no-changes --no-restore` y `dotnet test --no-restore`. Una prueba: `dotnet test --filter "FullyQualifiedName~Nombre"`.
 - Consola (`console/`): `npm ci`, `npm run lint`, `npm test` y `npm run build`.
 - Reglas críticas: cada regla RC-01…RC-20 de `docs/calidad/estrategia-de-pruebas.md` necesita al menos una prueba cuyo nombre incluya su identificador (p. ej. `TestRC01_...`). Así se filtran: `go test ./... -run RC05`.
