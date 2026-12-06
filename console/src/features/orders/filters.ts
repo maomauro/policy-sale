@@ -2,7 +2,9 @@
 import { z } from "zod";
 import { OrderStatus } from "@/shared/contract";
 
-export const DEFAULT_PAGE_SIZE = 20;
+/** Tamaños de página que ofrece la consola; el orquestador acepta de 1 a 100. */
+export const PAGE_SIZES = [10, 20, 50, 100] as const;
+export const DEFAULT_PAGE_SIZE = PAGE_SIZES[0];
 
 /** Los días de los filtros son fechas de Colombia (UTC-5, sin horario de verano). */
 const BOGOTA_OFFSET = "-05:00";
@@ -24,6 +26,7 @@ export type OrderFilters = z.infer<typeof OrderFilters>;
 export const SearchInput = z.object({
   filters: OrderFilters,
   cursor: z.string().max(512).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
 });
 export type SearchInput = z.infer<typeof SearchInput>;
 

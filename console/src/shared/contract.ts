@@ -33,10 +33,11 @@ export const OrderSummary = z.object({
 });
 export type OrderSummary = z.infer<typeof OrderSummary>;
 
-/** Respuesta de GET /orders: de la más nueva a la más antigua, con cursor opaco. */
+/** Respuesta de GET /orders: de la más nueva a la más antigua, con cursor opaco y el total que cumple los filtros. */
 export const OrderPage = z.object({
   items: z.array(OrderSummary),
   nextCursor: z.string().nullable(),
+  total: z.number().int().nonnegative(),
 });
 export type OrderPage = z.infer<typeof OrderPage>;
 
@@ -73,6 +74,22 @@ export const OrderDetail = OrderSummary.extend({
   actions: z.array(OrderActionEntry),
 });
 export type OrderDetail = z.infer<typeof OrderDetail>;
+
+/** Respuesta de POST /orders/{id}/actions. */
+export const ActionResponse = z.object({
+  orderId: z.string(),
+  status: OrderStatus,
+  action: OperatorAction,
+});
+export type ActionResponse = z.infer<typeof ActionResponse>;
+
+/** Aviso del flujo en vivo (GET /events, evento `order.changed`). No lleva datos personales. */
+export const OrderChanged = z.object({
+  orderId: z.string(),
+  status: OrderStatus,
+  updatedAt: z.string(),
+});
+export type OrderChanged = z.infer<typeof OrderChanged>;
 
 /** Respuesta de POST /auth/login. */
 export const LoginResponse = z.object({

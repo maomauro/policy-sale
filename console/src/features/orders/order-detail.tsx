@@ -1,12 +1,9 @@
 import Link from "next/link";
-import { EVENT_TYPE_LABELS, STATUS_LABELS, formatDateTime, formatMoney } from "@/features/orders/row";
+import { LiveOrder } from "@/features/orders/live-order";
+import { OrderActions } from "@/features/orders/order-actions";
+import { ACTION_LABELS, EVENT_TYPE_LABELS, STATUS_LABELS, formatDateTime, formatMoney } from "@/features/orders/row";
 import { StatusBadge } from "@/features/orders/status-badge";
 import type { OrderDetail, OrderEvent } from "@/shared/contract";
-
-const ACTION_LABELS = {
-  "retry-issue": "Reintentar emisión",
-  "mark-reversal": "Marcar para reverso",
-} as const;
 
 const MAX_JSON_CHARS = 4000;
 
@@ -22,13 +19,14 @@ function transition(event: OrderEvent): string {
   return event.fromStatus === event.toStatus ? to : `${from} → ${to}`;
 }
 
-export function OrderDetailView({ order }: { order: OrderDetail }) {
+export function OrderDetailView({ order, operator }: { order: OrderDetail; operator: string }) {
   const hasResponse = (event: OrderEvent) => event.thirdPartyResponse !== null && event.thirdPartyResponse !== undefined;
 
   return (
     <article aria-labelledby="order-title">
-      <p>
+      <p className="topline">
         <Link href="/orders">← Volver a las órdenes</Link>
+        <LiveOrder orderId={order.id} />
       </p>
       <h1 id="order-title">
         Orden <span className="mono">{order.id}</span>
@@ -91,6 +89,8 @@ export function OrderDetailView({ order }: { order: OrderDetail }) {
 
       <section className="card" aria-labelledby="actions-title">
         <h2 id="actions-title">Acciones del operador</h2>
+        <OrderActions orderId={order.id} shortId={order.id.slice(0, 8)} status={order.status} operator={operator} />
+        <h3>Historial</h3>
         {order.actions.length === 0 ? (
           <p className="muted">Ningún operador ha actuado sobre esta orden.</p>
         ) : (

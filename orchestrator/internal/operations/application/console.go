@@ -79,10 +79,12 @@ type OrderSummary struct {
 	UpdatedAt time.Time
 }
 
-// Page es una página de la lista; Next es nil en la última.
+// Page es una página de la lista; Next es nil en la última. Total es cuántas órdenes cumplen los
+// filtros en todas las páginas, sin contar el cursor ni el límite.
 type Page struct {
 	Items []OrderSummary
 	Next  *Cursor
+	Total int
 }
 
 // Event es una entrada de la línea de tiempo (ORDER_EVENTS). ThirdPartyResponse es lo que

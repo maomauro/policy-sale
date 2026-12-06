@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LoginResponse, OrderDetail, OrderPage } from "@/shared/contract";
+import { ActionResponse, LoginResponse, OrderDetail, OrderPage } from "@/shared/contract";
 
 const summary = {
   id: "0d0c4f0e-0000-4000-8000-000000000001",
@@ -42,12 +42,18 @@ const detail = {
 
 describe("contrato de órdenes", () => {
   it("acepta una página con cursor y con valores nulos mientras no hay cotización", () => {
-    const page = OrderPage.safeParse({ items: [summary, { ...summary, amount: null, currency: null }], nextCursor: null });
+    const page = OrderPage.safeParse({ items: [summary, { ...summary, amount: null, currency: null }], nextCursor: null, total: 2 });
     expect(page.success).toBe(true);
   });
 
+  it("rechaza una página sin total o con un total negativo", () => {
+    expect(OrderPage.safeParse({ items: [], nextCursor: null }).success).toBe(false);
+    expect(OrderPage.safeParse({ items: [], nextCursor: null, total: -1 }).success).toBe(false);
+    expect(OrderPage.safeParse({ items: [], nextCursor: null, total: 1.5 }).success).toBe(false);
+  });
+
   it("rechaza un estado que el contrato no define", () => {
-    const page = OrderPage.safeParse({ items: [{ ...summary, status: "PENDING" }], nextCursor: null });
+    const page = OrderPage.safeParse({ items: [{ ...summary, status: "PENDING" }], nextCursor: null, total: 1 });
     expect(page.success).toBe(false);
   });
 
@@ -79,5 +85,17 @@ describe("contrato de órdenes", () => {
   it("valida la respuesta del login", () => {
     expect(LoginResponse.safeParse({ token: "t", expiresAt: "2026-12-06T18:00:00Z", operator: "ana" }).success).toBe(true);
     expect(LoginResponse.safeParse({ token: "t" }).success).toBe(false);
+  });
+});
+
+describe("ActionResponse", () => {
+  it("acepta la respuesta de una acción del operador", () => {
+    const parsed = ActionResponse.safeParse({ orderId: summary.id, status: "ISSUING", action: "retry-issue" });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("rechaza un estado o una acción fuera del contrato", () => {
+    expect(ActionResponse.safeParse({ orderId: summary.id, status: "OTRO", action: "retry-issue" }).success).toBe(false);
+    expect(ActionResponse.safeParse({ orderId: summary.id, status: "ISSUING", action: "borrar" }).success).toBe(false);
   });
 });

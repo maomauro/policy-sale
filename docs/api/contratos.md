@@ -25,7 +25,7 @@ Estado: borrador derivado de los ADR y de los diagramas (C4, estados y secuencia
 ### 2.1 Consulta de órdenes para la consola (decidido el 6 dic 2026)
 Las dos rutas exigen la sesión del operador (`Authorization: Bearer <token>`, ver 4.1); sin ella responden `401 INVALID_SESSION`.
 
-`GET /orders` devuelve `{"items": [...], "nextCursor": "..." | null}`, de la orden más nueva a la más antigua.
+`GET /orders` devuelve `{"items": [...], "nextCursor": "..." | null, "total": N}`, de la orden más nueva a la más antigua. `total` es cuántas órdenes cumplen los filtros en todas las páginas (no cuenta el cursor ni el límite): la consola lo muestra como cantidad de registros.
 - Parámetros (todos opcionales): `status` (uno de los nueve estados), `plate` y `document` (valor exacto; se normalizan igual que en `POST /orders` y se buscan por su huella), `createdFrom` (inclusivo) y `createdTo` (exclusivo) en RFC 3339, `limit` (1 a 100, por defecto 20) y `cursor`.
 - Paginación por cursor: se pide la página siguiente con el `nextCursor` de la anterior; es `null` en la última. El cursor es opaco. Una orden nueva que entra mientras se navega no repite ni salta filas.
 - Cada elemento trae `id`, `status`, `amount`, `currency`, `createdAt` y `updatedAt`. El valor es el del pago si existe y, si no, el de la cotización; es `null` mientras la orden no tiene cotización.
@@ -42,6 +42,7 @@ Las dos rutas exigen la sesión del operador (`Authorization: Bearer <token>`, v
 - **Cuándo se cierra.** Al vencer el token de la sesión, si la consola no alcanza a leer sus avisos (se le llena el buzón de 64), si el orquestador pierde la escucha de la base o al apagarse. La consola se reconecta sola; con la sesión vencida recibe `401` y vuelve al login.
 - **Cupo.** Hasta 200 consolas por réplica (valor inicial, sin medir); la siguiente recibe `503 TOO_MANY_STREAMS` con `Retry-After`.
 - **Cómo se produce.** Un disparador de la tabla `orders` (migración 0003) llama a `pg_notify` en la misma transacción que cambia la orden, así que el aviso sale solo si se confirma. Cada réplica del orquestador escucha el canal `order_changes` con una conexión propia y reparte a sus consolas. Cubre todos los caminos que cambian una orden (creación, webhook, emisión, reconciliación y acciones del operador) en un solo punto.
+- **Reconexión de la consola.** El navegador reabre solo una conexión caída. Si el servidor la rechaza (`401`, `503`), `EventSource` la da por cerrada: la consola consulta su ruta `/api/session`; con `401` lleva al operador al login y con cualquier otra falla reintenta con espera creciente de 3 a 30 s. Cada conexión abierta vuelve a leer la lista.
 - **Autenticación desde el navegador.** `EventSource` no permite cabeceras, y el token vive en una cookie `httpOnly` que el JavaScript no puede leer. Por eso el navegador abre el flujo en la propia consola (`/api/events`), y esta lee la cookie en el servidor y reenvía el flujo al orquestador con `Authorization: Bearer`. El orquestador mantiene un solo modo de autenticación y el token nunca va en una URL.
 
 ### Respuestas de `POST /orders` (decidido el 5 dic 2026; códigos y validaciones, 6 dic 2026)

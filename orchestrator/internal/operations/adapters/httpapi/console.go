@@ -89,7 +89,7 @@ func (h *ConsoleHandler) list(w http.ResponseWriter, r *http.Request) {
 		c := page.Next.Encode()
 		next = &c
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "nextCursor": next})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "nextCursor": next, "total": page.Total})
 }
 
 // parseFilter lee y valida los parámetros de la lista. Devuelve el primer problema, o "".

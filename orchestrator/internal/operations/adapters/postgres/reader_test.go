@@ -61,6 +61,9 @@ func TestReader_ListaDeLaMasNuevaALaMasAntiguaYPaginaPorCursorSinRepetirNiSaltar
 	if got, want := ids(first), []string{o4.id, o3.id}; fmt.Sprint(got) != fmt.Sprint(want) || first.Next == nil {
 		t.Fatalf("primera página %v, esperaba %v (next=%v)", got, want, first.Next)
 	}
+	if first.Total != 4 {
+		t.Fatalf("total de la primera página = %d, esperaba 4", first.Total)
+	}
 	second, err := r.List(ctx, application.ListFilter{Limit: 2, After: first.Next})
 	if err != nil {
 		t.Fatal(err)
@@ -68,12 +71,18 @@ func TestReader_ListaDeLaMasNuevaALaMasAntiguaYPaginaPorCursorSinRepetirNiSaltar
 	if got, want := ids(second), []string{o2.id, o1.id}; fmt.Sprint(got) != fmt.Sprint(want) || second.Next != nil {
 		t.Fatalf("segunda página %v, esperaba %v (next=%v)", got, want, second.Next)
 	}
+	if second.Total != 4 {
+		t.Fatalf("el total no debe depender del cursor: %d, esperaba 4", second.Total)
+	}
 
 	// Una orden que entra mientras se navega no desplaza la página siguiente.
 	seedOrder(t, pool, 5, "CREATED", base.Add(3*time.Hour))
 	again, err := r.List(ctx, application.ListFilter{Limit: 2, After: first.Next})
 	if err != nil || fmt.Sprint(ids(again)) != fmt.Sprint(ids(second)) {
 		t.Fatalf("la página siguiente cambió: %v err=%v", ids(again), err)
+	}
+	if again.Total != 5 {
+		t.Fatalf("el total debe incluir la orden nueva: %d, esperaba 5", again.Total)
 	}
 }
 
@@ -102,6 +111,9 @@ func TestReader_FiltraPorEstadoPlacaDocumentoYFechas(t *testing.T) {
 		page, err := r.List(ctx, c.filter)
 		if err != nil || fmt.Sprint(ids(page)) != fmt.Sprint(c.want) {
 			t.Fatalf("%s: obtuvo %v (err=%v), esperaba %v", name, ids(page), err, c.want)
+		}
+		if page.Total != len(c.want) {
+			t.Fatalf("%s: total = %d, esperaba %d (el total respeta los filtros)", name, page.Total, len(c.want))
 		}
 	}
 }

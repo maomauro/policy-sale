@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STATUS_LABELS, formatDateTime, formatMoney, toRow } from "@/features/orders/row";
+import { STATUS_LABELS, formatCount, formatDateTime, formatMoney, toRow } from "@/features/orders/row";
 import { ORDER_STATUSES } from "@/shared/contract";
 
 describe("presentación de órdenes", () => {
@@ -29,6 +29,11 @@ describe("presentación de órdenes", () => {
 
   it("una moneda desconocida no rompe la lista", () => {
     expect(formatMoney("10.00", "no-es-moneda")).toBe("10.00 no-es-moneda");
+  });
+
+  it("formatea la cantidad de registros con separador de miles", () => {
+    expect(formatCount(0)).toBe("0");
+    expect(formatCount(1234)).toBe("1.234");
   });
 
   it("toRow deja todo el texto listo y acorta el id", () => {
