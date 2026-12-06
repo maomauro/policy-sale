@@ -9,6 +9,8 @@
 #   2. El emisor emite pero responde tarde (TIMEOUT_BUT_ISSUED): el servicio responde 504, el relay
 #      reintenta, la consulta por externalRef encuentra la póliza y no se emite otra (RC-05).
 #   3. Error de negocio del emisor: la orden termina en REFUND_REQUIRED, sin reintentos (ADR-0003).
+#   4. Sesión del operador (ADR-0008): login con el operador sembrado, sesión válida con el token,
+#      y rechazo de una contraseña mala y de una solicitud sin token.
 # Además comprueba que el correlation-id llega al servicio de emisión y que la placa y el documento
 # no aparecen en claro en los logs del orquestador ni del servicio de emisión (RC-10).
 #
@@ -26,7 +28,7 @@ set -a
 # shellcheck disable=SC1090
 . <(tr -d '\r' < .env)
 set +a
-for v in POSTGRES_PASSWORD WEBHOOK_SECRET_CURRENT FIELD_ENCRYPTION_KEY SEARCH_HASH_KEY CHANNEL_API_KEY; do
+for v in POSTGRES_PASSWORD WEBHOOK_SECRET_CURRENT FIELD_ENCRYPTION_KEY SEARCH_HASH_KEY CHANNEL_API_KEY CONSOLE_SESSION_SECRET SEED_OPERATOR_USERNAME SEED_OPERATOR_PASSWORD; do
   [ -n "${!v:-}" ] || { echo "Falta $v en .env."; exit 2; }
 done
 DB_USER="${POSTGRES_USER:-policy_sale}"
@@ -124,17 +126,33 @@ if [ "$S3" = "REFUND_REQUIRED" ]; then pass "orden $ID3 en REFUND_REQUIRED"; els
 
 chaos '{"issuer":{"mode":"OK"}}'
 
+# --- Caso 4: sesión del operador ------------------------------------------------------
+step "Caso 4: sesión del operador (esperado: login 200, sesión 200, credencial mala 401, sin token 401)"
+LOGIN_BODY=$(printf '{"username":"%s","password":"%s"}' "$SEED_OPERATOR_USERNAME" "$SEED_OPERATOR_PASSWORD")
+LOGIN_RESP=$(curl -sS -w '\n%{http_code}' -X POST "$ORCH/auth/login" -H 'Content-Type: application/json' -d "$LOGIN_BODY")
+LOGIN_CODE=$(printf '%s' "$LOGIN_RESP" | tail -n1)
+TOKEN=$(printf '%s' "$LOGIN_RESP" | sed '$d' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+if [ "$LOGIN_CODE" = "200" ] && [ -n "$TOKEN" ]; then pass "login del operador sembrado"; else fail "login dio $LOGIN_CODE"; fi
+SESSION_CODE=$(curl -s -o /dev/null -w '%{http_code}' "$ORCH/auth/session" -H "Authorization: Bearer $TOKEN")
+[ "$SESSION_CODE" = "200" ] && pass "GET /auth/session con el token" || fail "GET /auth/session dio $SESSION_CODE"
+BAD_CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$ORCH/auth/login" -H 'Content-Type: application/json' \
+  -d "$(printf '{"username":"%s","password":"%s"}' "$SEED_OPERATOR_USERNAME" 'no-es-la-clave')")
+[ "$BAD_CODE" = "401" ] && pass "contraseña mala rechazada (401)" || fail "contraseña mala dio $BAD_CODE"
+NOTOKEN_CODE=$(curl -s -o /dev/null -w '%{http_code}' "$ORCH/auth/session")
+[ "$NOTOKEN_CODE" = "401" ] && pass "sin token rechazado (401)" || fail "sin token dio $NOTOKEN_CODE"
+
 # --- Trazabilidad y datos personales ---------------------------------------------------
 step "Trazabilidad y datos personales en los logs"
 ISS_LOGS=$(docker compose logs --no-color issuing-service 2>&1)
 ORCH_LOGS=$(docker compose logs --no-color orchestrator 2>&1)
 if printf '%s' "$ISS_LOGS" | grep -q "$CORR1"; then pass "el correlation-id $CORR1 llegó al servicio de emisión"; else fail "el correlation-id $CORR1 no aparece en los logs del servicio de emisión"; fi
 LEAKS=0
-for secret in QWE789 RTY456 UIO321 9876543210 1234567890 5555555555; do
-  n=$(printf '%s\n%s' "$ISS_LOGS" "$ORCH_LOGS" | grep -c "$secret" || true)
+for secret in QWE789 RTY456 UIO321 9876543210 1234567890 5555555555 "$SEED_OPERATOR_PASSWORD" "$TOKEN"; do
+  [ -n "$secret" ] || continue
+  n=$(printf '%s\n%s' "$ISS_LOGS" "$ORCH_LOGS" | grep -cF -- "$secret" || true)
   if [ "$n" != "0" ]; then fail "'$secret' aparece $n veces en los logs"; LEAKS=1; fi
 done
-[ "$LEAKS" = "0" ] && pass "ni la placa ni el documento aparecen en claro (RC-10)"
+[ "$LEAKS" = "0" ] && pass "ni la placa, ni el documento, ni la contraseña ni el token aparecen en los logs (RC-10)"
 
 if [ "${KEEP_UP:-0}" != "1" ] && [ "${SKIP_UP:-0}" != "1" ]; then
   step "Dejando el entorno arriba (apágalo con: docker compose down -v)"
