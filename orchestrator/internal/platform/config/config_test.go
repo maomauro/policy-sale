@@ -1,22 +1,72 @@
 package config
 
-import "testing"
+import (
+	"bytes"
+	"encoding/base64"
+	"testing"
+	"time"
+)
 
-func TestLoad_RequiresDatabaseURL(t *testing.T) {
-	t.Setenv("DATABASE_URL", "")
-	if _, err := Load(); err == nil {
-		t.Fatal("se esperaba error sin DATABASE_URL")
-	}
-}
+func b64(b byte) string { return base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{b}, 32)) }
 
-func TestLoad_DefaultAddr(t *testing.T) {
+// setValid deja un entorno completo y válido; cada prueba cambia lo que necesita.
+func setValid(t *testing.T) {
+	t.Helper()
 	t.Setenv("DATABASE_URL", "postgres://x")
 	t.Setenv("HTTP_ADDR", "")
+	t.Setenv("FIELD_ENCRYPTION_KEY", b64(1))
+	t.Setenv("SEARCH_HASH_KEY", b64(2))
+	t.Setenv("CHANNEL_API_KEY", "canal-secreto")
+	t.Setenv("SIMULATOR_URL", "")
+	t.Setenv("QUOTER_URL", "")
+	t.Setenv("PSP_URL", "")
+	t.Setenv("REQUEST_TIMEOUT", "")
+}
+
+func TestLoad_ValoresPorDefecto(t *testing.T) {
+	setValid(t)
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.HTTPAddr != ":8080" {
-		t.Fatalf("HTTPAddr = %q, se esperaba :8080", cfg.HTTPAddr)
+	if cfg.HTTPAddr != ":8080" || cfg.RequestTimeout != 8*time.Second ||
+		cfg.QuoterURL != "http://simulator:8081" || cfg.PSPURL != "http://simulator:8081" ||
+		cfg.ChannelAPIKey != "canal-secreto" || len(cfg.FieldEncryptionKey) != 32 || len(cfg.SearchHashKey) != 32 {
+		t.Fatalf("configuración inesperada: %+v", cfg)
+	}
+}
+
+func TestLoad_SobrescribeDirecciones(t *testing.T) {
+	setValid(t)
+	t.Setenv("SIMULATOR_URL", "http://sim:1")
+	t.Setenv("PSP_URL", "http://psp:2")
+	t.Setenv("REQUEST_TIMEOUT", "3s")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.QuoterURL != "http://sim:1" || cfg.PSPURL != "http://psp:2" || cfg.RequestTimeout != 3*time.Second {
+		t.Fatalf("configuración inesperada: %+v", cfg)
+	}
+}
+
+func TestLoad_RechazaLoObligatorioOInvalido(t *testing.T) {
+	for name, env := range map[string][2]string{
+		"sin DATABASE_URL":        {"DATABASE_URL", ""},
+		"sin CHANNEL_API_KEY":     {"CHANNEL_API_KEY", ""},
+		"sin FIELD_ENCRYPTION":    {"FIELD_ENCRYPTION_KEY", ""},
+		"sin SEARCH_HASH_KEY":     {"SEARCH_HASH_KEY", ""},
+		"clave que no es base64":  {"FIELD_ENCRYPTION_KEY", "###"},
+		"clave de largo erróneo":  {"SEARCH_HASH_KEY", "AAAA"},
+		"tope que no es duración": {"REQUEST_TIMEOUT", "ocho"},
+		"tope en cero":            {"REQUEST_TIMEOUT", "0s"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			setValid(t)
+			t.Setenv(env[0], env[1])
+			if _, err := Load(); err == nil {
+				t.Fatal("se esperaba un error")
+			}
+		})
 	}
 }

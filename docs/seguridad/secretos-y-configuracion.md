@@ -19,15 +19,20 @@ Cómo se manejan los secretos y la configuración de policy-sale, en local y en 
 | `DATABASE_URL` | orquestador | Sí (contiene la contraseña) | La arma compose | Se arma desde Secrets Manager | En uso |
 | `WEBHOOK_SECRET_CURRENT`, `WEBHOOK_SECRET_PREVIOUS` | orquestador | Sí | `.env` | Secrets Manager | En uso |
 | `SIMULATOR_URL`, `ISSUING_URL`, `LEGACY_ISSUER_URL`, `ORCHESTRATOR_URL` | orquestador, emisión, consola | No | compose | Configuración del servicio | En uso |
+| `QUOTER_URL`, `PSP_URL` | orquestador | No | Opcionales; por defecto valen `SIMULATOR_URL` | Configuración del servicio (direcciones del cotizador y de la pasarela reales) | En uso |
+| `REQUEST_TIMEOUT` | orquestador | No | Opcional; por defecto `8s` | Configuración del servicio | En uso: tope total de `POST /orders` (decidido el 6 dic 2026, [Contratos de API](../api/contratos.md)) |
+| `HTTP_ADDR` | orquestador | No | Opcional; por defecto `:8080` | Configuración del servicio | En uso |
 | `TAG` | compose | No | `.env` | No aplica | En uso |
-| `FIELD_ENCRYPTION_KEY` | orquestador | Sí | `.env` | Llave de KMS, no variable | Propuesto (ADR-0007) |
-| `SEARCH_HASH_KEY` | orquestador | Sí | `.env` | Secrets Manager | Propuesto (ADR-0007) |
+| `FIELD_ENCRYPTION_KEY` | orquestador | Sí | `.env` | Llave de KMS, no variable | En uso (ADR-0007); 32 bytes en base64 |
+| `SEARCH_HASH_KEY` | orquestador | Sí | `.env` | Secrets Manager | En uso (ADR-0007); 32 bytes en base64, distinta de la llave de cifrado |
+| `CHANNEL_API_KEY` | orquestador | Sí | `.env` | Secrets Manager | En uso: clave de API del canal de venta, cabecera `X-Api-Key` (decidido el 6 dic 2026, [Contratos de API](../api/contratos.md)) |
 | `CONSOLE_SESSION_SECRET` | orquestador | Sí | `.env` | Secrets Manager | Propuesto (ADR-0008); clave con la que el orquestador firma el token de sesión |
 | `SEED_OPERATOR_USERNAME`, `SEED_OPERATOR_PASSWORD` | orquestador | Sí (la contraseña) | `.env`, solo local | No aplica: en AWS no se siembra operador | Propuesto (ADR-0008) |
-| Clave de API del canal de venta (nombre por definir) | orquestador | Sí | `.env` | Secrets Manager | Propuesto (decidido el 5 dic 2026, [Contratos de API](../api/contratos.md)) |
 
 Notas:
-- `SEARCH_HASH_KEY` es la clave del HMAC que produce `plate_hash` y `document_hash`. Es distinta de la llave de cifrado.
+- `FIELD_ENCRYPTION_KEY`, `SEARCH_HASH_KEY` y `CHANNEL_API_KEY` son obligatorias: el orquestador no arranca sin ellas, y compose tampoco (`:?`). Una clave de 32 bytes se genera con `openssl rand -base64 32`.
+- `SEARCH_HASH_KEY` es la clave del HMAC que produce `plate_hash` y `document_hash`. Es distinta de la llave de cifrado. También produce la huella de la solicitud (`request_hash`) con la que se detecta una `Idempotency-Key` repetida con otro cuerpo.
+- El cifrado autentica la columna de destino (`orders.plate_encrypted`, `orders.document_encrypted`): un valor cifrado para una columna no se puede descifrar como si fuera de otra.
 - La credencial del operador se guarda solo como `credential_hash`, nunca en claro (ADR-0008). La contraseña sembrada sirve únicamente para el primer ingreso en local.
 - El servicio de emisión no tiene base de datos ni secretos propios por ahora.
 
@@ -36,12 +41,13 @@ Notas:
 - **KMS:** rotación anual de la llave.
 - **RDS:** rotación gestionada de las credenciales.
 - **Clave de API del canal de venta:** procedimiento de rotación por definir al implementar.
-- **`SEARCH_HASH_KEY`** (decidido el 4 dic 2026): rotarla invalida los hashes guardados (`plate_hash` y `document_hash`) y la búsqueda por valor exacto dejaría de encontrar órdenes. **Mientras no exista el procedimiento de recálculo, la llave no se rota.** El procedimiento será: recorrer las órdenes en lotes, descifrar placa y documento con la llave de cifrado de campo y recalcular los dos hashes con la llave nueva. También hay que recalcular `DELETION_REQUESTS.document_hash`, o el borrado no podrá reaplicarse tras restaurar un respaldo. Se implementa cuando haya código.
+- **`SEARCH_HASH_KEY`** (decidido el 4 dic 2026): rotarla invalida los hashes guardados (`plate_hash` y `document_hash`) y la búsqueda por valor exacto dejaría de encontrar órdenes. También cambia la huella de las solicitudes: una `Idempotency-Key` anterior reenviada con el mismo cuerpo se tomaría como un cuerpo distinto (`422`). **Mientras no exista el procedimiento de recálculo, la llave no se rota.** El procedimiento será: recorrer las órdenes en lotes, descifrar placa y documento con la llave de cifrado de campo y recalcular los dos hashes con la llave nueva. También hay que recalcular `DELETION_REQUESTS.document_hash`, o el borrado no podrá reaplicarse tras restaurar un respaldo. Se implementa cuando haya código.
+- **`FIELD_ENCRYPTION_KEY`:** hoy hay una sola llave activa y los valores cifrados no guardan qué llave los cifró, así que rotarla dejaría ilegibles las placas y los documentos ya guardados. El procedimiento (identificar la llave en cada valor y recifrar por lotes) está por definir; mientras tanto la llave no se rota.
 
 ## Qué entra en `.env.example`
 Solo nombres de variables, con valor vacío o un valor no sensible. Los valores reales no se suben. Para generar uno aleatorio en local: `openssl rand -base64 32`.
 
 ## Pendiente
-- Conectar las variables propuestas en `docker-compose.yml` cuando exista código que las lea (P-12).
+- Conectar en `docker-compose.yml` las variables propuestas del ADR-0008 (`CONSOLE_SESSION_SECRET` y el operador sembrado) cuando exista código que las lea (P-12).
 - Implementar el procedimiento de recálculo de hashes de `SEARCH_HASH_KEY` antes de la primera rotación.
-- Confirmar los nombres definitivos al implementar, incluido el de la clave de API del canal de venta.
+- Definir el procedimiento de rotación de `FIELD_ENCRYPTION_KEY` y el de `CHANNEL_API_KEY`.

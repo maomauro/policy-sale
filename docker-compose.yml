@@ -47,6 +47,9 @@ services:
       ISSUING_URL: http://issuing-service:8082
       WEBHOOK_SECRET_CURRENT: ${WEBHOOK_SECRET_CURRENT:?Define WEBHOOK_SECRET_CURRENT en .env}
       WEBHOOK_SECRET_PREVIOUS: ${WEBHOOK_SECRET_PREVIOUS:-}
+      FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?Define FIELD_ENCRYPTION_KEY en .env}
+      SEARCH_HASH_KEY: ${SEARCH_HASH_KEY:?Define SEARCH_HASH_KEY en .env}
+      CHANNEL_API_KEY: ${CHANNEL_API_KEY:?Define CHANNEL_API_KEY en .env}
     depends_on:
       postgres:
         condition: service_healthy

@@ -10,7 +10,7 @@ var todos = []Status{
 	StatusIssued, StatusFailed, StatusRefundRequired, StatusRefunded,
 }
 
-func TestTransiciones_SoloLasPermitidas(t *testing.T) {
+func TestRC08_TransicionesSoloLasPermitidas(t *testing.T) {
 	permitidas := map[[2]Status]bool{
 		{StatusCreated, StatusQuoted}:          true,
 		{StatusCreated, StatusFailed}:          true,
@@ -35,7 +35,7 @@ func TestTransiciones_SoloLasPermitidas(t *testing.T) {
 	}
 }
 
-func TestEstadosFinales_NoTienenSalida(t *testing.T) {
+func TestRC08_EstadosFinalesNoTienenSalida(t *testing.T) {
 	for _, final := range []Status{StatusIssued, StatusRefunded} {
 		for _, to := range todos {
 			if final.CanTransitionTo(to) {

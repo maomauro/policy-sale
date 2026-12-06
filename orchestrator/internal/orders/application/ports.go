@@ -5,6 +5,7 @@ package application
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/maomauro/policy-sale/orchestrator/internal/orders/domain"
 )
@@ -36,6 +37,21 @@ type OutboxMessage struct {
 	Payload []byte // JSON
 }
 
+// QuoteRecord es la cotización que se guarda al pasar a QUOTED.
+type QuoteRecord struct {
+	ProviderQuoteID string
+	Premium         string // decimal en texto
+	Currency        string
+	ValidUntil      time.Time
+}
+
+// PaymentRecord es el pago que se guarda al pasar a PAYMENT_PENDING.
+type PaymentRecord struct {
+	ProviderPaymentID string
+	Amount            string // decimal en texto
+	Currency          string
+}
+
 // Change describe un cambio de estado de la orden.
 type Change struct {
 	To domain.Status
@@ -47,10 +63,15 @@ type Change struct {
 	ThirdPartyResponse []byte
 	// Outbox, si no es nil, se encola en la misma transacción que el cambio.
 	Outbox *OutboxMessage
+	// Quote, si no es nil, se guarda en la misma transacción; solo con To = QUOTED.
+	Quote *QuoteRecord
+	// Payment, si no es nil, se guarda en la misma transacción; solo con To = PAYMENT_PENDING.
+	Payment *PaymentRecord
 }
 
 // ErrInvalidChange: el cambio pedido está incompleto (sin correlationId, sin
-// número de póliza al emitir, o con un mensaje de outbox sin tipo o sin JSON).
+// número de póliza al emitir, mensaje de outbox sin tipo o sin JSON, o cotización o
+// pago en un estado que no les corresponde).
 var ErrInvalidChange = errors.New("orders: cambio de estado incompleto")
 
 // Repository es el puerto de persistencia de las órdenes.

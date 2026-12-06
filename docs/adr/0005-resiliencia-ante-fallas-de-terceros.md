@@ -36,10 +36,13 @@ Son valores iniciales, sin medición. Se recalibran con las pruebas de caos (ít
 | Reconciliación | Cada 5 min; órdenes no finales sin cambio de estado más de 30 min (el umbral del SLO); lotes de 50 |
 | Intentos de reconciliación en `CREATED`, `QUOTED` y `PAYMENT_PENDING` | 3, contados desde que la orden entró a su estado actual. Al agotarse, la orden pasa a `FAILED` |
 | Límite en `ISSUING` | No usa los 3 intentos: cuentan los 5 reintentos del outbox. Al agotarse, DLQ y `REFUND_REQUIRED` |
+| Cotizador dentro de `POST /orders` | 3 intentos con espera de 200 y 400 ms y jitter de ±20 %, dentro del tope total de 8 s de la solicitud |
 
 **Alcance del breaker** (decidido el 5 dic 2026): cubre a los tres terceros, cada uno con su propio breaker y los mismos valores de la tabla. Los reintentos con backoff y la DLQ siguen siendo solo del emisor, porque es el único que se llama desde el outbox.
 
 **Breaker abierto y reintentos** (decidido el 5 dic 2026): mientras el circuit breaker está abierto no se llama al emisor, y el mensaje queda en cola sin gastar reintentos. Solo cuentan contra los 5 las llamadas que de verdad se hicieron al emisor. Cuando el breaker pasa a semiabierto, el mensaje se retoma con los reintentos que le quedaban. Así una caída larga del emisor no manda mensajes a la DLQ sin haberlo vuelto a llamar.
+
+**Reintento del cotizador dentro de la solicitud** (decidido el 6 dic 2026): en `POST /orders` el cotizador se llama hasta 3 veces, con esperas de 200 y 400 ms (jitter de ±20 %) y siempre dentro del tope total de 8 s de la solicitud ([Contratos de API](../api/contratos.md), §2). Solo se reintentan los errores del cotizador (`5xx`, conexión cortada o respuesta inválida), no los `4xx`. Cotizar no tiene efectos secundarios, así que repetir la llamada es seguro. Este reintento es distinto del del outbox, que sigue siendo solo del emisor. Si se agotan los 3 intentos, la orden pasa a `FAILED`; si se agota el tope, queda en `CREATED` y la reconciliación la continúa. Con la pasarela no hay reintentos dentro de la solicitud: un `5xx` pasa la orden a `FAILED`, y un resultado desconocido (conexión cortada o tope agotado) la deja en `QUOTED`, porque crear el pago es idempotente por `orderId` y la reconciliación lo resuelve. Mientras no exista el circuit breaker (ítem P-10), estos reintentos son la única protección de esas dos llamadas.
 
 ### Reconciliación por estado (decidido el 5 dic 2026)
 La reconciliación cubre cuatro estados no finales. Cada estado tiene su propia acción, y ninguna reemite ni recrea sin comprobar antes el estado real:

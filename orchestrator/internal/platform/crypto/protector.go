@@ -11,6 +11,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -148,4 +149,20 @@ func (p *Protector) ProtectDocument(document string) (Protected, error) {
 		return Protected{}, err
 	}
 	return Protected{Encrypted: enc, Hash: p.Hash(normalized)}, nil
+}
+
+// Fingerprint calcula una huella con clave (HMAC-SHA256, en hexadecimal) de varias
+// partes ya normalizadas. Cada parte lleva su longitud, así ("ab","c") y ("a","bc")
+// dan huellas distintas. Sirve para detectar si dos solicitudes son iguales sin
+// guardar sus datos personales (ADR-0006).
+func (p *Protector) Fingerprint(parts ...string) string {
+	mac := hmac.New(sha256.New, p.hashKey)
+	mac.Write([]byte("fingerprint-v1"))
+	for _, part := range parts {
+		var size [8]byte
+		binary.BigEndian.PutUint64(size[:], uint64(len(part)))
+		mac.Write(size[:])
+		mac.Write([]byte(part))
+	}
+	return hex.EncodeToString(mac.Sum(nil))
 }

@@ -87,7 +87,7 @@ func count(t *testing.T, pool *pgxpool.Pool, query string, args ...any) int {
 	return n
 }
 
-func TestCreateWithKey_GuardaLaOrdenCifradaYSuEvento(t *testing.T) {
+func TestRC10_RC16_GuardaLaOrdenCifradaConSuClaveYSuEvento(t *testing.T) {
 	repo, pool, protector := newTestRepo(t)
 	ctx := context.Background()
 
@@ -122,7 +122,7 @@ func TestCreateWithKey_GuardaLaOrdenCifradaYSuEvento(t *testing.T) {
 	}
 }
 
-func TestCreateWithKey_MismaClaveMismoCuerpoDevuelveLaMismaOrden(t *testing.T) {
+func TestRC01_MismaClaveMismoCuerpoDevuelveLaMismaOrden(t *testing.T) {
 	repo, pool, _ := newTestRepo(t)
 	ctx := context.Background()
 
@@ -158,7 +158,7 @@ func TestCreateWithKey_MismaClaveOtroCuerpoSeRechaza(t *testing.T) {
 	}
 }
 
-func TestCreateWithKey_SolicitudesSimultaneasCreanUnaSolaOrden(t *testing.T) {
+func TestRC01_SolicitudesSimultaneasCreanUnaSolaOrden(t *testing.T) {
 	repo, pool, _ := newTestRepo(t)
 	ctx := context.Background()
 
@@ -367,5 +367,42 @@ func TestTransition_OrdenInexistenteDaConflicto(t *testing.T) {
 	_, err := repo.Transition(context.Background(), ghost, application.Change{To: domain.StatusQuoted, CorrelationID: "c"})
 	if !errors.Is(err, application.ErrConflict) {
 		t.Fatalf("se esperaba ErrConflict, llegó %v", err)
+	}
+}
+
+func TestTransition_GuardaLaCotizacionYElPago(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	ctx := context.Background()
+	order, _, _ := repo.CreateWithKey(ctx, sampleOrder(), "clave-1", "hash-1")
+
+	validUntil := time.Now().Add(30 * 24 * time.Hour).UTC().Truncate(time.Second)
+	quoted := advance(t, repo, order, application.Change{To: domain.StatusQuoted,
+		Quote: &application.QuoteRecord{ProviderQuoteID: "q-1", Premium: "1200000.50", Currency: "COP", ValidUntil: validUntil}})
+	advance(t, repo, quoted, application.Change{To: domain.StatusPaymentPending,
+		Payment: &application.PaymentRecord{ProviderPaymentID: "pay-1", Amount: "1200000.50", Currency: "COP"}})
+
+	var premium string
+	var gotValid time.Time
+	if err := pool.QueryRow(ctx, `SELECT premium::text, valid_until FROM quotes WHERE order_id = $1 AND provider_quote_id = 'q-1'`,
+		order.ID).Scan(&premium, &gotValid); err != nil {
+		t.Fatal(err)
+	}
+	if premium != "1200000.50" || !gotValid.Equal(validUntil) {
+		t.Fatalf("cotización guardada: %s %v", premium, gotValid)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM payments WHERE order_id = $1 AND provider_payment_id = 'pay-1'
+		AND status = 'PENDING' AND amount = 1200000.50 AND currency = 'COP'`, order.ID); n != 1 {
+		t.Fatalf("se esperaba 1 pago pendiente, hay %d", n)
+	}
+}
+
+func TestTransition_CotizacionOPagoEnElEstadoEquivocado(t *testing.T) {
+	repo, _, _ := newTestRepo(t)
+	ctx := context.Background()
+	order, _, _ := repo.CreateWithKey(ctx, sampleOrder(), "clave-1", "hash-1")
+	_, err := repo.Transition(ctx, order, application.Change{To: domain.StatusFailed, CorrelationID: "c",
+		Quote: &application.QuoteRecord{ProviderQuoteID: "q", Premium: "1.00", Currency: "COP", ValidUntil: time.Now()}})
+	if !errors.Is(err, application.ErrInvalidChange) {
+		t.Fatalf("se esperaba ErrInvalidChange, llegó %v", err)
 	}
 }
