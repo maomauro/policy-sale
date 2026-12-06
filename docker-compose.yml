@@ -23,6 +23,9 @@ services:
   simulator:
     build: ./simulator
     image: policy-sale/simulator:${TAG:-dev}
+    environment:
+      WEBHOOK_URL: http://orchestrator:8080/webhooks/payments
+      WEBHOOK_SECRET_CURRENT: ${WEBHOOK_SECRET_CURRENT:?Define WEBHOOK_SECRET_CURRENT en .env}
     ports:
       - "127.0.0.1:8081:8081"  # solo tu máquina: el evaluador llama POST /chaos
     networks: [backend, edge]
