@@ -34,13 +34,14 @@ type Service struct {
 	store  Store
 	orders Orders
 	psp    paymentsapp.Lookup
+	resume Resumer
 	cfg    Config
 	now    func() time.Time
 	log    *slog.Logger
 }
 
 // NewService crea el servicio.
-func NewService(store Store, orders Orders, psp paymentsapp.Lookup, cfg Config, log *slog.Logger) *Service {
+func NewService(store Store, orders Orders, psp paymentsapp.Lookup, resume Resumer, cfg Config, log *slog.Logger) *Service {
 	if cfg.Interval <= 0 {
 		cfg.Interval = DefaultInterval
 	}
@@ -50,12 +51,14 @@ func NewService(store Store, orders Orders, psp paymentsapp.Lookup, cfg Config, 
 	if cfg.Batch <= 0 {
 		cfg.Batch = DefaultBatch
 	}
-	return &Service{store: store, orders: orders, psp: psp, cfg: cfg, now: time.Now, log: log}
+	return &Service{store: store, orders: orders, psp: psp, resume: resume, cfg: cfg, now: time.Now, log: log}
 }
 
-// statuses son los estados que reconcilia esta versión. PAID no tiene acción propia: la cubre el
-// outbox (ADR-0005).
-var statuses = []domain.Status{domain.StatusPaymentPending, domain.StatusIssuing}
+// statuses son los estados que se reconcilian. PAID no tiene acción propia: la cubre el outbox
+// (ADR-0005).
+var statuses = []domain.Status{
+	domain.StatusCreated, domain.StatusQuoted, domain.StatusPaymentPending, domain.StatusIssuing,
+}
 
 // Run corre la reconciliación al arrancar y después cada Interval, hasta que ctx termine.
 func (s *Service) Run(ctx context.Context) {
@@ -106,6 +109,8 @@ func (s *Service) RunOnce(ctx context.Context) (int, error) {
 func (s *Service) handle(ctx context.Context, c Candidate) {
 	log := s.log.With("orderId", c.OrderID, "status", string(c.Status), "attempt", c.Attempt, "correlationId", c.CorrelationID)
 	switch c.Status {
+	case domain.StatusCreated, domain.StatusQuoted:
+		s.resumeOrder(ctx, c, log)
 	case domain.StatusPaymentPending:
 		s.paymentPending(ctx, c, log)
 	case domain.StatusIssuing:
@@ -113,6 +118,37 @@ func (s *Service) handle(ctx context.Context, c Candidate) {
 	default:
 		s.record(c, log, map[string]any{"result": "UNSUPPORTED_STATUS"})
 	}
+}
+
+// resumeOrder retoma una orden que se quedó en CREATED o QUOTED con el mismo camino que usa
+// Create (cotizar, crear el pago). Cotizar no tiene efectos y crear el pago es idempotente por
+// orderId, así que repetirlo es seguro. Si no avanza, el intento cuenta; al tercero sin avanzar
+// pasa a FAILED.
+func (s *Service) resumeOrder(ctx context.Context, c Candidate, log *slog.Logger) {
+	order, err := s.orders.Get(ctx, c.OrderID)
+	if err != nil {
+		log.Error("no se pudo leer la orden", "error", err)
+		return
+	}
+	if order.Status != c.Status {
+		s.record(c, log, map[string]any{"result": "STATE_CHANGED", "to": string(order.Status)})
+		return
+	}
+	next, err := s.resume.Resume(ctx, order)
+	switch {
+	case errors.Is(err, ordersapp.ErrDeferred):
+		// No se llamó a nadie: el intento no cuenta y se repite en la próxima vuelta.
+		s.release(c, log)
+		return
+	case err != nil:
+		log.Error("no se pudo retomar la orden", "error", err)
+		return
+	}
+	if next.Status != order.Status {
+		s.record(c, log, map[string]any{"result": "RESUMED", "to": string(next.Status)})
+		return
+	}
+	s.inconclusive(ctx, c, log, map[string]any{"result": "NOT_RESOLVED"})
 }
 
 // issuing se asegura de que haya un mensaje de emisión activo. No consulta al emisor: el servicio
@@ -199,7 +235,7 @@ func (s *Service) inconclusive(ctx context.Context, c Candidate, log *slog.Logge
 	s.exhaust(ctx, c, log)
 }
 
-// exhaust pasa a FAILED una orden en PAYMENT_PENDING a la que se le acabaron los intentos. Si más
+// exhaust pasa a FAILED una orden en CREATED, QUOTED o PAYMENT_PENDING a la que se le acabaron los intentos. Si más
 // tarde llega un pago aprobado, la orden pasa a REFUND_REQUIRED y la resuelve el operador (ADR-0011,
 // regla 5): nunca hay un reembolso automático.
 func (s *Service) exhaust(ctx context.Context, c Candidate, log *slog.Logger) {
@@ -247,7 +283,7 @@ func (s *Service) release(c Candidate, log *slog.Logger) {
 	if err := s.store.Release(ctx, c.AttemptID); err != nil {
 		log.Error("no se pudo liberar el intento", "error", err)
 	}
-	log.Info("la pasarela tiene el breaker abierto; el intento no cuenta")
+	log.Info("un tercero tiene el breaker abierto; el intento no cuenta")
 }
 
 // lookupCode resume por qué falló la consulta, sin repetir el texto del error.

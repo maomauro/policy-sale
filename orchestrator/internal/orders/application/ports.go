@@ -113,6 +113,9 @@ type Repository interface {
 	// orden existente y created=false; con otro requestHash, ErrIdempotencyKeyReused.
 	CreateWithKey(ctx context.Context, in NewOrder, key, requestHash string) (order domain.Order, created bool, err error)
 
+	// LatestQuote devuelve la cotización más reciente de la orden, o ErrNotFound si no tiene.
+	LatestQuote(ctx context.Context, orderID string) (QuoteRecord, error)
+
 	// Get devuelve la orden, o ErrNotFound.
 	Get(ctx context.Context, id string) (domain.Order, error)
 

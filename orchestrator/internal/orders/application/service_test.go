@@ -33,6 +33,27 @@ type fakeRepo struct {
 	registerOut  paymentsapp.EventResult
 	registerErr  error
 	registerCorr string
+
+	// Cotización guardada: si quote es nil, LatestQuote devuelve la de la última transición.
+	quote    *QuoteRecord
+	quoteErr error
+}
+
+func (r *fakeRepo) LatestQuote(context.Context, string) (QuoteRecord, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.quoteErr != nil {
+		return QuoteRecord{}, r.quoteErr
+	}
+	if r.quote != nil {
+		return *r.quote, nil
+	}
+	for i := len(r.changes) - 1; i >= 0; i-- {
+		if r.changes[i].Quote != nil {
+			return *r.changes[i].Quote, nil
+		}
+	}
+	return QuoteRecord{}, ErrNotFound
 }
 
 func newFakeRepo() *fakeRepo { return &fakeRepo{keys: map[string]string{}} }
@@ -505,5 +526,186 @@ func TestRC20_ConElBreakerDeLaPasarelaAbiertaLaOrdenFallaYNoQuedaEnQuoted(t *tes
 	}
 	if string(last.ThirdPartyResponse) != `{"attempts":0,"code":"PSP_CIRCUIT_OPEN"}` {
 		t.Fatalf("motivo guardado: %s", last.ThirdPartyResponse)
+	}
+}
+
+// --- Resume: la reconciliación retoma órdenes en CREATED y QUOTED (CU-06) ---
+
+// stuck deja la orden del repositorio en el estado dado, como si hubiera quedado atascada.
+func (f *fixture) stuck(status domain.Status, quote *QuoteRecord) domain.Order {
+	f.repo.order = domain.Order{ID: "order-1", Status: status, VehicleYear: 2020, VehicleType: "CAR",
+		CityCode: "11001", CorrelationID: "corr-r", Version: 1}
+	f.repo.quote = quote
+	return f.repo.order
+}
+
+func (f *fixture) validQuote() *QuoteRecord {
+	return &QuoteRecord{ProviderQuoteID: "q-9", Premium: "950000.00", Currency: "COP", ValidUntil: f.now.Add(10 * time.Minute)}
+}
+
+func lastCode(t *testing.T, f *fixture) string {
+	t.Helper()
+	return string(f.repo.changes[len(f.repo.changes)-1].ThirdPartyResponse)
+}
+
+func TestRC18_ResumeDesdeCreatedCotizaYCreaElPago(t *testing.T) {
+	f := newFixture(time.Second)
+	order := f.stuck(domain.StatusCreated, nil)
+	got, err := f.svc.Resume(context.Background(), order)
+	if err != nil || got.Status != domain.StatusPaymentPending || f.quoter.calls != 1 || f.psp.calls != 1 {
+		t.Fatalf("estado=%s err=%v cotizaciones=%d pagos=%d", got.Status, err, f.quoter.calls, f.psp.calls)
+	}
+	if f.psp.req.OrderID != "order-1" || f.psp.req.CorrelationID != "corr-r" {
+		t.Fatalf("el pago debe llevar el orderId y el correlationId de la orden: %+v", f.psp.req)
+	}
+}
+
+func TestRC18_ResumeDesdeCreatedSinRespuestaDelCotizadorNoFallaLaOrden(t *testing.T) {
+	f := newFixture(time.Second)
+	f.quoter.results = []error{quotingapp.ErrUnavailable}
+	order := f.stuck(domain.StatusCreated, nil)
+	got, err := f.svc.Resume(context.Background(), order)
+	if err != nil || got.Status != domain.StatusCreated || f.repo.transitions != 0 || f.psp.calls != 0 {
+		t.Fatalf("estado=%s err=%v transiciones=%d pagos=%d", got.Status, err, f.repo.transitions, f.psp.calls)
+	}
+}
+
+func TestRC18_ResumeDesdeCreatedConElTopeAgotadoNoFallaLaOrden(t *testing.T) {
+	f := newFixture(30 * time.Millisecond)
+	f.quoter.block = true
+	order := f.stuck(domain.StatusCreated, nil)
+	got, err := f.svc.Resume(context.Background(), order)
+	if err != nil || got.Status != domain.StatusCreated || f.repo.transitions != 0 {
+		t.Fatalf("estado=%s err=%v transiciones=%d", got.Status, err, f.repo.transitions)
+	}
+}
+
+func TestRC18_ResumeDesdeCreatedConElCotizadorRechazandoFallaLaOrden(t *testing.T) {
+	f := newFixture(time.Second)
+	f.quoter.results = []error{quotingapp.ErrRejected}
+	order := f.stuck(domain.StatusCreated, nil)
+	got, err := f.svc.Resume(context.Background(), order)
+	if err != nil || got.Status != domain.StatusFailed || lastCode(t, f) != `{"attempts":1,"code":"QUOTER_REJECTED"}` {
+		t.Fatalf("estado=%s err=%v motivo=%s", got.Status, err, lastCode(t, f))
+	}
+}
+
+func TestRC18_ResumeConElBreakerDelCotizadorAbiertoDifiereSinFallarLaOrden(t *testing.T) {
+	f := newFixture(time.Second)
+	f.quoter.results = []error{quotingapp.ErrCircuitOpen}
+	order := f.stuck(domain.StatusCreated, nil)
+	got, err := f.svc.Resume(context.Background(), order)
+	if !errors.Is(err, ErrDeferred) || got.Status != domain.StatusCreated || f.repo.transitions != 0 {
+		t.Fatalf("estado=%s err=%v transiciones=%d", got.Status, err, f.repo.transitions)
+	}
+}
+
+func TestRC18_ResumeDesdeQuotedUsaLaCotizacionGuardadaYCreaElPago(t *testing.T) {
+	f := newFixture(time.Second)
+	order := f.stuck(domain.StatusQuoted, f.validQuote())
+	got, err := f.svc.Resume(context.Background(), order)
+	if err != nil || got.Status != domain.StatusPaymentPending {
+		t.Fatalf("estado=%s err=%v", got.Status, err)
+	}
+	if f.quoter.calls != 0 {
+		t.Fatalf("no debe volver a cotizar: %d llamadas", f.quoter.calls)
+	}
+	if f.psp.req.Amount != "950000.00" || f.psp.req.Currency != "COP" || f.psp.req.OrderID != "order-1" {
+		t.Fatalf("el pago debe salir de la cotización guardada: %+v", f.psp.req)
+	}
+	pay := f.repo.changes[len(f.repo.changes)-1].Payment
+	if pay == nil || pay.ProviderPaymentID != "pay-1" || pay.Amount != "950000.00" {
+		t.Fatalf("pago guardado: %+v", pay)
+	}
+}
+
+func TestRC18_ResumeDesdeQuotedConCotizacionVencidaFallaSinLlamarAlPSP(t *testing.T) {
+	f := newFixture(time.Second)
+	q := f.validQuote()
+	q.ValidUntil = f.now.Add(-time.Second)
+	order := f.stuck(domain.StatusQuoted, q)
+	got, err := f.svc.Resume(context.Background(), order)
+	if err != nil || got.Status != domain.StatusFailed || f.psp.calls != 0 || lastCode(t, f) != `{"attempts":0,"code":"QUOTE_EXPIRED"}` {
+		t.Fatalf("estado=%s err=%v pagos=%d motivo=%s", got.Status, err, f.psp.calls, lastCode(t, f))
+	}
+}
+
+func TestRC18_RC14_ResumeConCotizacionVencidaAplicaElAvisoDePagoAprobadoPendiente(t *testing.T) {
+	f := newFixture(time.Second)
+	q := f.validQuote()
+	q.ValidUntil = f.now.Add(-time.Second)
+	order := f.stuck(domain.StatusQuoted, q)
+	f.repo.early = []paymentsapp.Event{{EventID: "ev-1", OrderID: "order-1", PaymentID: "pay-1", Status: "APPROVED"}}
+	got, err := f.svc.Resume(context.Background(), order)
+	if err != nil || got.Status != domain.StatusRefundRequired {
+		t.Fatalf("un pago aprobado sobre una orden fallida pide la devolución: estado=%s err=%v", got.Status, err)
+	}
+}
+
+func TestRC18_ResumeDesdeQuotedSinRespuestaDeLaPasarelaNoFallaLaOrden(t *testing.T) {
+	for name, perr := range map[string]error{
+		"resultado desconocido": paymentsapp.ErrUnknownOutcome,
+		"pasarela caída":        paymentsapp.ErrUnavailable,
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(time.Second)
+			f.psp.err = perr
+			order := f.stuck(domain.StatusQuoted, f.validQuote())
+			got, err := f.svc.Resume(context.Background(), order)
+			if err != nil || got.Status != domain.StatusQuoted || f.repo.transitions != 0 {
+				t.Fatalf("estado=%s err=%v transiciones=%d", got.Status, err, f.repo.transitions)
+			}
+		})
+	}
+}
+
+func TestRC18_ResumeDesdeQuotedConElTopeAgotadoNoFallaLaOrden(t *testing.T) {
+	f := newFixture(30 * time.Millisecond)
+	f.psp.block = true
+	order := f.stuck(domain.StatusQuoted, f.validQuote())
+	got, err := f.svc.Resume(context.Background(), order)
+	if err != nil || got.Status != domain.StatusQuoted || f.psp.calls != 1 {
+		t.Fatalf("estado=%s err=%v pagos=%d", got.Status, err, f.psp.calls)
+	}
+}
+
+func TestRC18_ResumeDesdeQuotedConLaPasarelaRechazandoFallaLaOrden(t *testing.T) {
+	f := newFixture(time.Second)
+	f.psp.err = paymentsapp.ErrRejected
+	order := f.stuck(domain.StatusQuoted, f.validQuote())
+	got, err := f.svc.Resume(context.Background(), order)
+	if err != nil || got.Status != domain.StatusFailed || lastCode(t, f) != `{"attempts":1,"code":"PSP_REJECTED"}` {
+		t.Fatalf("estado=%s err=%v motivo=%s", got.Status, err, lastCode(t, f))
+	}
+}
+
+func TestRC18_ResumeConElBreakerDeLaPasarelaAbiertoDifiereSinFallarLaOrden(t *testing.T) {
+	f := newFixture(time.Second)
+	f.psp.err = paymentsapp.ErrCircuitOpen
+	order := f.stuck(domain.StatusQuoted, f.validQuote())
+	got, err := f.svc.Resume(context.Background(), order)
+	if !errors.Is(err, ErrDeferred) || got.Status != domain.StatusQuoted || f.repo.transitions != 0 {
+		t.Fatalf("estado=%s err=%v transiciones=%d", got.Status, err, f.repo.transitions)
+	}
+}
+
+func TestRC18_ResumeDesdeQuotedSinCotizacionGuardadaNoHaceNada(t *testing.T) {
+	f := newFixture(time.Second)
+	f.repo.quoteErr = ErrNotFound
+	order := f.stuck(domain.StatusQuoted, nil)
+	got, err := f.svc.Resume(context.Background(), order)
+	if err != nil || got.Status != domain.StatusQuoted || f.psp.calls != 0 || f.repo.transitions != 0 {
+		t.Fatalf("estado=%s err=%v pagos=%d", got.Status, err, f.psp.calls)
+	}
+}
+
+func TestRC18_ResumeNoTocaLasOrdenesEnOtrosEstados(t *testing.T) {
+	for _, status := range []domain.Status{domain.StatusPaymentPending, domain.StatusPaid, domain.StatusIssuing, domain.StatusFailed} {
+		f := newFixture(time.Second)
+		order := f.stuck(status, nil)
+		got, err := f.svc.Resume(context.Background(), order)
+		if err != nil || got.Status != status || f.quoter.calls != 0 || f.psp.calls != 0 || f.repo.transitions != 0 {
+			t.Fatalf("%s: estado=%s err=%v", status, got.Status, err)
+		}
 	}
 }

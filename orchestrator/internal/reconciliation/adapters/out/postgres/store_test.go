@@ -5,19 +5,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
-	"log/slog"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	orderspg "github.com/maomauro/policy-sale/orchestrator/internal/orders/adapters/postgres"
 	"github.com/maomauro/policy-sale/orchestrator/internal/orders/domain"
 	paymentsapp "github.com/maomauro/policy-sale/orchestrator/internal/payments/application"
-	"github.com/maomauro/policy-sale/orchestrator/internal/platform/crypto"
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/testdb"
+	quotingapp "github.com/maomauro/policy-sale/orchestrator/internal/quoting/application"
 	"github.com/maomauro/policy-sale/orchestrator/internal/reconciliation/application"
 )
 
@@ -254,12 +251,8 @@ func (l *lookup) GetPayment(context.Context, string, string) (paymentsapp.Paymen
 
 func newService(t *testing.T, pool *pgxpool.Pool, psp paymentsapp.Lookup) *application.Service {
 	t.Helper()
-	protector, err := crypto.NewProtector(bytes.Repeat([]byte{1}, 32), bytes.Repeat([]byte{2}, 32))
-	if err != nil {
-		t.Fatal(err)
-	}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return application.NewService(New(pool), orderspg.NewRepository(pool, protector), psp, application.Config{}, log)
+	// Estas pruebas no retoman órdenes: si lo intentaran, los terceros fallan.
+	return newServiceWith(t, pool, psp, &fakeQuoter{err: quotingapp.ErrUnavailable}, &fakeGateway{err: paymentsapp.ErrUnavailable})
 }
 
 func statusOf(t *testing.T, pool *pgxpool.Pool, id string) string {
