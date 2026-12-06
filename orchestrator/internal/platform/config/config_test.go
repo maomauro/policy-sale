@@ -17,6 +17,8 @@ func setValid(t *testing.T) {
 	t.Setenv("FIELD_ENCRYPTION_KEY", b64(1))
 	t.Setenv("SEARCH_HASH_KEY", b64(2))
 	t.Setenv("CHANNEL_API_KEY", "canal-secreto")
+	t.Setenv("WEBHOOK_SECRET_CURRENT", "secreto-actual")
+	t.Setenv("WEBHOOK_SECRET_PREVIOUS", "")
 	t.Setenv("SIMULATOR_URL", "")
 	t.Setenv("QUOTER_URL", "")
 	t.Setenv("PSP_URL", "")
@@ -52,14 +54,15 @@ func TestLoad_SobrescribeDirecciones(t *testing.T) {
 
 func TestLoad_RechazaLoObligatorioOInvalido(t *testing.T) {
 	for name, env := range map[string][2]string{
-		"sin DATABASE_URL":        {"DATABASE_URL", ""},
-		"sin CHANNEL_API_KEY":     {"CHANNEL_API_KEY", ""},
-		"sin FIELD_ENCRYPTION":    {"FIELD_ENCRYPTION_KEY", ""},
-		"sin SEARCH_HASH_KEY":     {"SEARCH_HASH_KEY", ""},
-		"clave que no es base64":  {"FIELD_ENCRYPTION_KEY", "###"},
-		"clave de largo erróneo":  {"SEARCH_HASH_KEY", "AAAA"},
-		"tope que no es duración": {"REQUEST_TIMEOUT", "ocho"},
-		"tope en cero":            {"REQUEST_TIMEOUT", "0s"},
+		"sin DATABASE_URL":           {"DATABASE_URL", ""},
+		"sin CHANNEL_API_KEY":        {"CHANNEL_API_KEY", ""},
+		"sin WEBHOOK_SECRET_CURRENT": {"WEBHOOK_SECRET_CURRENT", ""},
+		"sin FIELD_ENCRYPTION":       {"FIELD_ENCRYPTION_KEY", ""},
+		"sin SEARCH_HASH_KEY":        {"SEARCH_HASH_KEY", ""},
+		"clave que no es base64":     {"FIELD_ENCRYPTION_KEY", "###"},
+		"clave de largo erróneo":     {"SEARCH_HASH_KEY", "AAAA"},
+		"tope que no es duración":    {"REQUEST_TIMEOUT", "ocho"},
+		"tope en cero":               {"REQUEST_TIMEOUT", "0s"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			setValid(t)
@@ -68,5 +71,17 @@ func TestLoad_RechazaLoObligatorioOInvalido(t *testing.T) {
 				t.Fatal("se esperaba un error")
 			}
 		})
+	}
+}
+
+func TestLoad_LeeLosSecretosDelWebhook(t *testing.T) {
+	setValid(t)
+	cfg, err := Load()
+	if err != nil || cfg.WebhookSecretCurrent != "secreto-actual" || cfg.WebhookSecretPrevious != "" {
+		t.Fatalf("cfg=%+v err=%v", cfg, err)
+	}
+	t.Setenv("WEBHOOK_SECRET_PREVIOUS", "secreto-viejo")
+	if cfg, err = Load(); err != nil || cfg.WebhookSecretPrevious != "secreto-viejo" {
+		t.Fatalf("cfg=%+v err=%v", cfg, err)
 	}
 }

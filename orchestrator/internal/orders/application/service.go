@@ -135,7 +135,15 @@ func (s *Service) advance(ctx context.Context, order domain.Order) domain.Order 
 		s.log.Error("no se pudo guardar el pago", "orderId", order.ID, "error", err, "correlationId", corr)
 		return quoted
 	}
-	return pending
+
+	// 3. La pasarela pudo avisar antes de que se guardara el pago (webhook adelantado):
+	// ese aviso quedó pendiente y se aplica ahora, sin esperar a la reconciliación.
+	applied, err := s.repo.ApplyPendingPaymentEvents(ctx, pending.ID, corr)
+	if err != nil {
+		s.log.Error("no se pudieron aplicar los avisos de pago pendientes", "orderId", order.ID, "error", err, "correlationId", corr)
+		return pending
+	}
+	return applied
 }
 
 // fail pasa la orden a FAILED y deja el motivo en el evento. Si no puede guardarlo,

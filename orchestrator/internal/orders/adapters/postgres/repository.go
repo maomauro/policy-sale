@@ -148,6 +148,24 @@ func (r *Repository) Get(ctx context.Context, id string) (domain.Order, error) {
 
 // Transition implementa application.Repository.
 func (r *Repository) Transition(ctx context.Context, current domain.Order, change application.Change) (domain.Order, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return domain.Order{}, fmt.Errorf("orders: iniciar transacción: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+
+	updated, err := r.transitionTx(ctx, tx, current, change)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return domain.Order{}, fmt.Errorf("orders: confirmar el cambio de estado: %w", err)
+	}
+	return updated, nil
+}
+
+// transitionTx valida y aplica el cambio dentro de la transacción tx, sin confirmarla.
+func (r *Repository) transitionTx(ctx context.Context, tx pgx.Tx, current domain.Order, change application.Change) (domain.Order, error) {
 	if strings.TrimSpace(change.CorrelationID) == "" {
 		return domain.Order{}, fmt.Errorf("%w: falta el correlationId", application.ErrInvalidChange)
 	}
@@ -176,12 +194,6 @@ func (r *Repository) Transition(ctx context.Context, current domain.Order, chang
 	} else if next, err = current.TransitionTo(change.To); err != nil {
 		return domain.Order{}, err
 	}
-
-	tx, err := r.pool.Begin(ctx)
-	if err != nil {
-		return domain.Order{}, fmt.Errorf("orders: iniciar transacción: %w", err)
-	}
-	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 
 	// El bloqueo optimista: solo actualiza si nadie cambió la orden desde que se leyó.
 	updated, err := scanOrder(tx.QueryRow(ctx,
@@ -228,9 +240,6 @@ func (r *Repository) Transition(ctx context.Context, current domain.Order, chang
 			current.ID, change.Outbox.Type, json.RawMessage(change.Outbox.Payload)); err != nil {
 			return domain.Order{}, fmt.Errorf("orders: encolar el mensaje de outbox: %w", err)
 		}
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return domain.Order{}, fmt.Errorf("orders: confirmar el cambio de estado: %w", err)
 	}
 	return updated, nil
 }

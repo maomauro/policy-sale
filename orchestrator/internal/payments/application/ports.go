@@ -4,6 +4,7 @@ package application
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 var (
@@ -36,4 +37,38 @@ type Payment struct {
 // Gateway crea pagos en la pasarela.
 type Gateway interface {
 	CreatePayment(ctx context.Context, req Request) (Payment, error)
+}
+
+// Event es el aviso (webhook) con el que la pasarela informa el resultado de un pago.
+// El orquestador lo liga a su orden por OrderID, la referencia que envió al crear el
+// pago (ADR-0011), y lo deduplica por EventID.
+type Event struct {
+	EventID    string
+	PaymentID  string
+	OrderID    string
+	Status     string // APPROVED o REJECTED
+	OccurredAt time.Time
+}
+
+// EventResult es lo que pasó con un aviso al procesarlo.
+type EventResult string
+
+// Resultados de procesar un aviso de pago. Todos se responden con 200: la pasarela
+// solo debe reintentar cuando el orquestador no pudo guardar el aviso.
+const (
+	// EventApplied: el aviso cambió el estado de la orden.
+	EventApplied EventResult = "APPLIED"
+	// EventPending: llegó antes de tiempo; se guardó y se reaplica después.
+	EventPending EventResult = "PENDING"
+	// EventIgnored: se registró sin cambiar la orden (ya no la necesitaba).
+	EventIgnored EventResult = "IGNORED"
+	// EventDuplicate: el mismo eventId ya se había procesado.
+	EventDuplicate EventResult = "DUPLICATE"
+	// EventUnknownOrder: no existe la orden; no hay dónde guardarlo y queda en el log.
+	EventUnknownOrder EventResult = "UNKNOWN_ORDER"
+)
+
+// EventProcessor procesa los avisos de pago.
+type EventProcessor interface {
+	ProcessPaymentEvent(ctx context.Context, ev Event, correlationID string) (EventResult, error)
 }

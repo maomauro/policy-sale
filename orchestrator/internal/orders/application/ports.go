@@ -4,10 +4,12 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
 	"github.com/maomauro/policy-sale/orchestrator/internal/orders/domain"
+	paymentsapp "github.com/maomauro/policy-sale/orchestrator/internal/payments/application"
 )
 
 var (
@@ -52,6 +54,17 @@ type PaymentRecord struct {
 	Currency          string
 }
 
+// IssuePolicyType es el tipo del mensaje de outbox que pide emitir la póliza (ADR-0001).
+const IssuePolicyType = "ISSUE_POLICY"
+
+// IssuePolicyMessage es el mensaje que se encola, en la misma transacción que el
+// paso a PAID, para que el relay pida la emisión. La referencia externa de la
+// emisión es el orderId (Contratos de API, sección 5).
+func IssuePolicyMessage(orderID string) *OutboxMessage {
+	payload, _ := json.Marshal(map[string]string{"orderId": orderID})
+	return &OutboxMessage{Type: IssuePolicyType, Payload: payload}
+}
+
 // Change describe un cambio de estado de la orden.
 type Change struct {
 	To domain.Status
@@ -90,4 +103,16 @@ type Repository interface {
 	// si el estado no está permitido y con ErrConflict si otro proceso modificó la
 	// orden antes. ErrConflict también se devuelve si la orden ya no existe.
 	Transition(ctx context.Context, current domain.Order, change Change) (domain.Order, error)
+
+	// RegisterPaymentEvent registra un aviso de pago y, en la misma transacción, lo
+	// aplica a la orden según domain.ReactToPayment: cambia el estado (con el mensaje
+	// de outbox al pasar a PAID), lo deja pendiente o solo lo registra. Un eventId ya
+	// registrado devuelve EventDuplicate sin cambiar nada, y un orderId inexistente
+	// devuelve EventUnknownOrder. Los avisos de una misma orden se procesan de a uno.
+	RegisterPaymentEvent(ctx context.Context, ev paymentsapp.Event, correlationID string) (paymentsapp.EventResult, error)
+
+	// ApplyPendingPaymentEvents aplica los avisos que esperaban a que la orden llegara
+	// a PAYMENT_PENDING, en el orden en que llegaron, y devuelve la orden como quedó.
+	// Si la orden no está en PAYMENT_PENDING, no cambia nada.
+	ApplyPendingPaymentEvents(ctx context.Context, orderID, correlationID string) (domain.Order, error)
 }
