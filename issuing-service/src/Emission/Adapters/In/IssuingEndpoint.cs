@@ -14,6 +14,27 @@ public static class IssuingEndpoint
     public const string CorrelationHeader = "X-Correlation-Id";
     private const int MaxCorrelationLength = 64;
 
+    private const string CorrelationItem = "Emission.CorrelationId";
+
+    /// <summary>
+    /// Fija el correlation-id de cada solicitud (Contratos de API, sección 1) antes de llegar al
+    /// endpoint y lo deja como scope de log: así lo llevan también las líneas del framework y
+    /// las del cliente HTTP hacia el emisor, no solo las que escribimos nosotros.
+    /// </summary>
+    public static IApplicationBuilder UseCorrelation(this IApplicationBuilder app) =>
+        app.Use(async (http, next) =>
+        {
+            var correlationId = ReadCorrelationId(http);
+            http.Items[CorrelationItem] = correlationId;
+            http.Response.Headers[CorrelationHeader] = correlationId;
+
+            var log = http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Emission.Correlation");
+            using (log.BeginScope(new Dictionary<string, object> { ["correlationId"] = correlationId }))
+            {
+                await next(http);
+            }
+        });
+
     public static IEndpointRouteBuilder MapIssuing(this IEndpointRouteBuilder routes)
     {
         routes.MapPost("/issuing/policies", HandleAsync);
@@ -26,8 +47,7 @@ public static class IssuingEndpoint
         IssuePolicyService service,
         CancellationToken cancellationToken)
     {
-        var correlationId = ReadCorrelationId(http);
-        http.Response.Headers[CorrelationHeader] = correlationId;
+        var correlationId = http.Items[CorrelationItem] as string ?? ReadCorrelationId(http);
 
         var dto = await ReadBodyAsync(http, cancellationToken);
         if (dto is null)

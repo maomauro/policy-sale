@@ -46,6 +46,9 @@ public sealed class IssuePolicyService
             return new BusinessError(IssuanceCodes.InvalidRequest, problem);
         }
 
+        // Desde aquí, cada línea de log de esta emisión (incluidas las del cliente HTTP) lleva la externalRef.
+        using var scope = _log.BeginScope(new Dictionary<string, object> { ["externalRef"] = request.ExternalRef });
+
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(_options.Timeout);
 

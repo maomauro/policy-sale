@@ -4,6 +4,14 @@ using Emission.Application;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Logs en JSON, como el orquestador, con los scopes (correlationId, externalRef) en cada línea.
+builder.Logging.AddJsonConsole(options =>
+{
+    options.IncludeScopes = true;
+    options.UseUtcTimestamp = true;
+    options.TimestampFormat = "yyyy-MM-dd'T'HH:mm:ss.fff'Z' ";
+});
+
 // El emisor legado no tiene plazo propio en el cliente HTTP: lo fija el caso de uso (8 s en total).
 builder.Services.AddHttpClient<ILegacyIssuer, LegacyIssuerClient>((services, client) =>
 {
@@ -21,6 +29,7 @@ builder.Services.AddSingleton(new IssuanceOptions(IssuanceOptions.DefaultTimeout
 builder.Services.AddScoped<IssuePolicyService>();
 
 var app = builder.Build();
+app.UseCorrelation();
 app.MapIssuing();
 app.Run();
 

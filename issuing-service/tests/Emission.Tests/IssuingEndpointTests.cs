@@ -11,9 +11,12 @@ namespace Emission.Tests;
 
 public class IssuingEndpointTests
 {
-    private sealed class CapturingLoggerProvider : ILoggerProvider
+    private sealed class CapturingLoggerProvider : ILoggerProvider, ISupportExternalScope
     {
         private readonly List<string> _messages = new();
+        private IExternalScopeProvider _scopes = new LoggerExternalScopeProvider();
+
+        public void SetScopeProvider(IExternalScopeProvider scopeProvider) => _scopes = scopeProvider;
 
         public IReadOnlyList<string> Messages
         {
@@ -26,7 +29,7 @@ public class IssuingEndpointTests
             }
         }
 
-        public ILogger CreateLogger(string categoryName) => new CapturingLogger(this);
+        public ILogger CreateLogger(string categoryName) => new CapturingLogger(this, categoryName);
 
         public void Dispose()
         {
@@ -43,14 +46,16 @@ public class IssuingEndpointTests
         private sealed class CapturingLogger : ILogger
         {
             private readonly CapturingLoggerProvider _owner;
+            private readonly string _category;
 
-            public CapturingLogger(CapturingLoggerProvider owner)
+            public CapturingLogger(CapturingLoggerProvider owner, string category)
             {
                 _owner = owner;
+                _category = category;
             }
 
             public IDisposable? BeginScope<TState>(TState state)
-                where TState : notnull => null;
+                where TState : notnull => _owner._scopes.Push(state);
 
             public bool IsEnabled(LogLevel logLevel) => true;
 
@@ -61,7 +66,17 @@ public class IssuingEndpointTests
                 Exception? exception,
                 Func<TState, Exception?, string> formatter)
             {
-                _owner.Add(formatter(state, exception) + exception);
+                var scopes = new List<string>();
+                _owner._scopes.ForEachScope(
+                    (scope, list) =>
+                    {
+                        if (scope is IEnumerable<KeyValuePair<string, object>> pairs)
+                        {
+                            list.AddRange(pairs.Select(p => $"{p.Key}={p.Value}"));
+                        }
+                    },
+                    scopes);
+                _owner.Add($"[{_category}] {formatter(state, exception)}{exception} {{{string.Join("; ", scopes)}}}");
             }
         }
     }
@@ -313,5 +328,41 @@ public class IssuingEndpointTests
         using var response = await client.GetAsync("/healthz");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TodaLineaDeLogDeLaEmisionLlevaElCorrelationIdYLaExternalRef()
+    {
+        using var factory = new IssuingFactory();
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/issuing/policies") { Content = Body(ValidPayload()) };
+        request.Headers.Add("X-Correlation-Id", "corr-log-1");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var lines = factory.Logs.Messages.Where(m => m.StartsWith("[Emission.", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(lines);
+        Assert.All(lines, line => Assert.Contains("correlationId=corr-log-1", line));
+        Assert.Contains(lines, line => line.Contains($"externalRef={Samples.ExternalRef}", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task UnaSolicitudInvalidaTambienDejaElCorrelationIdEnElLog()
+    {
+        using var factory = new IssuingFactory();
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/issuing/policies")
+        {
+            Content = Body(ValidPayload(document: "ÑÑ")),
+        };
+        request.Headers.Add("X-Correlation-Id", "corr-log-2");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var lines = factory.Logs.Messages.Where(m => m.StartsWith("[Emission.", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(lines);
+        Assert.All(lines, line => Assert.Contains("correlationId=corr-log-2", line));
     }
 }
