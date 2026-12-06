@@ -197,7 +197,8 @@ Datos: PostgreSQL (sin caché). Despliegue objetivo: AWS (ECS Fargate, RDS Multi
 GitHub Actions valida cada cambio ([`ci.yml`](.github/workflows/ci.yml)): corre en cada pull request y en cada push a `main`.
 
 - Lint y pruebas por servicio: Go (`go vet` y `go test -race`) para el orquestador y el simulador, .NET para el servicio de emisión y Node para la consola. Cada servicio se activa solo cuando ya tiene código.
-- Ejecución en verde: [CI #8 en `main`](https://github.com/maomauro/policy-sale/actions/runs/47271079337). Historial completo en [Actions](https://github.com/maomauro/policy-sale/actions/workflows/ci.yml).
+- Prueba de punta a punta (job `e2e`): levanta todo con `./start.sh -d`, el mismo camino de la sección 1, y corre [`tests/e2e/smoke.sh`](tests/e2e/smoke.sh) contra el sistema real: camino feliz, reintento del emisor sin póliza duplicada, error de negocio, sesión del operador, consola, flujo en vivo y que la placa y el documento no aparezcan en los logs.
+- Ejecución en verde: CI #103 en `main` ([commit 6b70e87](https://github.com/maomauro/policy-sale/commit/6b70e87)), con todos los jobs incluido `e2e` (2 min 40 s). Historial completo en [Actions](https://github.com/maomauro/policy-sale/actions/workflows/ci.yml).
 - Métricas DORA: el pipeline está diseñado para medirlas con los datos de GitHub (PR, merges y ejecuciones). Cómo se calcula cada una: [Métricas DORA](https://dev.azure.com/maomauroc/policy-sale/_wiki/wikis/policy-sale.wiki?pagePath=/Proceso/Metricas%20DORA).
 
 ## Contribuir
