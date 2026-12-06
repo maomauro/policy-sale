@@ -11,38 +11,43 @@ Estado: borrador derivado de los ADR y de los diagramas (C4, estados y secuencia
 | Idempotencia | Cabecera `Idempotency-Key` obligatoria en `POST /orders`; si falta, `400` | ADR-0006 (decidido el 5 dic 2026) |
 | Trazabilidad | correlation-id en todas las llamadas y registros; cabecera `X-Correlation-Id` | arc42 §8 (decidido el 5 dic 2026) |
 | Formato de errores | Un solo formato para todos los errores: *Problem Details* (RFC 9457, `application/problem+json`) con `status`, un `code` propio, un mensaje (`detail`) y el `correlationId`. El cliente decide siempre por `status` y `code` | Decidido el 5 dic 2026 |
-| Autenticación del canal de venta | Clave de API del canal de venta en `POST /orders`; `401` si falta o es inválida. Nombre de la cabecera: por definir | Checklist de seguridad (decidido el 5 dic 2026) |
+| Autenticación del canal de venta | Clave de API del canal de venta en `POST /orders`, en la cabecera `X-Api-Key` (decidido el 6 dic 2026); `401` si falta o es inválida. El orquestador la lee de la variable `CHANNEL_API_KEY` | Checklist de seguridad (decidido el 5 dic 2026) |
 | Datos personales | Placa y documento se devuelven enmascarados y nunca van en claro a los logs | ADR-0007 |
 
 ## 2. Orquestador: API de órdenes (consola y canal de venta simulado)
 | Operación | Qué hace | Respuestas | Estado |
 |---|---|---|---|
-| `POST /orders` | Crea una orden. Cuerpo mínimo deducido del modelo de datos: placa, documento, año del vehículo, tipo de vehículo y código de ciudad; nombres exactos por definir | Ver la tabla de respuestas siguiente | Diseñado (secuencia 8a, ADR-0006) |
+| `POST /orders` | Crea una orden. Cuerpo JSON (decidido el 6 dic 2026): `plate`, `document`, `vehicleYear`, `vehicleType` (`CAR`, `MOTORCYCLE` o `TRUCK`) y `cityCode`. No admite otros campos | Ver la tabla de respuestas siguiente | Diseñado (secuencia 8a, ADR-0006) |
 | `GET /orders/{id}` | Detalle de la orden con su línea de tiempo (`ORDER_EVENTS`) | `200`, con datos personales enmascarados | Diseñado (8a, 8e) |
 | `GET /orders?status=` | Lista filtrable por estado, fecha y placa o documento exactos; campos: id, estado, valor y fechas | `200` | Diseñado (8e) |
 | Canal SSE | Envía los cambios de estado a la consola; ruta y formato del evento: por definir | Flujo de eventos | Decidido ([ADR-0010](../adr/0010-canal-de-actualizacion-de-la-consola.md)) |
 
-### Respuestas de `POST /orders` (decidido el 5 dic 2026)
+### Respuestas de `POST /orders` (decidido el 5 dic 2026; códigos y validaciones, 6 dic 2026)
 El cliente decide según la respuesta y, cuando es `202`, según el campo `status`.
 
 | Caso | Respuesta | Qué hace el cliente |
 |---|---|---|
-| Formato inválido, o falta la `Idempotency-Key` | `400` | Muestra el error de validación; no se crea orden |
-| Falta la clave de API del canal, o es inválida | `401` | No reintenta hasta corregir la credencial |
+| Formato inválido (`INVALID_REQUEST`), o falta la `Idempotency-Key` (`IDEMPOTENCY_KEY_REQUIRED`) | `400` | Muestra el error de validación; no se crea orden |
+| Falta la clave de API del canal, o es inválida (`INVALID_API_KEY`) | `401` | No reintenta hasta corregir la credencial |
 | Orden nueva, o misma clave y mismo cuerpo | `202` con `orderId` y `status` | Decide según el `status` |
-| Misma clave con un cuerpo distinto | `422` (`code` propio: clave ya usada con otra solicitud). El modelo guarda `request_hash` para detectarlo | Muestra el error; debe usar otra clave |
-| Falla interna | `5xx` | Reintenta con la misma clave |
+| Misma clave con un cuerpo distinto (`IDEMPOTENCY_KEY_REUSED`) | `422`. El modelo guarda `request_hash` para detectarlo | Muestra el error; debe usar otra clave |
+| Falla interna (`INTERNAL_ERROR`) | `5xx` | Reintenta con la misma clave |
 
 Qué hace el cliente según el `status` del `202`:
 - `PAYMENT_PENDING`: espera el resultado del pago.
 - `FAILED`: muestra «no se pudo completar».
 - `CREATED` o `QUOTED` (se agotó el tope de tiempo): sigue esperando por el canal SSE o consultando; la reconciliación continúa la orden.
 
+Validaciones del cuerpo (decididas el 6 dic 2026; los errores nunca repiten los datos recibidos): `plate` y `document` se normalizan (mayúsculas, sin espacios, guiones ni puntos); la placa tiene hasta 10 caracteres y el documento entre 4 y 20; `vehicleYear` va de 1950 al año siguiente al actual; `cityCode` tiene hasta 10 caracteres. `Idempotency-Key` tiene hasta 255 caracteres. La huella de la solicitud (`request_hash`) se calcula con una clave sobre los datos normalizados, así no se guardan datos personales para detectar un cuerpo distinto.
+
 Comportamiento (ADR-0006, ADR-0011):
 - La clave de idempotencia y la orden `CREATED` se guardan en la misma transacción, antes de llamar al cotizador.
-- La solicitud espera a cotizar y a crear el pago, con un **tope de tiempo total**. Valor de partida: por fijar al implementar, sin medir; se recalibra con las pruebas de caos. Si el tope se agota, responde `202` con el estado en que va la orden y la reconciliación la continúa.
+- La solicitud espera a cotizar y a crear el pago, con un **tope de tiempo total de 8 s** (decidido el 6 dic 2026; valor inicial, sin medir; se recalibra con las pruebas de caos y se puede cambiar con `REQUEST_TIMEOUT`). Si el tope se agota, responde `202` con el estado en que va la orden y la reconciliación la continúa.
+- El cotizador se llama hasta 3 veces dentro de la solicitud, con esperas de 200 y 400 ms (ADR-0005). Si falla en los 3 intentos, o responde `4xx`, la orden pasa a `FAILED`.
+- La cotización se guarda con su vigencia (`valid_until`). Si ya venció antes de crear el pago, la orden pasa a `FAILED` (ADR-0011).
+- La pasarela se llama una vez, con el `orderId` como referencia y sin ninguna transacción abierta sobre la orden mientras se espera. Si responde `4xx` o `5xx`, la orden pasa a `FAILED`. Si no se sabe el resultado (conexión cortada o tope agotado), la orden queda en `QUOTED`: crear el pago es idempotente por `orderId` y la reconciliación lo resuelve.
 - Una misma clave que llega mientras la primera solicitud sigue en curso recibe `202` con el estado actual de la orden, sin error.
-- Si un tercero está caído, o su circuit breaker está abierto, la orden pasa de inmediato a `FAILED` (sin esperar reintentos inútiles) y el cliente recibe `202` con `status` `FAILED`, porque la orden ya existe.
+- Si un tercero está caído, o su circuit breaker está abierto, la orden pasa de inmediato a `FAILED` (sin esperar reintentos inútiles) y el cliente recibe `202` con `status` `FAILED`, porque la orden ya existe. El circuit breaker se agrega en P-10; hasta entonces solo aplican los reintentos del cotizador.
 
 ## 3. Orquestador: receptor de webhooks de pago
 `POST /webhooks/payments`. Valida la firma HMAC y el formato, deduplica y siempre responde.
@@ -149,6 +154,5 @@ Acceso (decidido el 5 dic 2026): el simulador publica el puerto `8081` solo en l
 
 ## 7. Pendiente
 - Rutas definitivas, incluidos el SSE y el inicio y cierre de sesión.
-- Nombre de la cabecera de la clave de API del canal de venta.
-- Valor del tope de tiempo total de `POST /orders`.
 - Tiempo de conservación de las claves de idempotencia (ADR-0006).
+- Recalibrar el tope de 8 s y los reintentos del cotizador con las pruebas de caos (P-15).
