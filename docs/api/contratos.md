@@ -20,7 +20,7 @@ Estado: borrador derivado de los ADR y de los diagramas (C4, estados y secuencia
 | `POST /orders` | Crea una orden. Cuerpo JSON (decidido el 6 dic 2026): `plate`, `document`, `vehicleYear`, `vehicleType` (`CAR`, `MOTORCYCLE` o `TRUCK`) y `cityCode`. No admite otros campos | Ver la tabla de respuestas siguiente | Diseñado (secuencia 8a, ADR-0006) |
 | `GET /orders/{id}` | Detalle de la orden con su línea de tiempo (`ORDER_EVENTS`) y las acciones del operador | `200`, con datos personales enmascarados; `401`; `404 ORDER_NOT_FOUND` | Decidido (6 dic 2026); ver 2.1 |
 | `GET /orders?status=` | Lista filtrable por estado, fecha y placa o documento exactos; campos: id, estado, valor y fechas | `200`; `400`; `401` | Decidido (6 dic 2026); ver 2.1 |
-| Canal SSE | Envía los cambios de estado a la consola; ruta y formato del evento: por definir | Flujo de eventos | Decidido ([ADR-0010](../adr/0010-canal-de-actualizacion-de-la-consola.md)) |
+| `GET /events` | Flujo en vivo (SSE) con los cambios de estado de las órdenes | `200` con `text/event-stream`; `401`; `503` | Decidido (6 dic 2026, [ADR-0010](../adr/0010-canal-de-actualizacion-de-la-consola.md)); ver 2.2 |
 
 ### 2.1 Consulta de órdenes para la consola (decidido el 6 dic 2026)
 Las dos rutas exigen la sesión del operador (`Authorization: Bearer <token>`, ver 4.1); sin ella responden `401 INVALID_SESSION`.
@@ -32,6 +32,17 @@ Las dos rutas exigen la sesión del operador (`Authorization: Bearer <token>`, v
 - Un parámetro inválido da `400 INVALID_REQUEST` sin repetir lo recibido.
 
 `GET /orders/{id}` devuelve lo de la lista más `plateMasked`, `vehicleYear`, `vehicleType`, `cityCode`, `policyNumber` (`null` si no está emitida), `correlationId`, `version`, `events` (línea de tiempo: `type`, `fromStatus`, `toStatus`, `correlationId`, `createdAt`) y `actions` (acciones del operador: `action`, `reason`, `operator`, `createdAt`). La placa sale enmascarada y el documento no sale nunca (ADR-0007).
+
+### 2.2 Flujo en vivo de la consola (decidido el 6 dic 2026)
+`GET /events` exige la sesión del operador (`Authorization: Bearer <token>`, ver 4.1); sin ella responde `401 INVALID_SESSION`. Responde `200` con `Content-Type: text/event-stream` y deja la conexión abierta. La consola no envía nada por este canal.
+
+- **Evento.** Cada cambio de estado de una orden (también su creación) llega como `event: order.changed` con `data: {"orderId","status","updatedAt"}`. El aviso no lleva placa, documento ni valores: la consola consulta `GET /orders/{id}` para ver el detalle.
+- **Línea de vida.** Cada 15 s llega un comentario (`: vivo`) para que los proxies no corten una conexión sin tráfico. La primera línea es `retry: 3000`: el navegador espera 3 s antes de reconectarse.
+- **Sin repetición ni historial.** El flujo avisa lo que pasa mientras la consola está conectada; no guarda avisos ni usa `Last-Event-ID`. Al abrir o reabrir la conexión, la consola vuelve a leer la lista, que es la fuente de verdad.
+- **Cuándo se cierra.** Al vencer el token de la sesión, si la consola no alcanza a leer sus avisos (se le llena el buzón de 64), si el orquestador pierde la escucha de la base o al apagarse. La consola se reconecta sola; con la sesión vencida recibe `401` y vuelve al login.
+- **Cupo.** Hasta 200 consolas por réplica (valor inicial, sin medir); la siguiente recibe `503 TOO_MANY_STREAMS` con `Retry-After`.
+- **Cómo se produce.** Un disparador de la tabla `orders` (migración 0003) llama a `pg_notify` en la misma transacción que cambia la orden, así que el aviso sale solo si se confirma. Cada réplica del orquestador escucha el canal `order_changes` con una conexión propia y reparte a sus consolas. Cubre todos los caminos que cambian una orden (creación, webhook, emisión, reconciliación y acciones del operador) en un solo punto.
+- **Autenticación desde el navegador.** `EventSource` no permite cabeceras, y el token vive en una cookie `httpOnly` que el JavaScript no puede leer. Por eso el navegador abre el flujo en la propia consola (`/api/events`), y esta lee la cookie en el servidor y reenvía el flujo al orquestador con `Authorization: Bearer`. El orquestador mantiene un solo modo de autenticación y el token nunca va en una URL.
 
 ### Respuestas de `POST /orders` (decidido el 5 dic 2026; códigos y validaciones, 6 dic 2026)
 El cliente decide según la respuesta y, cuando es `202`, según el campo `status`.
@@ -209,7 +220,6 @@ Valores por defecto:
 Acceso (decidido el 5 dic 2026): el simulador publica el puerto `8081` solo en la máquina local (`127.0.0.1:8081`), además de estar en la red interna. Así el evaluador llama a `POST /chaos` desde su equipo, y nadie más. El código no filtra por IP: lo garantiza la publicación del puerto en `docker-compose.yml`.
 
 ## 7. Pendiente
-- Rutas definitivas del SSE.
 - Autenticación entre el orquestador y el servicio de emisión: hoy solo los protege la red interna (sección 5.1).
 - Tiempo de conservación de las claves de idempotencia (ADR-0006).
 - Recalibrar el tope de 8 s y los reintentos del cotizador con las pruebas de caos (P-15).

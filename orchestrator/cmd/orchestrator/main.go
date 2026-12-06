@@ -36,6 +36,15 @@ import (
 	"github.com/maomauro/policy-sale/orchestrator/migrations"
 )
 
+// Valores iniciales del flujo en vivo de la consola, sin medir (ADR-0010): hasta 200 consolas por
+// réplica, un buzón de 64 avisos por consola y una línea de vida cada 15 s para que los proxies
+// no corten una conexión sin tráfico.
+const (
+	streamMaxConnections = 200
+	streamBuffer         = 64
+	streamHeartbeat      = 15 * time.Second
+)
+
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	if err := run(log); err != nil {
@@ -127,12 +136,29 @@ func run(log *slog.Logger) error {
 	console := operationsapp.NewConsole(operationspg.NewReader(pool), repo)
 	operationsapi.NewConsole(console, protector, sessionAPI.Require, log).Register(mux)
 
+	// Flujo en vivo de la consola (ADR-0010): un escuchador por réplica toma los avisos que la base
+	// emite en cada cambio de orden (migración 0003) y el hub los reparte a las consolas conectadas.
+	hub := operationsapp.NewHub(streamMaxConnections, streamBuffer)
+	operationsapi.NewEvents(hub, sessionAPI.Require, streamHeartbeat, log).Register(mux)
+	listenCtx, stopListen := context.WithCancel(ctx)
+	listenDone := make(chan struct{})
+	go func() {
+		defer close(listenDone)
+		operationspg.NewListener(pool, hub, log).Run(listenCtx)
+	}()
+	defer func() {
+		stopListen()
+		<-listenDone
+	}()
+
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           httpx.Correlation(mux),
 		ReadHeaderTimeout: 5 * time.Second,
 		WriteTimeout:      cfg.RequestTimeout + 10*time.Second,
 	}
+	// Las conexiones del flujo en vivo no terminan solas: al apagar se cierran para no esperar el tope.
+	srv.RegisterOnShutdown(hub.DisconnectAll)
 
 	errc := make(chan error, 1)
 	go func() {
