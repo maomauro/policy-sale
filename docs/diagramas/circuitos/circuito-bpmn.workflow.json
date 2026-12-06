@@ -507,7 +507,7 @@
       "col": 2,
       "type": "backend",
       "label": "Relay del outbox publica",
-      "sublabel": "✓4 · SKIP LOCKED",
+      "sublabel": "✓4 · los marca IN_FLIGHT",
       "tag": "✓4",
       "explanation": "Página 1 (2 de 2). ✓4: outbox y circuit breaker, la compra queda en cola y observable."
     },

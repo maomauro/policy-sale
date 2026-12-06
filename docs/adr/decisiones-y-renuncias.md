@@ -1,6 +1,6 @@
 # Decisiones y renuncias
 
-> Fuente: wiki del proyecto, página `/Decisiones/Decisiones-y-renuncias`. Sincronizado el 2026-12-05. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Decisiones/Decisiones-y-renuncias`. Sincronizado el 2026-12-06. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se recorta alcance funcional, no calidad: priorizar bien vale más que entregar todo a medias. Las decisiones de arquitectura de mayor peso tienen su propio [ADR](README.md).
 
@@ -40,9 +40,10 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 
 ### API y consola
 - **Estado hacia el cliente:** `GET /orders/{id}`; la consola se actualiza por SSE ([ADR-0010](0010-canal-de-actualizacion-de-la-consola.md), aceptada el 4 dic 2026).
-- **Respuestas de `POST /orders`** (decidido el 5 dic 2026, detalle en [Contratos de API](../api/contratos.md)): espera a cotizar y a crear el pago con un tope de tiempo total; si se agota, responde `202` con el estado actual y la reconciliación continúa la orden. La `Idempotency-Key` es obligatoria (`400` si falta); la misma clave en curso devuelve `202` con el estado actual; la misma clave con otro cuerpo devuelve `422`. Si un tercero está caído, la orden pasa de inmediato a FAILED y el cliente recibe `202` con ese estado. Una clave de API del canal de venta, con `401` si falta o es inválida.
+- **Respuestas de `POST /orders`** (decidido el 5 dic 2026, detalle en [Contratos de API](../api/contratos.md)): espera a cotizar y a crear el pago con un tope de tiempo total; si se agota, responde `202` con el estado actual y la reconciliación continúa la orden. La `Idempotency-Key` es obligatoria (`400` si falta); la misma clave, en curso o ya terminada, devuelve siempre `202` con el estado actual de la orden (decidido el 6 dic 2026); la misma clave con otro cuerpo devuelve `422`. Si un tercero está caído, la orden pasa de inmediato a FAILED y el cliente recibe `202` con ese estado. Una clave de API del canal de venta, con `401` si falta o es inválida.
 - **Errores y trazabilidad:** un solo formato de error, *Problem Details* (RFC 9457) con `code` y `correlationId`; cabecera `X-Correlation-Id`.
 - **Operador:** se autentica con usuario y credencial; el nombre se toma de la sesión autenticada y se guarda como `OPS_ACTIONS.operator_id` (tabla `OPERATORS`). La cabecera `X-Operator` ya no es fuente de identidad ([ADR-0008](0008-autenticacion-de-la-consola.md)).
+- **Sesión del operador** (decidido el 6 dic 2026): token firmado sin estado, con vencimiento corto, en cookie `httpOnly`; sin tabla de sesiones ([ADR-0008](0008-autenticacion-de-la-consola.md)).
 - **Acciones del operador:** `POST /orders/{id}/actions` (propuesta).
 - **Solicitud inválida:** el servicio de emisión la devuelve como `ErrorDeNegocio`, sin reintento; se mantienen los cuatro resultados tipados del ADR-0002.
 - **Control del caos:** `POST /chaos` en el simulador. Permite activar caída del emisor, «timeout pero sí emitió», porcentaje de duplicados, pago rechazado y cotización fallida. El simulador publica el puerto 8081 solo en la máquina local (`127.0.0.1:8081`) para que el evaluador lo llame (decidido el 5 dic 2026).
@@ -50,11 +51,14 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 
 ### Datos
 - **Placa y documento:** se guardan cifrados, con hash para búsqueda y versión enmascarada para mostrar y para los registros ([ADR-0007](0007-proteccion-de-placa-y-documento.md)).
-- **ORDERS** guarda `vehicle_year`, `vehicle_type` (agregado el 5 dic 2026), `city_code` y `customer_ref` (hash con clave del documento).
-- **Cola:** tabla outbox en PostgreSQL con el relay dentro del orquestador; sin caché ni Redis.
-- **Avisos de la pasarela:** `WEBHOOK_EVENTS` guarda `order_id`, `provider_payment_id`, `provider_event_id` (único) y `received_at`.
+- **ORDERS** guarda `vehicle_year`, `vehicle_type` (agregado el 5 dic 2026), `city_code`. El hash con clave del documento queda solo en `document_hash` (se quitó `customer_ref`, el 6 dic 2026).
+- **Cola:** tabla outbox en PostgreSQL con el relay dentro del orquestador; sin caché ni Redis. El relay marca el mensaje `IN_FLIGHT` con `locked_until` y suelta la transacción antes de llamar al emisor; un índice único parcial impide dos mensajes activos del mismo tipo por orden (decidido el 6 dic 2026).
+- **Referencia al emisor:** `externalRef` es el `orderId`; no hay columna `external_ref` (decidido el 6 dic 2026).
+- **Idempotencia:** la misma `Idempotency-Key` devuelve siempre `202` con el estado actual de la orden; no se guarda la respuesta y `IDEMPOTENCY_KEYS` lleva `created_at` (decidido el 6 dic 2026).
+- **Avisos de la pasarela:** `WEBHOOK_EVENTS` guarda `order_id`, `provider_payment_id`, `provider_event_id` (único), `received_at` y `outcome` (`APPLIED`, `PENDING`, `IGNORED`), que reemplaza a `processed`; un aviso con `orderId` inexistente queda solo en el log (decidido el 6 dic 2026).
+- **Sesión del operador:** token firmado sin estado, con vencimiento corto, en cookie `httpOnly`; sin tabla de sesiones (decidido el 6 dic 2026, [ADR-0008](0008-autenticacion-de-la-consola.md)).
 - **Fechas:** se agregan fechas de creación y actualización a `QUOTES`, `PAYMENTS` y `OUTBOX_MESSAGES`, para auditoría y trazabilidad.
-- **Intentos de reconciliación:** se registran como eventos `RECONCILIATION_ATTEMPT` en `ORDER_EVENTS`, sin columna contador.
+- **Intentos de reconciliación:** se registran como eventos `RECONCILIATION_ATTEMPT` en `ORDER_EVENTS`, sin columna contador; cuentan desde que la orden entró a su estado actual.
 - **Migraciones:** archivos SQL numerados que aplica el orquestador al arrancar, con una tabla de control; sin herramienta externa.
 - **Habeas data:** el borrado cubre PostgreSQL y los backups, con una tabla de solicitudes de borrado.
 - **`SEARCH_HASH_KEY`:** no se rota hasta que exista el procedimiento de recálculo de hashes (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)).
@@ -77,4 +81,5 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 ## Pendiente
 
 - Recalibrar los parámetros de resiliencia con las pruebas de caos (P-15).
+- Valores de `vehicle_type`, `currency` y precisión de `NUMERIC`: con el contrato del cotizador, al escribir el simulador.
 - Valor del tope de tiempo total de `POST /orders` y nombre de la cabecera de la clave de API del canal de venta (ver [Contratos de API](../api/contratos.md)).

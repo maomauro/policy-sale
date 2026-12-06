@@ -1,8 +1,8 @@
 # ADR-0005: Estrategia de resiliencia ante fallas de terceros
 
-> Fuente: wiki del proyecto, página `/Decisiones/ADR-0005-Resiliencia-ante-fallas-de-terceros`. Sincronizado el 2026-12-05. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Decisiones/ADR-0005-Resiliencia-ante-fallas-de-terceros`. Sincronizado el 2026-12-06. La wiki es la fuente única: se edita allí y se copia aquí.
 
-**Estado:** Aceptada · **Fecha:** 3 dic 2026 · **Actualizada:** 5 dic 2026 · **Responsable:** Edgar Mauricio Cifuentes Acosta
+**Estado:** Aceptada · **Fecha:** 3 dic 2026 · **Actualizada:** 6 dic 2026 · **Responsable:** Edgar Mauricio Cifuentes Acosta
 
 ## Contexto
 Los terceros fallan de formas distintas: el cotizador puede dar error o demorarse, la pasarela de pagos puede enviar avisos duplicados o fuera de orden, y el emisor legado puede caerse o dejar una espera sin respuesta (*timeout*). El caso más delicado es este último: **un timeout no significa que la póliza no se emitió**. Si se reintenta sin verificar, se puede emitir dos veces.
@@ -34,7 +34,7 @@ Son valores iniciales, sin medición. Se recalibran con las pruebas de caos (ít
 | Reintentos antes de la DLQ | 5, con espera de 1, 2, 4, 8 y 16 s y jitter de ±20 % |
 | Circuit breaker (uno por tercero) | Se abre tras 5 fallos seguidos; prueba a los 30 s; se cierra tras 2 éxitos |
 | Reconciliación | Cada 5 min; órdenes no finales sin cambio de estado más de 30 min (el umbral del SLO); lotes de 50 |
-| Intentos de reconciliación en `CREATED`, `QUOTED` y `PAYMENT_PENDING` | 3. Al agotarse, la orden pasa a `FAILED` |
+| Intentos de reconciliación en `CREATED`, `QUOTED` y `PAYMENT_PENDING` | 3, contados desde que la orden entró a su estado actual. Al agotarse, la orden pasa a `FAILED` |
 | Límite en `ISSUING` | No usa los 3 intentos: cuentan los 5 reintentos del outbox. Al agotarse, DLQ y `REFUND_REQUIRED` |
 
 **Alcance del breaker** (decidido el 5 dic 2026): cubre a los tres terceros, cada uno con su propio breaker y los mismos valores de la tabla. Los reintentos con backoff y la DLQ siguen siendo solo del emisor, porque es el único que se llama desde el outbox.
@@ -49,15 +49,17 @@ La reconciliación cubre cuatro estados no finales. Cada estado tiene su propia 
 | `CREATED` | Volver a cotizar; el cotizador no tiene efectos secundarios |
 | `QUOTED` | Si la cotización sigue vigente, recrear el pago con la misma referencia (`orderId`), que la pasarela no duplica; si ya venció, la orden pasa a `FAILED` |
 | `PAYMENT_PENDING` | Consultar el estado del pago a la pasarela por `orderId` y aplicarlo como un evento de pago |
-| `ISSUING` | No consulta al emisor. Se asegura de que haya un mensaje pendiente en el outbox (si no lo hay, lo vuelve a encolar); el servicio de emisión consulta por `externalRef` antes de emitir y no reemite si la póliza ya existe. Si se agotan los 5 reintentos, DLQ y `REFUND_REQUIRED` |
+| `ISSUING` | No consulta al emisor. Se asegura de que haya un mensaje activo en el outbox (`PENDING` o `IN_FLIGHT`; si no lo hay, lo vuelve a encolar); el servicio de emisión consulta por `externalRef` antes de emitir y no reemite si la póliza ya existe. Si se agotan los 5 reintentos, DLQ y `REFUND_REQUIRED` |
 
 **`PAID` no tiene acción de reconciliación propia** (decidido el 5 dic 2026). El pago aprobado y el mensaje de emisión se guardan en la misma transacción (outbox), así que una orden no puede quedar en `PAID` sin su mensaje. Una orden detenida en `PAID` (relay parado, circuit breaker abierto) la cubre el outbox con sus reintentos y la DLQ, que termina en `REFUND_REQUIRED`. Sí cuenta en el indicador y la alerta de órdenes atascadas, para que sea visible.
 
-Cada intento queda registrado como un evento `RECONCILIATION_ATTEMPT` en `ORDER_EVENTS`, con la fecha y la respuesta del tercero, y los intentos de una orden se cuentan contando esos eventos. Así se puede ver el patrón de una orden atascada y distinguir una caída del tercero de un problema de la orden. Las razones de esta ampliación están en el [ADR-0011](0011-consistencia-del-circuito-de-pago.md).
+Cada intento queda registrado como un evento `RECONCILIATION_ATTEMPT` en `ORDER_EVENTS`, con la fecha y la respuesta del tercero, y los intentos de una orden se cuentan contando esos eventos. **Solo cuentan los hechos desde que la orden entró a su estado actual** (decidido el 6 dic 2026): una orden con 2 intentos en `CREATED` que pasa a `QUOTED` empieza con 0 intentos. Así se puede ver el patrón de una orden atascada y distinguir una caída del tercero de un problema de la orden. Las razones de esta ampliación están en el [ADR-0011](0011-consistencia-del-circuito-de-pago.md).
 
 **Al agotarse los 3 intentos en `CREATED`, `QUOTED` y `PAYMENT_PENDING`, la orden pasa a `FAILED`** (decidido el 5 dic 2026). En `CREATED` y `QUOTED` no hay pago, así que no hay nada que reembolsar. En `PAYMENT_PENDING` puede haber un pago vivo: si después llega un aviso de pago aprobado sobre esa orden `FAILED`, la orden pasa a `REFUND_REQUIRED` ([ADR-0011](0011-consistencia-del-circuito-de-pago.md), regla 5) y la resuelve el operador. Esta salida no es un vencimiento por `valid_until`: `PAYMENT_PENDING` sigue sin vencer por vigencia.
 
-**En `ISSUING` el límite lo ponen los reintentos del outbox** (decidido el 5 dic 2026), no los 3 intentos de reconciliación. La reconciliación no consulta al emisor (decidido el 5 dic 2026): se asegura de que exista un mensaje pendiente y deja que el outbox reintente; la consulta la hace el servicio de emisión antes de emitir ([Contratos de API](../api/contratos.md), §5). Así hay un solo contador que lleva a la DLQ y a `REFUND_REQUIRED`.
+**En `ISSUING` el límite lo ponen los reintentos del outbox** (decidido el 5 dic 2026), no los 3 intentos de reconciliación. La reconciliación no consulta al emisor (decidido el 5 dic 2026): se asegura de que exista un mensaje activo y deja que el outbox reintente; la consulta la hace el servicio de emisión antes de emitir ([Contratos de API](../api/contratos.md), §5). Así hay un solo contador que lleva a la DLQ y a `REFUND_REQUIRED`.
+
+**Cómo reclama el relay un mensaje** (decidido el 6 dic 2026): lo marca `IN_FLIGHT` con un `locked_until` y suelta la transacción antes de llamar al emisor, en lugar de mantener la fila bloqueada durante toda la llamada (hasta 10 s). Si el relay se cae, el mensaje vuelve a estar disponible al vencer `locked_until`. Un índice único parcial impide dos mensajes activos del mismo tipo para la misma orden (ver [Modelo de datos](../datos/modelo-de-datos.md)).
 
 ## Consecuencias
 - **Buenas:** no se pierden compras por fallas pasajeras. No se duplican emisiones. Una caída del emisor no tumba el sistema. Todo lo atascado es visible.

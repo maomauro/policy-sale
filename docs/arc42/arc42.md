@@ -1,6 +1,6 @@
 # Arquitectura (arc42)
 
-> Fuente: wiki del proyecto, página `/Arquitectura/arc42`. Sincronizado el 2026-12-05. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Arquitectura/arc42`. Sincronizado el 2026-12-06. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Estado: borrador. Las secciones marcadas como pendientes se completan durante el desarrollo.
 
@@ -98,7 +98,7 @@ Alertas y canal de notificación: diseñados en [Operación en AWS](../operacion
 
 - Una sola PostgreSQL, sin caché: a este volumen no se justifica nada más.
 - El orquestador no guarda estado en memoria: se puede escalar con más réplicas.
-- El relay del outbox usa `FOR UPDATE SKIP LOCKED`, de modo que varias réplicas no publican el mismo mensaje.
+- El relay del outbox reclama cada mensaje marcándolo `IN_FLIGHT` con un `locked_until` (usa `FOR UPDATE SKIP LOCKED` solo para reclamar), de modo que varias réplicas no publican el mismo mensaje. Un índice único parcial impide dos mensajes activos del mismo tipo por orden.
 - La telemetría vehicular, si se usa, queda aparte del camino crítico de la compra.
 
 ## 11. Riesgos y deuda técnica
