@@ -31,11 +31,11 @@ Los contratos de cada interfaz están en [Contratos de API](../api/contratos.md)
 - Orquestador con máquina de estados explícita: CREATED → QUOTED → PAYMENT_PENDING → PAID → ISSUING → ISSUED, más FAILED, REFUND_REQUIRED y REFUNDED (cierre del reverso manual).
 - Regla de asignación de lenguaje: Go orquesta y es la única fuente de las reglas de dominio; C# solo traduce, valida y normaliza frente al emisor legado (ADR-0002).
 - Estilo del código: hexagonal aplicada de forma ligera, con puertos solo en las fronteras reales y carpetas por dominio (ADR-0004).
-- Idempotencia en todas las fronteras: `Idempotency-Key` obligatoria en `POST /orders`, guardada junto con la orden `CREATED` en la misma transacción; deduplicación de webhooks por `eventId` y consulta al emisor por referencia antes de reintentar (ADR-0006).
+- Idempotencia en todas las fronteras: `Idempotency-Key` obligatoria en `POST /orders`, guardada junto con la orden `CREATED` en la misma transacción; deduplicación de webhooks por `eventId` (ADR-0006). El servicio de emisión consulta al emisor por referencia antes de emitir (ADR-0005, Contratos de API §5).
 - Circuito de pago consistente: el orquestador envía su `orderId` como referencia al crear el pago, la pasarela es idempotente por esa referencia y los avisos se ligan a la orden por `orderId` (ADR-0011).
 - Patrón outbox en PostgreSQL como cola (ADR-0001).
-- Resiliencia en capas: reintentos con backoff y jitter, DLQ en PostgreSQL, circuit breaker hacia el emisor y reconciliación (ADR-0005).
-- Job de reconciliación para órdenes atascadas en cuatro estados no finales: CREATED, QUOTED, PAYMENT_PENDING e ISSUING (ADR-0005, ADR-0011). PAID no tiene acción propia: la cubre el outbox con su DLQ, pero cuenta en el indicador de atascadas.
+- Resiliencia en capas: reintentos con backoff y jitter, DLQ en PostgreSQL, circuit breaker por tercero (cotizador, pasarela y emisor) y reconciliación (ADR-0005).
+- Job de reconciliación para órdenes atascadas en cuatro estados no finales: CREATED, QUOTED, PAYMENT_PENDING e ISSUING (ADR-0005, ADR-0011). Al agotarse los 3 intentos, CREATED, QUOTED y PAYMENT_PENDING pasan a FAILED, e ISSUING sigue a DLQ y REFUND_REQUIRED. PAID no tiene acción propia: la cubre el outbox con su DLQ, pero cuenta en el indicador de atascadas.
 - Sin reembolsos automáticos: una orden pagada que no se puede emitir pasa a REFUND_REQUIRED y la resuelve una persona (ADR-0003).
 - Protección de placa y documento: cifrado de campo, hash con clave (HMAC) para buscar, máscara al mostrar y nunca en logs (ADR-0007).
 - Autenticación mínima propia en la consola; el operador se toma de la sesión autenticada. Camino a producción: proveedor de identidad externo (ADR-0008).
@@ -52,9 +52,9 @@ Escenarios documentados en las secuencias (ver [Arquitectura](../architecture.md
 | Escenario | Qué muestra |
 |---|---|
 | Compra exitosa (8a) | Crear, cotizar, validar la vigencia, cobrar (202), webhook de aprobación, outbox, emisión e ISSUED |
-| Webhook duplicado, inválido o fuera de orden (8b) | Firma inválida: 401 o 400. Duplicado: 200 sin cambios. Fuera de orden: se guarda ligado a su orden por `orderId` y se reaplica |
-| Timeout pero sí emitió (8c) | El timeout da ResultadoDesconocido; se consulta por referencia y no se reemite; la reconciliación cubre lo que siga atascado |
-| Emisor caído y circuit breaker (8d) | Tras N fallos se abre el breaker y el mensaje queda en cola; si se agotan los reintentos: DLQ y REFUND_REQUIRED |
+| Webhook duplicado, inválido o fuera de orden (8b) | Firma inválida: 401 o 400. Duplicado: 200 sin cambios. Fuera de orden: se guarda ligado a su orden por `orderId` y se reaplica. Si falla el guardado: 5xx, para que la pasarela reintente |
+| Timeout pero sí emitió (8c) | El timeout da ResultadoDesconocido; el reintento pasa por el servicio de emisión, que consulta por referencia antes de emitir y no reemite; la reconciliación cubre lo que siga atascado |
+| Emisor caído y circuit breaker (8d) | Tras 5 fallos seguidos se abre el breaker y el mensaje queda en cola; si se agotan los reintentos: DLQ y REFUND_REQUIRED |
 | Operador resuelve una orden (8e) | Filtra REFUND_REQUIRED, reintenta o registra el reverso (la orden pasa a REFUNDED), con confirmación y registro del operador |
 
 ## 7. Vista de despliegue
@@ -69,7 +69,7 @@ El Terraform de la base RDS está en `infra/terraform/` (P-20); no se ha validad
 - Placa y documento cifrados, con hash para búsqueda y máscara para mostrar (ADR-0007).
 - Webhooks con firma HMAC y rotación con doble secreto.
 - Auditoría de acciones del operador, con la identidad tomada de la sesión autenticada (ADR-0008).
-- Manejo de errores: el servicio de emisión devuelve resultados tipados (Emitida, ErrorDeNegocio, ErrorTécnico, ResultadoDesconocido) y el orquestador decide: el error de negocio es final, el técnico se reintenta y el desconocido se consulta por referencia. Una solicitud inválida se devuelve como ErrorDeNegocio, sin reintento. El receptor de webhooks siempre responde (200, 401 o 400). Los errores de la API usan un solo formato, *Problem Details* (RFC 9457), con `code` y `correlationId` (ver [Contratos de API](../api/contratos.md)).
+- Manejo de errores: el servicio de emisión devuelve resultados tipados (Emitida, ErrorDeNegocio, ErrorTécnico, ResultadoDesconocido) y el orquestador decide: el error de negocio es final, el técnico y el desconocido se reintentan con la misma `externalRef` (el servicio de emisión consulta al emisor antes de emitir). Una solicitud inválida se devuelve como ErrorDeNegocio, sin reintento. El receptor de webhooks siempre responde: 200, 401 o 400, y 5xx solo si falla el guardado, para que la pasarela reintente. Los errores de la API usan un solo formato, *Problem Details* (RFC 9457), con `code` y `correlationId` (ver [Contratos de API](../api/contratos.md)).
 - Logs: cada registro lleva el correlation-id y nunca incluye placa ni documento en claro (ADR-0007). Formato de los logs: por definir (propuesta: JSON estructurado).
 - Configuración por ambiente: variables de entorno; secretos en `.env` en local y en Secrets Manager en AWS. Ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md).
 - Migraciones y datos de prueba: ver [Modelo de datos](../datos/modelo-de-datos.md).
@@ -107,7 +107,7 @@ Alertas y canal de notificación: diseñados en [Operación en AWS](../operacion
 - La autenticación propia de la consola no escala a muchos operadores ni ofrece doble factor; migrar a un proveedor de identidad externo antes de producción (ADR-0008).
 - Parámetros de resiliencia: valores de partida fijados en el ADR-0005 (4 dic 2026), sin medición. Se recalibran con las pruebas de caos (P-15).
 - Circuito de pago: depende de que la pasarela sea idempotente por referencia y consultable por `orderId`; con una pasarela real habría que exigirlo en el contrato, o pasar a enviar el pago por el outbox (ADR-0011).
-- Reconciliación de cuatro estados: qué hacer al agotar los intentos en CREATED, QUOTED y PAYMENT_PENDING sigue por definir (propuesta en el ADR-0005).
+- Reconciliación de cuatro estados: al agotarse los intentos, una orden en PAYMENT_PENDING pasa a FAILED aunque pudiera tener un pago vivo; si el pago se aprueba después, la orden pasa a REFUND_REQUIRED y la resuelve una persona (ADR-0005, ADR-0011).
 - Terraform de RDS sin validar ni aplicar (P-20).
 - Operación: el runbook y la observabilidad siguen pendientes hasta que existan servicios (`docs/operacion/`); las alertas y el borrado de datos están diseñados en [Operación en AWS](../operacion/operacion-en-aws.md).
 - Contratos de API en borrador, con puntos abiertos (rutas definitivas, cabeceras de firma y de la clave de API, acciones del operador, tope de tiempo de `POST /orders`). Ver [Contratos de API](../api/contratos.md).
@@ -134,7 +134,7 @@ Alertas y canal de notificación: diseñados en [Operación en AWS](../operacion
 - **PAID:** pago aprobado.
 - **ISSUING:** emisión solicitada al emisor legado.
 - **ISSUED:** póliza emitida y registrada.
-- **FAILED:** orden terminada sin éxito (cotización fallida o vencida, o pago rechazado).
+- **FAILED:** orden terminada sin éxito (cotización fallida o vencida, pago rechazado, o intentos de reconciliación agotados).
 - **REFUND_REQUIRED:** orden pagada que no se pudo emitir; una persona decide el reverso.
 - **REFUNDED:** estado final tras registrar el reverso manual.
 
@@ -150,7 +150,7 @@ Alertas y canal de notificación: diseñados en [Operación en AWS](../operacion
 - **Backoff:** espera creciente entre reintentos.
 - **Jitter:** variación aleatoria de esa espera para que los reintentos no coincidan.
 - **Timeout:** tiempo máximo de espera de una llamada. Tras un timeout el resultado es desconocido: pudo haberse emitido.
-- **Reconciliación:** job periódico que consulta el estado real de las órdenes (CREATED, QUOTED, PAYMENT_PENDING e ISSUING) atascadas más de 30 minutos (el umbral del SLO).
+- **Reconciliación:** job periódico que revisa las órdenes (CREATED, QUOTED, PAYMENT_PENDING e ISSUING) atascadas más de 30 minutos (el umbral del SLO) y actúa según su estado.
 - **`externalRef`:** identificador de la orden enviado al emisor para poder consultarla después.
 - **ACL (capa anticorrupción):** capa que traduce entre nuestro contrato limpio y el contrato del emisor legado.
 - **Resultado tipado:** respuesta del servicio de emisión con un tipo explícito: Emitida, ErrorDeNegocio, ErrorTécnico o ResultadoDesconocido.

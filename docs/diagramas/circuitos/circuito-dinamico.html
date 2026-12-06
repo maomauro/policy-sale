@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>policy-sale: circuito dinámico de compra</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1d2330; --muted: #5d6677; --line: #c2c8d3;
+    --accent: #0b7a5c; --accent-soft: #e2f4ee; --warn: #b4232f; --warn-soft: #fbe7e9;
+    --info: #2f5fd0; --info-soft: #e6edfb; --amber: #8a5200; --amber-soft: #fdf1dc;
+    --node: #ffffff; --node-ext: #fff8ec; --node-db: #f1ecfb; --token: #0b7a5c;
+    --zone-edge: rgba(47, 95, 208, .06); --zone-edge-line: #8fa8e6;
+    --zone-back: rgba(11, 122, 92, .05); --zone-back-line: #86c7b2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --panel: #1a1f28; --ink: #e6e9ef; --muted: #9aa3b5; --line: #3f4858;
+      --accent: #3ccf9f; --accent-soft: #143a30; --warn: #ff6b78; --warn-soft: #3d1c22;
+      --info: #7aa2ff; --info-soft: #1c2a4a; --amber: #f0b24a; --amber-soft: #3a2c12;
+      --node: #212733; --node-ext: #2a2518; --node-db: #261f36; --token: #2fb88b;
+      --zone-edge: rgba(122, 162, 255, .07); --zone-edge-line: #4a6299;
+      --zone-back: rgba(60, 207, 159, .05); --zone-back-line: #2f7a62;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 12px 20px 6px; }
+  .back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 600; font-size: 13px; text-decoration: none; }
+  .back:hover, .back:focus-visible { background: var(--accent); color: #fff; outline: none; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 14px; padding: 8px 20px 12px; }
+  .layout > aside { height: 0; min-height: 100%; display: flex; flex-direction: column; }
+  .layout > aside .grow { flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; }
+  .layout > aside .grow ol.steps { flex: 1 1 auto; max-height: none; }
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 1fr; }
+    .layout > aside { height: auto; min-height: 0; }
+    .layout > aside .grow ol.steps { max-height: 260px; }
+  }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .controls select { flex: 1 1 240px; min-width: 0; padding: 7px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; }
+  button { padding: 7px 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .speed { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+  .states { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+  .pill { font: 600 11px/1 ui-monospace, SFMono-Regular, Consolas, monospace; padding: 6px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .pill.visited { border-color: var(--accent); color: var(--accent); }
+  .pill.current { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pill.fail.visited { border-color: var(--warn); color: var(--warn); }
+  .pill.fail.current { background: var(--warn); border-color: var(--warn); color: #fff; }
+  .pill.sep { border: 0; padding: 6px 2px; }
+  svg { width: 100%; height: auto; display: block; }
+  .zone { stroke-width: 1.5; stroke-dasharray: 7 5; }
+  .zone.edge { fill: var(--zone-edge); stroke: var(--zone-edge-line); }
+  .zone.back { fill: var(--zone-back); stroke: var(--zone-back-line); }
+  .zone.sim { fill: none; stroke: var(--line); stroke-dasharray: 3 4; }
+  .zlabel { font: 600 12px system-ui, sans-serif; fill: var(--muted); }
+  .zlabel.sub { font-weight: 400; font-size: 11px; }
+  .n rect { fill: var(--node); stroke: var(--line); stroke-width: 1.5; }
+  .n.ext rect { fill: var(--node-ext); }
+  .n.db rect { fill: var(--node-db); }
+  .n.out rect { stroke-dasharray: 5 4; }
+  .n text { fill: var(--ink); font: 600 14px system-ui, sans-serif; text-anchor: middle; }
+  .n text.sub { fill: var(--muted); font: 400 11px system-ui, sans-serif; }
+  .n.active rect { stroke: var(--accent); stroke-width: 3; }
+  .n.pulse rect { animation: pulse 0.9s ease-in-out 2; }
+  @keyframes pulse { 50% { stroke-width: 6; } }
+  .e { stroke: var(--line); stroke-width: 2; fill: none; marker-end: url(#arrow); }
+  .e.async { stroke-dasharray: 6 5; }
+  .e.hot { stroke: var(--accent); stroke-width: 3; marker-end: url(#arrowHot); }
+  .e.hot.err { stroke: var(--warn); marker-end: url(#arrowErr); }
+  .elabel { fill: var(--muted); font: 11px system-ui, sans-serif; text-anchor: middle; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+  #token rect { fill: var(--token); }
+  #token.err rect { fill: var(--warn); }
+  #token text { fill: #fff; font: 700 11px ui-monospace, Consolas, monospace; text-anchor: middle; }
+  #msg { fill: var(--ink); font: 600 12px system-ui, sans-serif; text-anchor: middle; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
+  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 6px; }
+  .panel section + section { margin-top: 12px; }
+  .kv { display: grid; grid-template-columns: 92px 1fr; gap: 4px 10px; font-size: 13px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; word-break: break-word; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+  .http { display: inline-block; font: 700 12px ui-monospace, Consolas, monospace; padding: 2px 7px; border-radius: 5px; background: var(--info-soft); color: var(--info); }
+  .http.ok { background: var(--accent-soft); color: var(--accent); }
+  .http.bad { background: var(--warn-soft); color: var(--warn); }
+  .page { display: inline-block; font: 600 12px system-ui, sans-serif; padding: 1px 7px; border-radius: 5px; border: 1px solid var(--line); }
+  .rule { background: var(--info-soft); border-radius: 7px; padding: 8px 10px; font-size: 13px; }
+  .nv { display: inline-block; margin-top: 6px; background: var(--amber-soft); color: var(--amber); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
+  .nv::before { content: "⚠ sin verificar: "; font-weight: 700; }
+  ol.steps { margin: 0; padding-left: 24px; max-height: 190px; overflow: auto; font-size: 12.5px; }
+  ol.steps li { padding: 2px 4px; border-radius: 5px; color: var(--muted); cursor: pointer; }
+  ol.steps li.done { color: var(--ink); }
+  ol.steps li.now { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+  ol.steps li .flag { color: var(--amber); }
+  .desc { font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  footer { padding: 0 20px 16px; color: var(--muted); font-size: 12px; }
+  .sr { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="../circuitos.html">← Volver al menú de circuitos</a>
+  <h1>policy-sale: circuito dinámico de compra</h1>
+  <p>Una orden recorre los servicios paso a paso. Cada escenario sigue un camino del drawio (<code>policy-sale-diagramas.drawio</code>) y cada paso cita su página y su regla (ADR, RC o contrato). Lo que las fuentes no fijan aparece como <span class="nv" style="margin:0">ver panel</span>.</p>
+</header>
+
+<div class="layout">
+  <main class="card">
+    <div class="controls">
+      <label class="sr" for="scenario">Escenario</label>
+      <select id="scenario"></select>
+      <button id="play" class="primary">▶ Reproducir</button>
+      <button id="pause">⏸ Pausar</button>
+      <button id="step">⏭ Paso a paso</button>
+      <button id="reset">↺ Reiniciar</button>
+      <span class="speed"><label for="speed">Velocidad</label><input id="speed" type="range" min="0.5" max="2.5" step="0.25" value="1"></span>
+    </div>
+    <div class="states" id="states" aria-label="Estados de la orden"></div>
+    <svg id="stage" viewBox="0 0 1000 560" role="img" aria-labelledby="stageTitle">
+      <title id="stageTitle">Topología del circuito: canal de venta, consola, orquestador, PostgreSQL, servicio de emisión y simulador (cotizador, pasarela y emisor legado), con las redes edge y backend</title>
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--line)"/></marker>
+        <marker id="arrowHot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker>
+        <marker id="arrowErr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--warn)"/></marker>
+      </defs>
+      <g id="zones">
+        <rect class="zone back" x="250" y="10" width="740" height="540" rx="14"/>
+        <text class="zlabel" x="976" y="538" text-anchor="end">red backend (interna)</text>
+        <rect class="zone edge" x="10" y="160" width="450" height="390" rx="14"/>
+        <text class="zlabel" x="24" y="538">red edge</text>
+        <rect class="zone sim" x="752" y="18" width="226" height="378" rx="12"/>
+        <text class="zlabel" x="865" y="38" text-anchor="middle">Simulador · :8081</text>
+        <text class="zlabel sub" x="865" y="54" text-anchor="middle">backend · 127.0.0.1 para /chaos</text>
+      </g>
+      <g id="edges"></g>
+      <g id="nodes"></g>
+      <text id="msg" x="-100" y="-100"></text>
+      <g id="token" transform="translate(-200,-200)"><rect x="-66" y="-12" width="132" height="24" rx="12"/><text y="4">CREATED</text></g>
+    </svg>
+  </main>
+
+  <aside class="card panel" aria-live="polite">
+    <section>
+      <h2>Escenario</h2>
+      <p class="desc" id="scDesc"></p>
+      <p class="desc">Sigue: <span id="scPages" class="page">—</span></p>
+    </section>
+    <section>
+      <h2>Evento actual <span id="counter" class="mono"></span></h2>
+      <dl class="kv">
+        <dt>Tramo</dt><dd id="evRoute">—</dd>
+        <dt>Evento</dt><dd id="evTitle">Pulsa Reproducir o Paso a paso.</dd>
+        <dt>Contenido</dt><dd id="evBody">—</dd>
+        <dt>HTTP</dt><dd id="evHttp">—</dd>
+        <dt>Estado</dt><dd id="evState">—</dd>
+        <dt>Página</dt><dd id="evPage">—</dd>
+      </dl>
+    </section>
+    <section>
+      <h2>Regla aplicada</h2>
+      <div class="rule" id="evRule">—</div>
+      <div id="evNv"></div>
+    </section>
+    <section class="grow">
+      <h2>Pasos</h2>
+      <ol class="steps" id="stepList"></ol>
+    </section>
+  </aside>
+</div>
+
+<footer>
+  Fuentes, en orden de prioridad: <code>docs/diagramas/policy-sale-diagramas.drawio</code> (páginas 1, 1a, 1b, 1c, 1d, 4, 5, 6, 8a–8e); ADR-0005 y ADR-0011; Decisiones y renuncias; arc42 §4, §6 y §11; <code>docs/api/contratos.md</code> y <code>docs/casos-de-uso.md</code>. Reglas críticas RC-xx de <code>docs/calidad/estrategia-de-pruebas.md</code>. <code>orderId</code>, <code>eventId</code> y <code>externalRef</code> son los nombres de campo de las fuentes, no valores. Archivo autocontenido, sin dependencias externas.
+</footer>
+
+<script>
+"use strict";
+
+/* ---------- Topología (página 4 y docker-compose.yml) ---------- */
+const NODES = {
+  canal:   { x: 30,  y: 40,  w: 200, h: 72, label: "Canal de venta", sub: "simulado · llama a :8080", cls: "out" },
+  consola: { x: 40,  y: 420, w: 180, h: 72, label: "Consola", sub: "Next.js · :3000 · solo edge" },
+  orq:     { x: 272, y: 252, w: 168, h: 92, label: "Orquestador", sub: "Go · :8080 · backend y edge" },
+  db:      { x: 500, y: 452, w: 180, h: 72, label: "PostgreSQL", sub: "solo backend", cls: "db" },
+  iss:     { x: 500, y: 304, w: 180, h: 72, label: "Servicio de emisión", sub: "C# · ACL · :8082 · solo backend" },
+  cot:     { x: 772, y: 70,  w: 186, h: 64, label: "Cotizador", sub: "simulado", cls: "ext" },
+  pas:     { x: 772, y: 176, w: 186, h: 64, label: "Pasarela de pagos", sub: "simulada", cls: "ext" },
+  leg:     { x: 772, y: 308, w: 186, h: 64, label: "Emisor legado", sub: "simulado", cls: "ext" }
+};
+// Flechas de la página 4: quién llama a quién.
+const EDGES = [
+  { a: "canal", b: "orq", label: "POST /orders · GET /orders/{id}", lx: 125, ly: -40 },
+  { a: "consola", b: "orq", label: "API + SSE", lx: -36, ly: -6 },
+  { a: "orq", b: "cot", label: "cotizar", lx: 0, ly: -10 },
+  { a: "orq", b: "pas", label: "crear y consultar pago", lx: 30, ly: 26 },
+  { a: "pas", b: "orq", label: "webhook firmado", async: true, offset: 22, lx: -10, ly: -10 },
+  { a: "orq", b: "iss", label: "emitir", lx: 0, ly: 20 },
+  { a: "iss", b: "leg", label: "contrato legado", lx: 0, ly: -10 },
+  { a: "orq", b: "db", label: "SQL", lx: -22, ly: 4 }
+];
+
+const MAIN_STATES = ["CREATED", "QUOTED", "PAYMENT_PENDING", "PAID", "ISSUING", "ISSUED"];
+const FAIL_STATES = ["FAILED", "REFUND_REQUIRED", "REFUNDED"];
+
+/* ---------- Paso: origen, destino, título, contenido, HTTP, regla, página ---------- */
+const S = (f, t, title, body, http, rule, page, extra = {}) => Object.assign({ f, t, title, body, http, rule, page }, extra);
+const pre = (state, text, rule, page) => S("orq", "orq", "Estado de partida", text, "—", rule, page, { state });
+
+const NV_ISSUE_API = "Rutas y códigos HTTP entre el orquestador y el servicio de emisión: por definir (contratos §5).";
+const NV_WEBHOOK = "Nombre de la cabecera de firma y nombres exactos del cuerpo: por definir (contratos §3).";
+
+const postOrders = (page) => [
+  S("canal", "orq", "POST /orders", "Cabeceras <code>Idempotency-Key</code> y clave de API del canal; <code>X-Correlation-Id</code>. Cuerpo: placa, documento, año y tipo de vehículo y código de ciudad.", "—",
+    "ADR-0006 · contratos §1 y §2 · RC-15: sin Idempotency-Key, 400; sin clave de API válida, 401; misma clave con otro cuerpo, 422.", page,
+    { nv: "Nombre de la cabecera de la clave de API y nombres de los campos del cuerpo: por definir (contratos §1 y §2)." }),
+  S("orq", "db", "Guardar clave + orden CREATED (1 transacción)", "La clave de idempotencia y la orden se guardan juntas, antes de llamar a cualquier tercero.", "—",
+    "ADR-0006 · RC-16 · CU-01.", page, { state: "CREATED" })
+];
+
+const webhookIn = (status, page, rule) => S("pas", "orq", `Webhook ${status} (firma; eventId, orderId)`,
+  `<code>POST /webhooks/payments</code> · <code>eventId</code>, <code>paymentId</code>, <code>orderId</code>, <code>status: ${status}</code>, <code>occurredAt</code>, con firma HMAC.`, "—",
+  rule || "Contratos §3 · ADR-0011 regla 2: el aviso se liga a la orden por orderId.", page, { nv: NV_WEBHOOK });
+
+const validateWebhook = (page, text) => S("orq", "orq", "Valida firma HMAC y formato", text, "—",
+  "Página 1a · RC-04: firma inválida, 401; formato inválido, 400; la orden no cambia.", page);
+
+/* ---------- Escenarios ---------- */
+const SCENARIOS = [
+  { name: "1. Compra exitosa",
+    pages: "8a (con 1, 1a y 1b)",
+    desc: "Camino feliz de punta a punta: crear, cotizar, validar la vigencia, cobrar (202), webhook de aprobación, outbox, consulta previa, emisión e ISSUED.",
+    steps: () => [...postOrders("8a"),
+      S("orq", "cot", "Cotizar", "Datos del vehículo, con el correlation-id.", "—", "CU-02 · secuencia 8a.", "8a"),
+      S("cot", "orq", "quoteId, premium, validUntil", "El cotizador devuelve la prima y la vigencia.", "200",
+        "Decisiones y renuncias (Vigencia): el simulador fija validUntil a 30 días calendario (configurable); el orquestador no la calcula.", "8a"),
+      S("orq", "db", "QUOTED + cotización", "Se guarda la cotización con su <code>valid_until</code>.", "—", "CU-02 · secuencia 8a.", "8a", { state: "QUOTED" }),
+      S("orq", "orq", "Valida valid_until", "La cotización sigue vigente: se puede crear el pago.", "—",
+        "ADR-0011 (vigencia) · RC-09: valid_until se valida solo antes de crear el pago; si venció, FAILED (página 1).", "8a · 1"),
+      S("orq", "pas", "Crear pago (referencia = orderId)", "El orquestador envía su <code>orderId</code> como referencia.", "—",
+        "ADR-0011 regla 1: la pasarela es idempotente por esa referencia.", "8a"),
+      S("pas", "orq", "202 PENDING", "La pasarela acepta y confirmará por webhook.", "202", "Secuencia 8a · CU-03.", "8a"),
+      S("orq", "db", "PAYMENT_PENDING", "Desde aquí la orden no vence por valid_until.", "—",
+        "CU-03 · ADR-0011 (vigencia): PAYMENT_PENDING no vence por valid_until.", "8a", { state: "PAYMENT_PENDING" }),
+      S("orq", "canal", "202 orderId, status", "<code>status: PAYMENT_PENDING</code>: el cliente espera el resultado del pago.", "202",
+        "Contratos §2: POST /orders espera a cotizar y crear el pago, con un tope de tiempo total.", "8a",
+        { nv: "Valor del tope de tiempo total de POST /orders: por fijar al implementar (contratos §2)." }),
+      webhookIn("APPROVED", "8a"),
+      validateWebhook("1a", "Firma y formato válidos; <code>eventId</code> nuevo; la orden existe y está en PAYMENT_PENDING: se aplica el evento."),
+      S("orq", "db", "PAID + outbox (1 transacción)", "Cambio de estado y mensaje de emisión en la misma transacción.", "—",
+        "ADR-0001 · contratos §3 · página 1a.", "8a", { state: "PAID" }),
+      S("orq", "pas", "Respuesta al webhook", "registrado", "200", "Página 1a: «PAID, responde 200» · contratos §3.", "1a"),
+      S("orq", "orq", "El relay publica el mensaje", "Relay del outbox con el circuit breaker cerrado (<code>SKIP LOCKED</code>).", "—",
+        "Página 1 (2 de 2) · página 6: PAID → ISSUING cuando el relay publica con el breaker cerrado · RC-12.", "8a · 6"),
+      S("orq", "db", "ISSUING", "Transición registrada en ORDER_EVENTS.", "—", "Secuencia 8a.", "8a", { state: "ISSUING" }),
+      S("orq", "iss", "Emitir póliza", "Contrato limpio con <code>externalRef = orderId</code>.", "—", "Contratos §5 · CU-05.", "8a", { nv: NV_ISSUE_API }),
+      S("iss", "leg", "Consultar por externalRef (consulta previa)", "El servicio de emisión consulta antes de emitir.", "—",
+        "Contratos §5 · página 1b: «Consultar al emisor por referencia externa (idempotencia)».", "8a · 1b"),
+      S("iss", "iss", "¿Ya emitida? No: traducir", "Traduce al contrato del emisor (campos redundantes y formatos).", "—",
+        "Página 1b: «¿Ya emitida? No» → traducir → llamar al emisor con tiempo límite.", "1b",
+        { nv: "Respuesta concreta del emisor legado a la consulta: no documentada." }),
+      S("iss", "leg", "Emitir (externalRef)", "Llamada al emisor con tiempo límite.", "—", "ADR-0005: espera máxima al emisor de 10 s.", "8a"),
+      S("leg", "iss", "200 póliza", "Número de póliza.", "200", "Página 1b: «200 emitida» → Emitida.", "8a"),
+      S("iss", "orq", "Emitida {policyNumber}", "Resultado tipado.", "—", "Contratos §5: Emitida → ISSUED.", "8a", { nv: NV_ISSUE_API }),
+      S("orq", "db", "ISSUED + evento", "Se registra la póliza.", "—", "Secuencia 8a.", "8a", { state: "ISSUED" }),
+      S("canal", "orq", "GET /orders/{id}", "Consulta del estado.", "—", "CU-12 · contratos §2.", "8a"),
+      S("orq", "canal", "ISSUED", "Estado de la orden, con placa y documento enmascarados.", "200", "Contratos §2 · ADR-0007 · RC-10.", "8a")] },
+
+  { name: "2. Webhook duplicado",
+    pages: "8b (con 1a)",
+    desc: "La pasarela reenvía el mismo aviso. El segundo se detecta por eventId (provider_event_id único), responde 200 y no cambia la orden.",
+    steps: () => [pre("PAYMENT_PENDING", "Orden en PAYMENT_PENDING, esperando el webhook.", "Secuencia 8b: [orden ya en PAYMENT_PENDING].", "8b"),
+      webhookIn("APPROVED", "8b"),
+      validateWebhook("8b · 1a", "Firma y formato válidos; <code>eventId</code> nuevo; orden en PAYMENT_PENDING."),
+      S("orq", "db", "PAID + outbox", "Se aplica el evento en una transacción.", "—", "Secuencia 8b · contratos §3.", "8b", { state: "PAID" }),
+      S("orq", "pas", "200 registrado", "registrado", "200", "Contratos §3.", "8b"),
+      webhookIn("APPROVED", "8b", "Secuencia 8b: «webhook duplicado (mismo eventId)»."),
+      validateWebhook("8b", "La firma es válida: se pasa a la deduplicación."),
+      S("db", "orq", "Evento ya procesado", "<code>provider_event_id</code> ya registrado (restricción única).", "—",
+        "ADR-0011 regla 2 · RC-02 · página 1a: «¿Evento duplicado? Sí → Ignorado».", "8b · 1a"),
+      S("orq", "pas", "200 duplicado, sin cambios", "La orden sigue en PAID.", "200",
+        "Contratos §3: repetir el mismo estado sobre el mismo pago nunca cambia la orden.", "8b")] },
+
+  { name: "3. Webhook adelantado",
+    pages: "8b alt «llegó antes de PAYMENT_PENDING» (con 1a)",
+    desc: "El aviso llega antes de que el orquestador procese el 202 de la pasarela. La orden sigue en QUOTED: el evento se guarda como pendiente, ligado por orderId, y se reaplica al llegar a PAYMENT_PENDING.",
+    steps: () => [pre("QUOTED", "Orden en QUOTED con la cotización vigente.", "Página 6: en QUOTED, los avisos de pago adelantados quedan pendientes.", "6"),
+      S("orq", "pas", "Crear pago (referencia = orderId)", "Creación del pago.", "—", "ADR-0011 regla 1.", "8a"),
+      webhookIn("APPROVED", "8b"),
+      validateWebhook("8b", "Firma y formato válidos; <code>eventId</code> nuevo."),
+      S("orq", "orq", "Liga por orderId: ¿orden en PAYMENT_PENDING?", "No: sigue en QUOTED, que no es un estado final.", "—",
+        "Página 1a: «¿Orden en PAYMENT_PENDING? No» → «¿Orden en estado final, PAID o ISSUING? No».", "1a"),
+      S("orq", "db", "Guardar evento como pendiente (orden en QUOTED)", "Ligado a su orden por <code>order_id</code>.", "—",
+        "ADR-0011 regla 3 · RC-03.", "8b"),
+      S("orq", "pas", "200 registrado, pendiente", "registrado, pendiente", "200", "Contratos §3.", "8b"),
+      S("pas", "orq", "202 PENDING", "Llega la respuesta de la creación del pago.", "202", "Secuencia 8a.", "8a"),
+      S("orq", "db", "La orden llega a PAYMENT_PENDING", "Se guarda el nuevo estado.", "—", "Secuencia 8b: «orden llega a PAYMENT_PENDING».", "8b", { state: "PAYMENT_PENDING" }),
+      S("orq", "db", "Reaplicar evento: PAID + outbox", "El evento pendiente se aplica en una transacción.", "—",
+        "Página 1a: «Aplicar el evento (incluye reaplicar los guardados como pendientes)».", "8b", { state: "PAID",
+        nv: "Qué proceso dispara la reaplicación no está documentado." })] },
+
+  { name: "4. Webhook sobre orden en estado final",
+    pages: "1a rama «¿Orden en estado final, PAID o ISSUING? Sí» (con 8b y 6)",
+    desc: "Llega un pago aprobado para una orden que ya está en FAILED. No hay transición normal desde un estado final: el aviso se registra y, por ser aprobado sobre FAILED, la orden pasa a REFUND_REQUIRED para reverso manual.",
+    steps: () => [pre("FAILED", "Orden en FAILED con un pago vivo en la pasarela: estaba en PAYMENT_PENDING y la reconciliación agotó sus 3 intentos (no es un vencimiento por valid_until).",
+        "ADR-0005 (al agotarse los 3 intentos, PAYMENT_PENDING pasa a FAILED) · ADR-0011 (consecuencias) · página 1c (nota «Intentos y salida») · RC-21.", "1c"),
+      webhookIn("APPROVED", "1a"),
+      validateWebhook("1a", "Firma y formato válidos; <code>eventId</code> nuevo; la orden existe."),
+      S("orq", "orq", "¿PAYMENT_PENDING? No · ¿estado final, PAID o ISSUING? Sí", "FAILED es estado final. Con PAID, ISSUING, ISSUED, REFUND_REQUIRED o REFUNDED el estado quedaría intacto: la orden solo avanza (ADR-0006).", "—",
+        "Página 1a · contratos §3 · RC-14.", "1a"),
+      S("orq", "db", "Se registra: aprobado sobre FAILED → REFUND_REQUIRED", "Única transición permitida desde FAILED.", "—",
+        "ADR-0011 regla 5 · RC-21 · ADR-0003 (sin reembolso automático) · página 6: «pago aprobado sobre FAILED».", "1a · 6", { state: "REFUND_REQUIRED", err: true }),
+      S("orq", "pas", "200 registrado", "registrado", "200", "Página 1a: «Estado intacto: se registra… responde 200».", "1a")] },
+
+  { name: "5. Tercero caído → FAILED inmediato",
+    pages: "1 (1 de 2), rama «No o breaker abierto: FAILED inmediato (RC-20)»",
+    desc: "El cotizador falla y su circuit breaker está abierto: no se insiste. La orden pasa de inmediato a FAILED y el canal recibe 202 con status FAILED, porque la orden ya existe.",
+    steps: () => [...postOrders("1"),
+      S("orq", "cot", "Cotizar", "Pedido de cotización.", "—", "CU-02 · secuencia 8a.", "1 · 8a"),
+      S("cot", "orq", "Cotización fallida", "Falla del tercero (en la demo, «cotización fallida» activada con <code>POST /chaos</code>).", "500",
+        "Página 1, nota de terceros: el cotizador falla con 500 en ~5 % de las llamadas · CU-09.", "1", { err: true }),
+      S("orq", "orq", "¿Quedan reintentos y breaker cerrado? No", "Breaker abierto: FAILED inmediato, sin reintentos inútiles.", "—",
+        "Página 1: «No o breaker abierto: FAILED inmediato (RC-20)» · contratos §2.", "1", { err: true,
+        nv: "Número de reintentos y umbrales del circuit breaker del cotizador: no fijados (ADR-0005 solo fija los del emisor)." }),
+      S("orq", "db", "FAILED (cotización fallida)", "Cambio de estado con su evento registrado.", "—",
+        "Decisiones y renuncias (FAILED) · hallazgo ✓13.", "1", { state: "FAILED", err: true }),
+      S("orq", "canal", "202 status FAILED", "<code>orderId</code> y <code>status: FAILED</code>; el cliente muestra «no se pudo completar».", "202",
+        "Contratos §2 · RC-20.", "1", { err: true })] },
+
+  { name: "6. Timeout pero sí emitió",
+    pages: "8c alt «el emisor responde la consulta»",
+    desc: "El emisor emite la póliza pero no responde en 10 s. El timeout da ResultadoDesconocido. El orquestador no consulta: la consulta por externalRef es siempre del servicio de emisión, que encuentra la póliza y no reemite.",
+    steps: () => [pre("ISSUING", "Orden en ISSUING.", "Secuencia 8c: «emitir póliza (orden en ISSUING)».", "8c"),
+      S("orq", "iss", "Emitir póliza", "Contrato limpio con <code>externalRef = orderId</code>.", "—", "Secuencia 8c · contratos §5.", "8c", { nv: NV_ISSUE_API }),
+      S("iss", "leg", "Consultar por externalRef (consulta previa)", "Consulta antes de emitir: todavía no hay póliza para esa referencia.", "—",
+        "Contratos §5: el servicio de emisión consulta al emisor por externalRef antes de emitir · secuencia 8c.", "8c",
+        { nv: "Respuesta concreta del emisor legado a la consulta: no documentada." }),
+      S("iss", "leg", "Emitir (externalRef = orderId)", "Llamada con tiempo límite.", "—", "ADR-0005: espera máxima por llamada al emisor de 10 s.", "8c"),
+      S("leg", "leg", "Emite la póliza, pero no responde en 10 s", "La póliza queda emitida; la respuesta no llega a tiempo.", "timeout",
+        "Secuencia 8c · ADR-0005.", "8c", { err: true }),
+      S("iss", "iss", "Timeout: ResultadoDesconocido", "Pudo haber emitido.", "—",
+        "Contratos §5: ResultadoDesconocido es reintentable con la misma externalRef; el orquestador no consulta al emisor.", "8c", { err: true }),
+      S("iss", "leg", "Consultar por externalRef", "Consulta del servicio de emisión por referencia externa.", "—",
+        "Secuencia 8c · contratos §5 · RC-05: un timeout nunca autoriza a reemitir.", "8c",
+        { nv: "8c dibuja esta consulta justo después del timeout; arc42 §6 y contratos §5 la ubican en el reintento del orquestador con la misma externalRef. Ver contradicciones." }),
+      S("leg", "iss", "Póliza existe", "Número de póliza.", "—", "Secuencia 8c.", "8c"),
+      S("iss", "orq", "Emitida (no se reemite)", "Resultado tipado Emitida.", "—", "Secuencia 8c · contratos §5.", "8c", { nv: NV_ISSUE_API }),
+      S("orq", "db", "ISSUED + evento", "Si el emisor siguiera sin responder, la orden quedaría en ISSUING y la recogería la reconciliación (alternativa de 8c).", "—",
+        "Secuencia 8c · arc42 §6. En la alternativa «más tarde», la reconciliación reencola el mensaje y la emisión consulta antes de emitir.", "8c", { state: "ISSUED" })] },
+
+  { name: "7. Emisor caído y circuit breaker",
+    pages: "8d alt «el emisor volvió»",
+    desc: "El emisor cae. Tras 5 fallos seguidos se abre el circuit breaker: no se llama al emisor y el mensaje queda en cola sin gastar reintentos, con la orden en ISSUING. A los 30 s, en semiabierto, se retoma con los reintentos que le quedaban; el emisor volvió: es el primer éxito, y el breaker se cierra tras el segundo.",
+    steps: () => [pre("PAID", "Orden en PAID, con su mensaje en el outbox; el breaker está cerrado.", "Página 1 (2 de 2): «¿Circuit breaker abierto? No» → el relay publica.", "8d · 1"),
+      S("orq", "db", "Tomar mensajes pendientes (SKIP LOCKED)", "El relay del outbox toma el mensaje.", "—", "Secuencia 8d · ADR-0001 · RC-12.", "8d"),
+      S("orq", "iss", "Emitir póliza", "Contrato limpio con <code>externalRef</code>. La orden pasa a ISSUING al publicar.", "—",
+        "Página 6: PAID → ISSUING cuando el relay publica con el breaker cerrado · secuencia 8d.", "8d · 6", { state: "ISSUING", nv: NV_ISSUE_API }),
+      S("iss", "leg", "Consultar por externalRef y, si no existe, emitir", "Llamada con espera máxima de 10 s.", "—", "Secuencia 8d · contratos §5 · ADR-0005.", "8d"),
+      S("leg", "leg", "Ventana de caída total del emisor", "Sin respuesta.", "—", "Secuencia 8d · CU-09 (caída del emisor con POST /chaos).", "8d", { err: true }),
+      S("iss", "orq", "Técnico: 5xx o red (caída total)", "ErrorTécnico, reintentable.", "—", "Contratos §5 · página 1 (2 de 2): reintentos con backoff (1, 2, 4, 8 y 16 s) y jitter ±20 %.", "8d", { err: true, nv: NV_ISSUE_API }),
+      S("orq", "orq", "5 fallos: circuit breaker ABIERTO", "Tras 5 fallos seguidos se deja de llamar al emisor.", "—",
+        "ADR-0005 · RC-06 · secuencia 8d.", "8d", { err: true,
+        nv: "Cuántos de esos 5 fallos fueron de este mensaje, y por tanto cuántos reintentos le quedan, no está documentado." }),
+      S("orq", "db", "Mensaje queda en cola (no gasta reintentos)", "La orden sigue en ISSUING y no se pierde. Solo cuentan contra los 5 reintentos las llamadas hechas de verdad al emisor.", "—",
+        "ADR-0005 (breaker abierto y reintentos) · secuencia 8d.", "8d"),
+      S("orq", "orq", "Espera la ventana y pasa a semiabierto", "A los 30 s se retoma el mensaje con los reintentos que le quedaban.", "—", "ADR-0005 · secuencia 8d.", "8d"),
+      S("orq", "iss", "Una llamada de prueba (a los 30 s)", "Emitir póliza.", "—", "Secuencia 8d.", "8d", { nv: NV_ISSUE_API }),
+      S("iss", "leg", "Consultar por externalRef y, si no existe, emitir", "El emisor volvió.", "—", "Secuencia 8d · contratos §5.", "8d"),
+      S("leg", "iss", "200 póliza", "Número de póliza.", "200", "Secuencia 8d.", "8d"),
+      S("iss", "orq", "Emitida (1.er éxito; tras 2, breaker CERRADO)", "Resultado tipado Emitida. El breaker se cierra al sumar el segundo éxito.", "—", "ADR-0005 (se cierra tras 2 éxitos) · secuencia 8d.", "8d"),
+      S("orq", "db", "ISSUED + evento", "Se registra la póliza.", "—", "Secuencia 8d.", "8d", { state: "ISSUED" })] },
+
+  { name: "8. Reconciliación de orden atascada",
+    pages: "1c rama «PAYMENT_PENDING»",
+    desc: "El webhook nunca llegó (hallazgo 12). El job encuentra la orden atascada, registra el intento, consulta el pago a la pasarela por orderId y aplica el resultado como un evento de pago.",
+    steps: () => [pre("PAYMENT_PENDING", "Orden en PAYMENT_PENDING sin cambio de estado hace más de 30 min: el webhook no llegó.", "Hallazgo ✓12 · página 1c.", "1c"),
+      S("orq", "orq", "Cada 5 min", "Se dispara el job de reconciliación del orquestador.", "—", "ADR-0005 (valores de partida) · página 1c.", "1c"),
+      S("orq", "db", "Buscar órdenes no finales atascadas más de 30 min (lotes de 50)", "CREATED, QUOTED, PAYMENT_PENDING e ISSUING. PAID no tiene acción propia: la cubren el outbox y la DLQ, pero cuenta en la alerta de atascadas.", "—",
+        "ADR-0005 · ADR-0011 regla 4 · CU-06 · arc42 §10.", "1c"),
+      S("orq", "orq", "¿En qué estado? PAYMENT_PENDING", "Acción: consultar el pago antes de actuar.", "—", "ADR-0005 (reconciliación por estado) · RC-13.", "1c"),
+      S("orq", "db", "Registrar RECONCILIATION_ATTEMPT", "Evento en ORDER_EVENTS con la fecha y la respuesta del tercero; se cuentan para el límite de 3 intentos.", "—",
+        "ADR-0005 · RC-19 · página 1c (encabezado).", "1c", { nv: "Momento exacto del registro dentro del intento (antes o después de consultar): no documentado." }),
+      S("orq", "pas", "Consultar el estado del pago", "Por <code>orderId</code>.", "—", "ADR-0011 · contratos §3.1: la pasarela permite consultar un pago por orderId.", "1c",
+        { nv: "Ruta y formato de la consulta a la pasarela: no documentados." }),
+      S("pas", "orq", "Estado del pago: APPROVED", "La pasarela informa el pago aprobado.", "—", "Página 1c.", "1c",
+        { nv: "Formato de la respuesta: no documentado. Se muestra el caso APPROVED." }),
+      S("orq", "db", "Aplicar el resultado como evento de pago: PAID + outbox", "Mismo camino que un webhook aplicado, en una transacción y con bloqueo optimista (ORDERS.version).", "—",
+        "ADR-0005 · ADR-0011 (convergencia con ORDERS.version) · página 1a.", "1c · 1a", { state: "PAID" }),
+      S("orq", "orq", "Sigue el flujo principal", "La emisión continúa como en el escenario 1.", "—",
+        "Página 1c. Otras ramas: CREATED vuelve a cotizar; QUOTED recrea el pago (o FAILED si venció); ISSUING no consulta al emisor: asegura un mensaje pendiente en el outbox y el servicio de emisión consulta antes de emitir (ADR-0005). Si al tercer intento el pago sigue sin resolverse, la orden pasa a FAILED (ADR-0005, RC-21); en ISSUING el límite son los 5 reintentos del relay del outbox, que la envía a la DLQ.", "1c")] },
+
+  { name: "9. Operador resuelve REFUND_REQUIRED",
+    pages: "8d alt «sigue caído» + 8e alt «registrar el reverso ya hecho» (con 1d)",
+    desc: "El emisor sigue caído y se agotan los 5 reintentos del outbox: el mensaje va a la DLQ y la orden a REFUND_REQUIRED. Un operador autenticado la revisa en la consola y registra el reverso manual: la orden pasa a REFUNDED.",
+    steps: () => [pre("ISSUING", "Orden en ISSUING con su mensaje en cola; el emisor sigue caído.", "Secuencia 8d: [sigue caído y se agotan los reintentos]; la orden sigue en ISSUING.", "8d"),
+      S("orq", "orq", "¿Quedan reintentos (5)? No", "Se agotaron los 5 reintentos (1, 2, 4, 8 y 16 s, jitter ±20 %). Solo contaron las llamadas hechas al emisor; con el breaker abierto no se gastaron.", "—",
+        "ADR-0005 (límite en ISSUING y breaker abierto) · página 1 (2 de 2).", "8d · 1", { err: true }),
+      S("orq", "db", "Mover a la DLQ", "El mensaje pasa a la tabla de mensajes muertos.", "—", "ADR-0005 · RC-07.", "8d", { err: true }),
+      S("orq", "db", "REFUND_REQUIRED", "Sin reembolso automático.", "—", "ADR-0003 · RC-07 · página 6: ISSUING → REFUND_REQUIRED por reintentos agotados (DLQ).", "8d · 6", { state: "REFUND_REQUIRED", err: true }),
+      S("consola", "orq", "GET /orders?status=", "El operador abre la lista con el filtro REFUND_REQUIRED.", "—", "Secuencia 8e · CU-07.", "8e"),
+      S("orq", "db", "Consulta", "Lista de órdenes filtrada.", "—", "Secuencia 8e.", "8e"),
+      S("consola", "orq", "GET /orders/{id}", "Abre el detalle de la orden.", "—", "Secuencia 8e · contratos §2.", "8e"),
+      S("orq", "consola", "Orden + línea de tiempo", "Datos personales enmascarados.", "200", "Contratos §2 · ADR-0007.", "8e"),
+      S("consola", "consola", "Pide confirmación", "Registrar el reverso ya hecho: operaciones ya reversó el pago a mano en la pasarela. La otra acción, retry-issue, devolvería la orden a ISSUING.", "—",
+        "Página 1d · contratos §4: retry-issue y mark-reversal solo aplican desde REFUND_REQUIRED.", "8e · 1d"),
+      S("consola", "orq", "POST /orders/{id}/actions mark-reversal", "Acción <code>mark-reversal</code> con motivo (<code>reason</code>), con la sesión autenticada.", "—",
+        "Contratos §4 · ADR-0008 · RC-11 · CU-08: el operador sale de la sesión.", "8e",
+        { nv: "La ruta de acciones es una propuesta (contratos §4); el código HTTP de respuesta no está definido." }),
+      S("orq", "db", "OPS_ACTIONS + REFUNDED + evento", "Queda quién actuó y por qué. El reverso del dinero lo hizo operaciones, a mano y fuera del sistema, antes de registrarlo.", "—",
+        "Decisiones y renuncias (cierre del reverso) · ADR-0003 · página 1d.", "8e", { state: "REFUNDED" }),
+      S("orq", "consola", "SSE: estado actualizado", "La pantalla cambia sin recargar.", "—", "ADR-0010 · secuencia 8e.", "8e",
+        { nv: "Ruta y formato del evento SSE: por definir (contratos §2)." })] }
+];
+
+/* ---------- Dibujo ---------- */
+const NS = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const center = (n) => ({ x: n.x + n.w / 2, y: n.y + n.h / 2 });
+
+function borderPoint(n, toward) {
+  const c = center(n), dx = toward.x - c.x, dy = toward.y - c.y;
+  if (!dx && !dy) return c;
+  const sx = dx ? (n.w / 2) / Math.abs(dx) : Infinity, sy = dy ? (n.h / 2) / Math.abs(dy) : Infinity;
+  const s = Math.min(sx, sy);
+  return { x: c.x + dx * s, y: c.y + dy * s };
+}
+function segment(a, b, offset = 0) {
+  const A = NODES[a], B = NODES[b];
+  let p = borderPoint(A, center(B)), q = borderPoint(B, center(A));
+  if (offset) {
+    const len = Math.hypot(q.x - p.x, q.y - p.y) || 1, nx = -(q.y - p.y) / len * offset, ny = (q.x - p.x) / len * offset;
+    p = { x: p.x + nx, y: p.y + ny }; q = { x: q.x + nx, y: q.y + ny };
+  }
+  return { p, q };
+}
+
+const edgeEls = {};
+function drawStatic() {
+  const gE = $("edges"), gN = $("nodes");
+  EDGES.forEach((e) => {
+    const { p, q } = segment(e.a, e.b, e.offset || 0);
+    const line = el("line", { x1: p.x, y1: p.y, x2: q.x, y2: q.y, class: "e" + (e.async ? " async" : "") }, gE);
+    edgeEls[e.a + ">" + e.b] = line;
+    el("text", { x: (p.x + q.x) / 2 + (e.lx || 0), y: (p.y + q.y) / 2 + (e.ly || 0), class: "elabel" }, gE).textContent = e.label;
+  });
+  Object.entries(NODES).forEach(([id, n]) => {
+    const g = el("g", { class: "n " + (n.cls || ""), id: "n-" + id }, gN);
+    el("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 10 }, g);
+    el("text", { x: n.x + n.w / 2, y: n.y + n.h / 2 - 3 }, g).textContent = n.label;
+    el("text", { x: n.x + n.w / 2, y: n.y + n.h / 2 + 15, class: "sub" }, g).textContent = n.sub;
+  });
+  const st = $("states");
+  [...MAIN_STATES, "|", ...FAIL_STATES].forEach((s) => {
+    const span = document.createElement("span");
+    if (s === "|") { span.className = "pill sep"; span.textContent = "·"; }
+    else { span.className = "pill" + (FAIL_STATES.includes(s) ? " fail" : ""); span.dataset.state = s; span.textContent = s; }
+    st.appendChild(span);
+  });
+}
+
+/* ---------- Motor ---------- */
+const sel = $("scenario");
+SCENARIOS.forEach((s, i) => { const o = document.createElement("option"); o.value = i; o.textContent = s.name; sel.appendChild(o); });
+
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let steps = [], idx = -1, playing = false, anim = null, timer = null, orderState = null, visited = new Set();
+
+function stateBefore(i) { let s = null; for (let k = 0; k <= i; k++) if (steps[k].state) s = steps[k].state; return s; }
+
+function loadScenario() {
+  stop();
+  const sc = SCENARIOS[+sel.value];
+  steps = sc.steps();
+  idx = -1; orderState = null; visited = new Set();
+  $("scDesc").textContent = sc.desc;
+  $("scPages").textContent = "página " + sc.pages;
+  const ol = $("stepList"); ol.innerHTML = "";
+  steps.forEach((s, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `${s.title}${s.nv ? ' <span class="flag" title="sin verificar">⚠</span>' : ""}`;
+    li.addEventListener("click", () => jumpTo(i));
+    ol.appendChild(li);
+  });
+  placeToken("orq");
+  $("token").style.opacity = 0;
+  $("msg").textContent = "";
+  renderPanel(null); renderStates(); clearHighlights(); updateButtons();
+}
+
+function clearHighlights() {
+  document.querySelectorAll(".e.hot").forEach((e) => e.classList.remove("hot", "err"));
+  document.querySelectorAll(".n.active, .n.pulse").forEach((n) => n.classList.remove("active", "pulse"));
+}
+function placeToken(nodeId) {
+  const n = NODES[nodeId], c = center(n);
+  $("token").setAttribute("transform", `translate(${c.x},${n.y - 16})`);
+}
+function setTokenText() {
+  const t = $("token");
+  t.querySelector("text").textContent = orderState || "sin orden";
+  t.classList.toggle("err", FAIL_STATES.includes(orderState));
+}
+
+function renderStates() {
+  document.querySelectorAll(".pill[data-state]").forEach((p) => {
+    p.classList.toggle("visited", visited.has(p.dataset.state));
+    p.classList.toggle("current", p.dataset.state === orderState);
+  });
+}
+
+function httpClass(h) { if (/^2/.test(h)) return "http ok"; if (/^[45]|timeout/.test(h)) return "http bad"; return "http"; }
+
+function renderPanel(s) {
+  $("counter").textContent = s ? `(${idx + 1}/${steps.length})` : `(0/${steps.length})`;
+  $("evRoute").textContent = s ? (s.f === s.t ? NODES[s.f].label + " (interno)" : `${NODES[s.f].label} → ${NODES[s.t].label}`) : "—";
+  $("evTitle").textContent = s ? s.title : "Pulsa Reproducir o Paso a paso.";
+  $("evBody").innerHTML = s ? s.body : "—";
+  $("evHttp").innerHTML = s && s.http && s.http !== "—" ? `<span class="${httpClass(s.http)}">${s.http}</span>` : "—";
+  $("evState").innerHTML = s ? (s.state ? `<strong>${s.state}</strong> (cambia en este paso)` : (orderState || "sin orden")) : "—";
+  $("evPage").innerHTML = s ? `<span class="page">${s.page}</span>` : "—";
+  $("evRule").textContent = s ? s.rule : "—";
+  $("evNv").innerHTML = s && s.nv ? `<span class="nv">${s.nv}</span>` : "";
+  document.querySelectorAll("#stepList li").forEach((li, i) => { li.className = i < idx ? "done" : i === idx ? "now" : ""; });
+  const now = document.querySelector("#stepList li.now"); if (now) now.scrollIntoView({ block: "nearest" });
+}
+
+function applyStep(i, animate) {
+  const s = steps[i];
+  idx = i;
+  clearHighlights();
+  orderState = stateBefore(i);
+  visited = new Set(); for (let k = 0; k <= i; k++) if (steps[k].state) visited.add(steps[k].state);
+  setTokenText(); renderStates(); renderPanel(s);
+  $("token").style.opacity = orderState ? 1 : 0.85;
+  const msg = $("msg"); msg.textContent = s.title;
+  $("n-" + s.t).classList.add("active");
+  if (s.f === s.t) {
+    const n = $("n-" + s.f); void n.getBBox(); n.classList.add("pulse");
+    placeToken(s.f); const c = center(NODES[s.f]);
+    msg.setAttribute("x", Math.min(Math.max(c.x, 150), 850)); msg.setAttribute("y", NODES[s.f].y - 38);
+    return finish(animate);
+  }
+  const line = edgeEls[s.f + ">" + s.t] || edgeEls[s.t + ">" + s.f];
+  if (line) { line.classList.add("hot"); if (s.err) line.classList.add("err"); }
+  const { p, q } = s.f === "pas" && s.t === "orq" ? segment("pas", "orq", 22) : segment(s.f, s.t);
+  const dur = animate && !reduceMotion ? 1100 / +$("speed").value : 0;
+  const start = performance.now();
+  const tick = (now) => {
+    const k = dur ? Math.min(1, (now - start) / dur) : 1;
+    const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    const x = p.x + (q.x - p.x) * e, y = p.y + (q.y - p.y) * e;
+    $("token").setAttribute("transform", `translate(${x},${y - 20})`);
+    msg.setAttribute("x", Math.min(Math.max(x, 150), 850)); msg.setAttribute("y", y - 40);
+    if (k < 1) anim = requestAnimationFrame(tick); else { anim = null; finish(animate); }
+  };
+  anim = requestAnimationFrame(tick);
+}
+
+function finish(animate) {
+  updateButtons();
+  if (playing) {
+    if (idx >= steps.length - 1) { playing = false; updateButtons(); return; }
+    timer = setTimeout(() => applyStep(idx + 1, true), (reduceMotion ? 1800 : 900) / +$("speed").value);
+  }
+}
+
+function stop() { playing = false; if (anim) cancelAnimationFrame(anim); anim = null; clearTimeout(timer); timer = null; }
+function jumpTo(i) { stop(); applyStep(i, false); updateButtons(); }
+
+function updateButtons() {
+  const atEnd = idx >= steps.length - 1;
+  $("play").disabled = playing || atEnd;
+  $("pause").disabled = !playing;
+  $("step").disabled = playing || atEnd || !!anim;
+}
+
+$("play").addEventListener("click", () => { if (idx >= steps.length - 1) return; playing = true; updateButtons(); if (!anim) applyStep(idx + 1, true); });
+$("pause").addEventListener("click", () => { playing = false; clearTimeout(timer); timer = null; updateButtons(); });
+$("step").addEventListener("click", () => { if (anim || idx >= steps.length - 1) return; applyStep(idx + 1, true); updateButtons(); });
+$("reset").addEventListener("click", loadScenario);
+sel.addEventListener("change", loadScenario);
+
+drawStatic();
+loadScenario();
+</script>
+</body>
+</html>

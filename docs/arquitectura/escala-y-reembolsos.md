@@ -41,9 +41,9 @@ Historia P-23. Explica dos decisiones: por qué un diseño simple alcanza para e
 | Paso | Qué ocurre |
 |---|---|
 | 1. Pago aprobado | La orden pasa a PAID y luego a ISSUING (emisión en curso) |
-| 2. La emisión falla | Se agotan los reintentos (el mensaje va a la DLQ, la cola de mensajes fallidos), o un timeout deja el resultado incierto. También pasa a REFUND_REQUIRED un pago aprobado que llega sobre una orden ya FAILED |
+| 2. La emisión falla | Se agotan los reintentos (el mensaje va a la DLQ, la cola de mensajes fallidos). Un timeout no pasa directo a REFUND_REQUIRED: el resultado es desconocido y la emisión se reintenta con la misma `externalRef`. También pasa a REFUND_REQUIRED un pago aprobado que llega sobre una orden ya FAILED |
 | 3. La orden queda marcada | Estado **REFUND_REQUIRED** (reembolso requerido). El sistema no devuelve dinero |
-| 4. Revisa un operador | Un operador autenticado filtra las órdenes en REFUND_REQUIRED, revisa la evidencia y consulta al emisor, por `externalRef`, si la póliza existe |
+| 4. Revisa un operador | Un operador autenticado filtra las órdenes en REFUND_REQUIRED, revisa la evidencia registrada en la línea de tiempo de la orden, que incluye la consulta previa del servicio de emisión al emisor por `externalRef`. La consola no consulta al emisor |
 | 5. Decide | `retry-issue`: la orden vuelve a ISSUING. `mark-reversal`: registra el reverso manual y la orden pasa a **REFUNDED** |
 | 6. Queda registro | Cada acción pide confirmación y guarda quién la hizo y cuándo (auditoría) |
 
@@ -59,7 +59,7 @@ Historia P-23. Explica dos decisiones: por qué un diseño simple alcanza para e
 
 **Costo de la decisión:** el cliente puede esperar más por su reembolso y hay que atender la cola de casos. Es una tarea manual.
 
-**Cuándo revisarla:** si los casos en REFUND_REQUIRED se vuelven frecuentes y la consulta al emisor da resultados confiables, se evalúa automatizar los casos sin ambigüedad. Si la espera del cliente supera lo aceptable para el negocio, se revisa el proceso de atención. Hoy no hay dato de cuántas órdenes terminarán en este estado; las transiciones ya se registran en `ORDER_EVENTS`.
+**Cuándo revisarla:** si los casos en REFUND_REQUIRED se vuelven frecuentes y la consulta previa del servicio de emisión da resultados confiables, se evalúa automatizar los casos sin ambigüedad. Si la espera del cliente supera lo aceptable para el negocio, se revisa el proceso de atención. Hoy no hay dato de cuántas órdenes terminarán en este estado; las transiciones ya se registran en `ORDER_EVENTS`.
 
 ## Fuentes en este proyecto
 

@@ -35,7 +35,7 @@ Los avisos y la reconciliación convergen con el bloqueo optimista de `ORDERS.ve
 
 ## Consecuencias
 - **Buenas:** cada punto de falla identificado del circuito tiene una salida. Un aviso adelantado se liga a su orden. Una orden huérfana en `QUOTED` o `CREATED` se recupera sola. El diagrama principal casi no cambia.
-- **Malas:** la reconciliación cubre cuatro estados y no dos, así que P-15 crece. Una orden atascada puede tardar hasta 30 minutos en recuperarse, por el umbral. Un cliente que paga después de que su orden ya estaba en `FAILED` (por ejemplo, cotización vencida antes de crear el pago) termina en un reverso manual. Una pasarela real tendría que ofrecer las dos condiciones.
+- **Malas:** la reconciliación cubre cuatro estados y no dos, así que P-15 crece. Una orden atascada puede tardar hasta 30 minutos en recuperarse, por el umbral. Un cliente que paga después de que su orden ya estaba en `FAILED` (por ejemplo, la orden pasó a `FAILED` al agotar los intentos de reconciliación en `PAYMENT_PENDING` y la pasarela aprobó el pago después) termina en un reverso manual. Una pasarela real tendría que ofrecer las dos condiciones.
 
 ## Criterios de reversión
 - Si la pasarela real no ofrece idempotencia por referencia o consulta por `orderId`, se pasa a la opción B.

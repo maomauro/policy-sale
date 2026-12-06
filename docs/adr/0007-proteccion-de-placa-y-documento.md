@@ -2,7 +2,7 @@
 
 > Fuente: wiki del proyecto, página `/Decisiones/ADR-0007-Proteccion-de-placa-y-documento`. Sincronizado el 2026-12-03. La wiki es la fuente única: se edita allí y se copia aquí.
 
-**Estado:** Aceptada · **Fecha:** 3 dic 2026 · **Responsable:** Edgar Mauricio Cifuentes Acosta
+**Estado:** Aceptada · **Fecha:** 3 dic 2026 · **Actualizada:** 5 dic 2026 · **Responsable:** Edgar Mauricio Cifuentes Acosta
 
 ## Contexto
 Para cotizar y emitir una póliza el sistema maneja datos personales: la **placa** del vehículo y el **documento** de identidad del cliente. Si esos datos se filtran (por un respaldo, un acceso indebido o un registro de logs), el daño recae en el cliente y en el negocio. Además, la ley colombiana de protección de datos personales (*habeas data*) exige proteger estos datos y poder eliminarlos.
@@ -21,7 +21,7 @@ El equipo de operaciones, sin embargo, necesita buscar órdenes por placa o docu
 Opción C:
 - **Cifrado a nivel de campo:** la placa y el documento se guardan cifrados. Las claves se gestionan aparte de los datos, en el servicio de claves de AWS (*KMS*) cuando se despliegue en la nube.
 - **Hash con clave para buscar:** junto al dato cifrado se guarda una huella irreversible calculada con una clave secreta (*HMAC*). Permite encontrar una orden por placa o documento exactos sin descifrar nada. Se usa una huella con clave y no un hash simple, porque una placa tiene pocas combinaciones posibles y un hash simple se podría adivinar probándolas todas.
-- **Máscara al mostrar:** la consola muestra el dato parcialmente oculto (por ejemplo, solo los últimos caracteres), salvo donde sea imprescindible verlo completo.
+- **Máscara al mostrar:** la consola muestra la placa parcialmente oculta (por ejemplo, solo los últimos caracteres), salvo donde sea imprescindible verla completa. El documento no se muestra: solo se guarda cifrado y se busca por su hash.
 - **Nunca en logs en claro:** ningún registro del sistema contiene la placa completa ni el documento.
 - Las claves no se guardan en el repositorio. Se gestionan según la estrategia de secretos del proyecto.
 

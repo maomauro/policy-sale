@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>policy-sale · Circuitos</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --surface: #ffffff; --fg: #17202a; --muted: #5b6673; --line: #e1e5ea;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .08);
+    --shadow-hover: 0 6px 18px rgba(16, 24, 40, .10);
+    --s1: #c2410c; --s1-soft: #fff1e8;
+    --s2: #0f766e; --s2-soft: #e6f6f4;
+    --s3: #6d28d9; --s3-soft: #f2ecfd;
+    --s4: #1d4ed8; --s4-soft: #e9effd;
+    --focus: #2563eb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --surface: #171b21; --fg: #e7ebf0; --muted: #9aa4af; --line: #2a3038;
+      --shadow: none; --shadow-hover: 0 6px 18px rgba(0, 0, 0, .45);
+      --s1: #fb923c; --s1-soft: #2a1a10;
+      --s2: #2dd4bf; --s2-soft: #0f2522;
+      --s3: #a78bfa; --s3-soft: #1f1a33;
+      --s4: #60a5fa; --s4-soft: #132036;
+      --focus: #60a5fa;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.25rem; }
+
+  /* Encabezado */
+  header { padding: 2.5rem 0 1.5rem; }
+  .eyebrow { font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  h1 { font-size: 1.9rem; line-height: 1.2; margin: .35rem 0 .5rem; }
+  .lead { color: var(--muted); max-width: 62ch; margin: 0; }
+
+  /* Ruta sugerida */
+  .route {
+    margin-top: 1.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+    padding: .85rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
+  }
+  .route strong { margin-right: .25rem; font-size: .9rem; }
+  .route a {
+    text-decoration: none; font-size: .88rem; padding: .3rem .7rem; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--bg);
+  }
+  .route a:hover, .route a:focus-visible { border-color: var(--focus); outline: none; }
+  .route .arrow { color: var(--muted); }
+
+  /* Barra de etapas y buscador */
+  .toolbar {
+    position: sticky; top: 0; z-index: 5; background: var(--bg);
+    padding: .75rem 0; border-bottom: 1px solid var(--line); margin-bottom: 1.5rem;
+  }
+  .toolbar .wrap { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+  nav.stages { display: flex; flex-wrap: wrap; gap: .4rem; }
+  nav.stages a {
+    text-decoration: none; font-size: .85rem; font-weight: 600; padding: .35rem .75rem; border-radius: 8px;
+    color: var(--c); background: var(--c-soft);
+  }
+  nav.stages a:hover, nav.stages a:focus-visible { outline: 2px solid var(--c); outline-offset: 1px; }
+  .search { position: relative; flex: 0 1 300px; }
+  .search input {
+    width: 100%; font: inherit; font-size: .9rem; padding: .5rem .75rem .5rem 2rem; color: var(--fg);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  }
+  .search input:focus { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
+  .search svg { position: absolute; left: .65rem; top: 50%; transform: translateY(-50%); color: var(--muted); }
+
+  /* Etapas */
+  section.stage { margin-bottom: 2.25rem; scroll-margin-top: 4.5rem; }
+  .stage-head { display: flex; gap: .85rem; align-items: flex-start; margin-bottom: 1rem; }
+  .stage-num {
+    flex: none; width: 2.1rem; height: 2.1rem; border-radius: 10px; display: grid; place-items: center;
+    font-weight: 700; color: var(--c); background: var(--c-soft);
+  }
+  .stage-head h2 { font-size: 1.15rem; margin: 0; }
+  .stage-head p { margin: .1rem 0 0; color: var(--muted); font-size: .92rem; }
+  .s1 { --c: var(--s1); --c-soft: var(--s1-soft); }
+  .s2 { --c: var(--s2); --c-soft: var(--s2-soft); }
+  .s3 { --c: var(--s3); --c-soft: var(--s3-soft); }
+  .s4 { --c: var(--s4); --c-soft: var(--s4-soft); }
+
+  /* Tarjetas */
+  .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  a.card {
+    position: relative; display: flex; flex-direction: column; gap: .55rem; padding: 1.1rem 1.15rem 1rem;
+    text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: var(--shadow); transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease;
+  }
+  a.card::before {
+    content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c);
+  }
+  a.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); border-color: var(--c); }
+  a.card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .card-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+  .kind {
+    font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    padding: .15rem .5rem; border-radius: 6px; color: var(--c); background: var(--c-soft);
+  }
+  .go { color: var(--muted); font-size: 1.1rem; transition: transform .12s ease, color .12s ease; }
+  a.card:hover .go { transform: translateX(3px); color: var(--c); }
+  .card h3 { font-size: 1.02rem; margin: 0; line-height: 1.3; }
+  .card p { margin: 0; color: var(--muted); font-size: .9rem; }
+  .pages { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: auto; padding-top: .35rem; }
+  .pages span {
+    font-size: .75rem; padding: .1rem .45rem; border-radius: 5px; border: 1px solid var(--line); color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .pages .label { border: none; padding-left: 0; }
+
+  .empty { display: none; padding: 2rem; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; }
+  .hidden { display: none !important; }
+
+  footer { border-top: 1px solid var(--line); margin-top: 1rem; padding: 1.25rem 0 2.5rem; color: var(--muted); font-size: .85rem; }
+  footer p { margin: .25rem 0; max-width: 80ch; }
+  code { font-size: .88em; }
+
+  @media (max-width: 640px) {
+    h1 { font-size: 1.5rem; }
+    .search { flex-basis: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    a.card, .go { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <div class="eyebrow">policy-sale · diagramas</div>
+  <h1>Circuitos de la solución</h1>
+  <p class="lead">Recorridos interactivos que siguen una compra de póliza, del problema actual a la arquitectura. Cada tarjeta indica las páginas del <code>.drawio</code> de las que sale.</p>
+  <div class="route" aria-label="Ruta sugerida">
+    <strong>¿Primera vez?</strong>
+    <a href="circuitos/circuito-as-is.html">Situación actual</a><span class="arrow" aria-hidden="true">→</span>
+    <a href="circuitos/circuito-to-be.html">Proceso to-be</a><span class="arrow" aria-hidden="true">→</span>
+    <a href="circuitos/circuito-dinamico.html">Escenarios interactivos</a><span class="arrow" aria-hidden="true">→</span>
+    <a href="circuitos/circuito-c4.html">Arquitectura C4</a>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="wrap">
+    <nav class="stages" aria-label="Etapas">
+      <a class="s1" href="#problema">1 · El problema</a>
+      <a class="s2" href="#solucion">2 · La solución</a>
+      <a class="s3" href="#escenarios">3 · Escenarios</a>
+      <a class="s4" href="#arquitectura">4 · Modelo y arquitectura</a>
+    </nav>
+    <label class="search">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Buscar: webhook, emisor, 8c, AWS…" aria-label="Buscar circuitos">
+    </label>
+  </div>
+</div>
+
+<main class="wrap">
+
+  <section class="stage s1" id="problema">
+    <div class="stage-head">
+      <div class="stage-num">1</div>
+      <div><h2>El problema</h2><p>Cómo funciona hoy la venta y dónde se rompe.</p></div>
+    </div>
+    <div class="grid">
+      <a class="card s1" href="circuitos/circuito-as-is.html">
+        <div class="card-top"><span class="kind">Circuito</span><span class="go" aria-hidden="true">→</span></div>
+        <h3>Situación actual (as-is)</h3>
+        <p>El flujo directo, sin orquestador, y los 13 hallazgos con su solución en el to-be.</p>
+        <div class="pages"><span class="label">Páginas</span><span>0a</span><span>0b</span></div>
+      </a>
+    </div>
+  </section>
+
+  <section class="stage s2" id="solucion">
+    <div class="stage-head">
+      <div class="stage-num">2</div>
+      <div><h2>La solución, paso a paso</h2><p>El proceso to-be: de la solicitud al cierre, y el detalle de cada subproceso.</p></div>
+    </div>
+    <div class="grid">
+      <a class="card s2" href="circuitos/circuito-to-be.html">
+        <div class="card-top"><span class="kind">Circuito</span><span class="go" aria-hidden="true">→</span></div>
+        <h3>Proceso to-be</h3>
+        <p>Cotización, pago, emisión y fallas: el proceso principal en sus dos partes.</p>
+        <div class="pages"><span class="label">Páginas</span><span>1 (1 de 2)</span><span>1 (2 de 2)</span></div>
+      </a>
+      <a class="card s2" href="circuitos/circuito-subprocesos.html">
+        <div class="card-top"><span class="kind">Circuito</span><span class="go" aria-hidden="true">→</span></div>
+        <h3>Subprocesos to-be</h3>
+        <p>Webhook, emisión y capa anticorrupción, reconciliación y operaciones.</p>
+        <div class="pages"><span class="label">Páginas</span><span>1a</span><span>1b</span><span>1c</span><span>1d</span></div>
+      </a>
+      <a class="card s2" href="circuitos/circuito-bpmn.html">
+        <div class="card-top"><span class="kind">Vista completa</span><span class="go" aria-hidden="true">→</span></div>
+        <h3>BPMN to-be con subprocesos</h3>
+        <p>Todo el proceso en un solo lienzo: cada paso [+] lleva a su subproceso.</p>
+        <div class="pages"><span class="label">Páginas</span><span>1</span><span>1a a 1d</span></div>
+      </a>
+    </div>
+  </section>
+
+  <section class="stage s3" id="escenarios">
+    <div class="stage-head">
+      <div class="stage-num">3</div>
+      <div><h2>Escenarios en acción</h2><p>Una compra concreta, con sus estados, sus fallas y lo que hace el operador.</p></div>
+    </div>
+    <div class="grid">
+      <a class="card s3" href="circuitos/circuito-dinamico.html">
+        <div class="card-top"><span class="kind">Interactivo</span><span class="go" aria-hidden="true">→</span></div>
+        <h3>Escenarios paso a paso</h3>
+        <p>Nueve escenarios animados: compra exitosa, webhooks, terceros caídos, reconciliación y reverso.</p>
+        <div class="pages"><span class="label">Páginas</span><span>1</span><span>1a a 1d</span><span>6</span><span>8a a 8e</span></div>
+      </a>
+      <a class="card s3" href="circuitos/circuito-compra.html">
+        <div class="card-top"><span class="kind">Circuito</span><span class="go" aria-hidden="true">→</span></div>
+        <h3>Circuito de compra</h3>
+        <p>Estados de la orden, caminos de falla y reconciliación en un solo mapa.</p>
+        <div class="pages"><span class="label">Fuente</span><span>ADR</span><span>contratos</span><span>drawio</span></div>
+      </a>
+      <a class="card s3" href="circuitos/circuito-uml-2.html">
+        <div class="card-top"><span class="kind">Circuito</span><span class="go" aria-hidden="true">→</span></div>
+        <h3>Secuencias de los escenarios críticos</h3>
+        <p>Compra exitosa, webhook duplicado, timeout, emisor caído y operador.</p>
+        <div class="pages"><span class="label">Páginas</span><span>8a</span><span>8b</span><span>8c</span><span>8d</span><span>8e</span></div>
+      </a>
+    </div>
+  </section>
+
+  <section class="stage s4" id="arquitectura">
+    <div class="stage-head">
+      <div class="stage-num">4</div>
+      <div><h2>Modelo y arquitectura</h2><p>Quién hace qué, el modelo de dominio, los contenedores y dónde corre todo.</p></div>
+    </div>
+    <div class="grid">
+      <a class="card s4" href="circuitos/circuito-uml-1.html">
+        <div class="card-top"><span class="kind">Circuito</span><span class="go" aria-hidden="true">→</span></div>
+        <h3>Casos de uso, estados y dominio</h3>
+        <p>Actores y casos de uso, la máquina de estados de la orden y el modelo de dominio.</p>
+        <div class="pages"><span class="label">Páginas</span><span>5</span><span>6</span><span>7</span></div>
+      </a>
+      <a class="card s4" href="circuitos/circuito-c4.html">
+        <div class="card-top"><span class="kind">Circuito</span><span class="go" aria-hidden="true">→</span></div>
+        <h3>C4: contexto, contenedores y componentes</h3>
+        <p>Del nivel 1 al 3: el sistema, sus contenedores y el interior de cada uno.</p>
+        <div class="pages"><span class="label">Páginas</span><span>9a</span><span>9b</span><span>9c</span><span>9d</span><span>9e</span></div>
+      </a>
+      <a class="card s4" href="circuitos/circuito-datos-despliegue.html">
+        <div class="card-top"><span class="kind">Circuito</span><span class="go" aria-hidden="true">→</span></div>
+        <h3>Datos y despliegue</h3>
+        <p>La compra en Postgres, el entorno local con docker-compose y el objetivo en AWS.</p>
+        <div class="pages"><span class="label">Páginas</span><span>3</span><span>4</span><span>4b</span></div>
+      </a>
+    </div>
+  </section>
+
+  <p class="empty" id="empty">Ningún circuito coincide con la búsqueda.</p>
+</main>
+
+<footer class="wrap">
+  <p>Los circuitos derivan de los documentos y del <code>policy-sale-diagramas.drawio</code>: si hay una diferencia, mandan los documentos y el drawio.</p>
+  <p>Las marcas «⚠ sin verificar» son intencionales: señalan valores que ningún documento fija todavía.</p>
+</footer>
+
+<script>
+  (function () {
+    var q = document.getElementById("q");
+    var cards = Array.prototype.slice.call(document.querySelectorAll("a.card"));
+    var stages = Array.prototype.slice.call(document.querySelectorAll("section.stage"));
+    var empty = document.getElementById("empty");
+    var norm = function (s) { return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); };
+    var text = cards.map(function (c) { return norm(c.textContent); });
+    q.addEventListener("input", function () {
+      var terms = norm(q.value).split(/\s+/).filter(Boolean);
+      var shown = 0;
+      cards.forEach(function (c, i) {
+        var ok = terms.every(function (t) { return text[i].indexOf(t) !== -1; });
+        c.classList.toggle("hidden", !ok);
+        if (ok) shown++;
+      });
+      stages.forEach(function (s) {
+        s.classList.toggle("hidden", !s.querySelector("a.card:not(.hidden)"));
+      });
+      empty.style.display = shown ? "none" : "block";
+    });
+  })();
+</script>
+</body>
+</html>
