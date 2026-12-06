@@ -6,12 +6,41 @@ Plataforma de venta de pólizas de seguro de vehículos: cotización, pago y emi
 
 ## 1. Cómo levantar todo en un comando
 
+Requisitos: Docker con Compose v2 y bash (Linux o macOS; en Windows, Git Bash o WSL).
+
 ```bash
-cp .env.example .env   # completar las variables sin valor
-docker compose up --build
+./start.sh
 ```
 
-Levanta PostgreSQL, el simulador, el servicio de emisión, el orquestador (puerto 8080) y la consola (puerto 3000). Hasta que los servicios tengan código, solo se puede levantar PostgreSQL con `docker compose up postgres`.
+La primera vez crea `.env` con secretos aleatorios generados en tu máquina (no se sube al repositorio), construye las imágenes y levanta PostgreSQL, el simulador, el servicio de emisión, el orquestador y la consola. Tarda unos minutos mientras se construyen las imágenes. Si `.env` ya existe, no lo toca. Cualquier argumento pasa a `docker compose up` (por ejemplo `./start.sh -d` para dejarlo en segundo plano).
+
+| Qué | Dónde |
+|---|---|
+| Consola de operaciones | <http://localhost:3000>. El usuario y la contraseña del operador los imprime `start.sh` la primera vez y quedan en `.env` (`SEED_OPERATOR_USERNAME` y `SEED_OPERATOR_PASSWORD`) |
+| API del orquestador | <http://localhost:8080> |
+| Panel de caos del simulador | <http://localhost:8081/chaos> (solo desde tu máquina) |
+
+**Probar una venta.** Crea una orden como lo haría el canal de venta; aparece en la consola y avanza sola hasta emitida:
+
+```bash
+curl -s -X POST http://localhost:8080/orders \
+  -H "X-Api-Key: $(grep '^CHANNEL_API_KEY=' .env | cut -d= -f2-)" \
+  -H "Idempotency-Key: demo-1" -H "Content-Type: application/json" \
+  -d '{"plate":"ABC123","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}'
+```
+
+**Provocar fallos.** El simulador acepta cambios parciales de su configuración. Con esto la pasarela rechaza los pagos: crea otra orden con una `Idempotency-Key` distinta (con la misma clave la API devuelve la orden anterior) y termina en `FAILED`:
+
+```bash
+curl -s -X POST http://localhost:8081/chaos -H "Content-Type: application/json" -d '{"psp":{"outcome":"REJECTED"}}'
+curl -s -X POST http://localhost:8081/chaos/reset   # vuelve al camino feliz
+```
+
+**Apagar.** `docker compose down` conserva los datos; `docker compose down -v` los borra.
+
+**Si el orquestador no arranca con `password authentication failed`.** Postgres fija su contraseña al crear el volumen de datos. Si ya existía uno de una corrida anterior con otro `.env`, la contraseña nueva no coincide. Se resuelve con `docker compose down -v && ./start.sh` (borra los datos locales).
+
+**Sin el script.** Es equivalente: `cp .env.example .env`, completar los valores sin rellenar (cómo generar cada uno: [Secretos y configuración](docs/seguridad/secretos-y-configuracion.md)) y `docker compose up --build`.
 
 ## 2. Video de sustentación
 

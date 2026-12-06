@@ -6,7 +6,7 @@ Cómo se manejan los secretos y la configuración de policy-sale, en local y en 
 
 ## Reglas
 - Ningún secreto en el repositorio ni en los logs. El archivo `.env` está fuera del control de versiones.
-- Local: un archivo `.env` creado a partir de `.env.example`.
+- Local: un archivo `.env` creado a partir de `.env.example`. `./start.sh` lo crea solo, con secretos aleatorios generados en la máquina, si no existe (decidido el 6 dic 2026).
 - AWS: Secrets Manager para los secretos y KMS para las llaves de cifrado (arc42 §7).
 - Placa y documento nunca aparecen en claro en la configuración ni en los logs (ADR-0007).
 

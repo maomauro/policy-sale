@@ -1,6 +1,6 @@
 # Entorno local de policy-sale.
-# Uso: copiar .env.example a .env, completarlo y ejecutar `docker compose up --build`.
-# Los servicios se construyen cuando tengan código; hasta entonces: `docker compose up postgres`.
+# Uso: ./start.sh (crea .env con secretos aleatorios si no existe y ejecuta `docker compose up --build`).
+# Sin el script: copiar .env.example a .env, completarlo y ejecutar `docker compose up --build`.
 
 name: policy-sale
 
