@@ -21,6 +21,9 @@ var (
 	ErrCircuitOpen = fmt.Errorf("payments: circuit breaker de la pasarela abierto: %w", ErrUnavailable)
 )
 
+// ErrPaymentNotFound: la pasarela no tiene un pago con esa referencia (404).
+var ErrPaymentNotFound = errors.New("payments: la pasarela no tiene un pago con esa referencia")
+
 // Request crea un pago. OrderID es la referencia: el mismo OrderID devuelve el
 // mismo pago, así que repetir la llamada es seguro (ADR-0011).
 type Request struct {
@@ -78,4 +81,13 @@ const (
 // EventProcessor procesa los avisos de pago.
 type EventProcessor interface {
 	ProcessPaymentEvent(ctx context.Context, ev Event, correlationID string) (EventResult, error)
+}
+
+// Lookup consulta a la pasarela el estado de un pago por la referencia (orderId). Lo usa la
+// reconciliación (ADR-0005, ADR-0011). Es una consulta: no crea ni cambia nada.
+type Lookup interface {
+	// GetPayment devuelve el pago de la orden con su estado actual en la pasarela (PENDING,
+	// APPROVED o REJECTED). Sin pago, ErrPaymentNotFound; con la pasarela caída, ErrUnavailable;
+	// con una respuesta ilegible o un corte, ErrUnknownOutcome; con el breaker abierto, ErrCircuitOpen.
+	GetPayment(ctx context.Context, orderID, correlationID string) (Payment, error)
 }

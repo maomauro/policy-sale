@@ -33,6 +33,8 @@ import (
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/resilience"
 	"github.com/maomauro/policy-sale/orchestrator/internal/quoting/adapters/out/quoterclient"
 	quotingapp "github.com/maomauro/policy-sale/orchestrator/internal/quoting/application"
+	reconciliationpg "github.com/maomauro/policy-sale/orchestrator/internal/reconciliation/adapters/out/postgres"
+	reconciliationapp "github.com/maomauro/policy-sale/orchestrator/internal/reconciliation/application"
 	"github.com/maomauro/policy-sale/orchestrator/migrations"
 )
 
@@ -87,7 +89,11 @@ func run(log *slog.Logger) error {
 	// tras 5 fallos seguidos, prueba a los 30 s, se cierra tras 2 éxitos). Con el breaker
 	// abierto, POST /orders no llama al tercero y la orden pasa de inmediato a FAILED.
 	quoter := quotingapp.Guard(quoterclient.New(cfg.QuoterURL, client, quoterclient.DefaultTimeout), resilience.NewBreaker(resilience.BreakerConfig{Name: "quoter", Log: log}))
-	psp := paymentsapp.Guard(pspclient.New(cfg.PSPURL, client, pspclient.DefaultTimeout), resilience.NewBreaker(resilience.BreakerConfig{Name: "psp", Log: log}))
+	// Crear pagos y consultarlos hablan con la misma pasarela: comparten el breaker.
+	pspBreaker := resilience.NewBreaker(resilience.BreakerConfig{Name: "psp", Log: log})
+	pspHTTP := pspclient.New(cfg.PSPURL, client, pspclient.DefaultTimeout)
+	psp := paymentsapp.Guard(pspHTTP, pspBreaker)
+	pspLookup := paymentsapp.GuardLookup(pspHTTP, pspBreaker)
 	orders := ordersapp.NewService(repo, quoter, psp, retry, cfg.RequestTimeout, log)
 
 	// Relay del outbox (ADR-0001): entrega el mensaje ISSUE_POLICY al servicio de emisión
@@ -112,6 +118,23 @@ func run(log *slog.Logger) error {
 	defer func() {
 		stopRelay()
 		<-relayDone // espera a los mensajes que ya estaban en curso
+	}()
+
+	// Reconciliación de órdenes atascadas (ADR-0005, ADR-0011): cada ReconciliationInterval busca las
+	// órdenes sin cambio de estado desde hace más de ReconciliationStuckAfter y comprueba con el
+	// tercero qué pasó. Varias instancias pueden correrla a la vez: el reclamo usa SKIP LOCKED.
+	reconciler := reconciliationapp.NewService(reconciliationpg.New(pool), repo, pspLookup, reconciliationapp.Config{
+		Interval: cfg.ReconciliationInterval, StuckAfter: cfg.ReconciliationStuckAfter,
+	}, log)
+	reconcileCtx, stopReconcile := context.WithCancel(ctx)
+	reconcileDone := make(chan struct{})
+	go func() {
+		defer close(reconcileDone)
+		reconciler.Run(reconcileCtx)
+	}()
+	defer func() {
+		stopReconcile()
+		<-reconcileDone
 	}()
 
 	// Sesión del operador de la consola (ADR-0008). Sin operador sembrado no hay con quién iniciar

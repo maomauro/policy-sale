@@ -29,6 +29,8 @@ func setValid(t *testing.T) {
 	t.Setenv("CONSOLE_SESSION_TTL", "")
 	t.Setenv("SEED_OPERATOR_USERNAME", "")
 	t.Setenv("SEED_OPERATOR_PASSWORD", "")
+	t.Setenv("RECONCILIATION_INTERVAL", "")
+	t.Setenv("RECONCILIATION_STUCK_AFTER", "")
 }
 
 func TestLoad_ValoresPorDefecto(t *testing.T) {
@@ -121,5 +123,32 @@ func TestLoad_SesionDeLaConsola(t *testing.T) {
 	cfg, err = Load()
 	if err != nil || cfg.ConsoleSessionTTL != 15*time.Minute || cfg.SeedOperatorUsername != "operador" || cfg.SeedOperatorPassword != "clave-local" {
 		t.Fatalf("configurada: %+v err=%v", cfg, err)
+	}
+}
+
+func TestLoad_ReconciliacionTieneLosValoresDeLaADRYSePuedeAjustar(t *testing.T) {
+	setValid(t)
+	cfg, err := Load()
+	if err != nil || cfg.ReconciliationInterval != 5*time.Minute || cfg.ReconciliationStuckAfter != 30*time.Minute {
+		t.Fatalf("por defecto: %+v %v", cfg, err)
+	}
+
+	t.Setenv("RECONCILIATION_INTERVAL", "10s")
+	t.Setenv("RECONCILIATION_STUCK_AFTER", "1m")
+	cfg, err = Load()
+	if err != nil || cfg.ReconciliationInterval != 10*time.Second || cfg.ReconciliationStuckAfter != time.Minute {
+		t.Fatalf("ajustada: %+v %v", cfg, err)
+	}
+}
+
+func TestLoad_ReconciliacionRechazaDuracionesInvalidas(t *testing.T) {
+	for _, name := range []string{"RECONCILIATION_INTERVAL", "RECONCILIATION_STUCK_AFTER"} {
+		for _, bad := range []string{"cinco", "0s", "-1m"} {
+			setValid(t)
+			t.Setenv(name, bad)
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), name) {
+				t.Fatalf("%s=%q: err = %v", name, bad, err)
+			}
+		}
 	}
 }

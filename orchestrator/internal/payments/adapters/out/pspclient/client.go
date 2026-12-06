@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -23,7 +24,10 @@ type Client struct {
 	timeout time.Duration
 }
 
-var _ application.Gateway = (*Client)(nil)
+var (
+	_ application.Gateway = (*Client)(nil)
+	_ application.Lookup  = (*Client)(nil)
+)
 
 // New crea el cliente. timeout es la espera máxima por llamada; si no es positivo usa
 // DefaultTimeout. Además rige el tope de la solicitud que trae el contexto.
@@ -71,6 +75,34 @@ func (c *Client) CreatePayment(ctx context.Context, req application.Request) (ap
 
 	var res paymentResponse
 	if err := json.Unmarshal(body, &res); err != nil || res.PaymentID == "" || res.OrderID != req.OrderID {
+		return application.Payment{}, fmt.Errorf("%w: respuesta inválida", application.ErrUnknownOutcome)
+	}
+	return application.Payment{ProviderPaymentID: res.PaymentID, Status: res.Status, Raw: body}, nil
+}
+
+// GetPayment implementa application.Lookup: GET /psp/payments?orderId=.
+func (c *Client) GetPayment(ctx context.Context, orderID, correlationID string) (application.Payment, error) {
+	callCtx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	status, body, err := httpx.Get(callCtx, c.hc, c.baseURL+"/psp/payments?orderId="+url.QueryEscape(orderID), correlationID)
+	if err != nil {
+		if ctx.Err() != nil {
+			return application.Payment{}, fmt.Errorf("payments: %w", err)
+		}
+		return application.Payment{}, fmt.Errorf("%w: %v", application.ErrUnknownOutcome, err)
+	}
+	switch {
+	case status >= 200 && status < 300:
+	case status == http.StatusNotFound:
+		return application.Payment{}, application.ErrPaymentNotFound
+	case status >= 400 && status < 500:
+		return application.Payment{}, fmt.Errorf("%w: HTTP %d", application.ErrRejected, status)
+	default:
+		return application.Payment{}, fmt.Errorf("%w: HTTP %d", application.ErrUnavailable, status)
+	}
+
+	var res paymentResponse
+	if err := json.Unmarshal(body, &res); err != nil || res.PaymentID == "" || res.OrderID != orderID {
 		return application.Payment{}, fmt.Errorf("%w: respuesta inválida", application.ErrUnknownOutcome)
 	}
 	return application.Payment{ProviderPaymentID: res.PaymentID, Status: res.Status, Raw: body}, nil

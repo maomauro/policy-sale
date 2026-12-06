@@ -21,6 +21,8 @@ Cómo se manejan los secretos y la configuración de policy-sale, en local y en 
 | `SIMULATOR_URL`, `ISSUING_URL`, `LEGACY_ISSUER_URL`, `ORCHESTRATOR_URL` | orquestador, emisión, consola | No | compose | Configuración del servicio | En uso |
 | `QUOTER_URL`, `PSP_URL` | orquestador | No | Opcionales; por defecto valen `SIMULATOR_URL` | Configuración del servicio (direcciones del cotizador y de la pasarela reales) | En uso |
 | `REQUEST_TIMEOUT` | orquestador | No | Opcional; por defecto `8s` | Configuración del servicio | En uso: tope total de `POST /orders` (decidido el 6 dic 2026, [Contratos de API](../api/contratos.md)) |
+| `RECONCILIATION_INTERVAL` | orquestador | No | Opcional; por defecto `5m` | Configuración del servicio | En uso: cada cuánto corre la reconciliación de órdenes atascadas (ADR-0005; valor inicial, sin medir) |
+| `RECONCILIATION_STUCK_AFTER` | orquestador | No | Opcional; por defecto `30m` | Configuración del servicio | En uso: cuánto lleva una orden sin cambiar de estado para considerarla atascada (ADR-0005; el umbral del SLO) |
 | `HTTP_ADDR` | orquestador | No | Opcional; por defecto `:8080` | Configuración del servicio | En uso |
 | `TAG` | compose | No | `.env` | No aplica | En uso |
 | `FIELD_ENCRYPTION_KEY` | orquestador | Sí | `.env` | Llave de KMS, no variable | En uso (ADR-0007); 32 bytes en base64 |
