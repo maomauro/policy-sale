@@ -9,7 +9,7 @@ Estado: borrador derivado de los ADR y de los diagramas (C4, estados y secuencia
 |---|---|---|
 | Formato | JSON sobre HTTP(S) | Diagrama de contexto |
 | Idempotencia | Cabecera `Idempotency-Key` obligatoria en `POST /orders`; si falta, `400` | ADR-0006 (decidido el 5 dic 2026) |
-| Trazabilidad | correlation-id en todas las llamadas y registros; cabecera `X-Correlation-Id` | arc42 §8 (decidido el 5 dic 2026) |
+| Trazabilidad | correlation-id en todas las llamadas y registros; cabecera `X-Correlation-Id`. Si el cliente envía uno, se acepta con hasta 64 caracteres de `A-Z a-z 0-9 . _ -`; si falta o no cumple, el orquestador genera uno (decidido el 6 dic 2026) | arc42 §8 (decidido el 5 dic 2026) |
 | Formato de errores | Un solo formato para todos los errores: *Problem Details* (RFC 9457, `application/problem+json`) con `status`, un `code` propio, un mensaje (`detail`) y el `correlationId`. El cliente decide siempre por `status` y `code` | Decidido el 5 dic 2026 |
 | Autenticación del canal de venta | Clave de API del canal de venta en `POST /orders`, en la cabecera `X-Api-Key` (decidido el 6 dic 2026); `401` si falta o es inválida. El orquestador la lee de la variable `CHANNEL_API_KEY` | Checklist de seguridad (decidido el 5 dic 2026) |
 | Datos personales | Placa y documento se devuelven enmascarados y nunca van en claro a los logs | ADR-0007 |
@@ -38,7 +38,7 @@ Qué hace el cliente según el `status` del `202`:
 - `FAILED`: muestra «no se pudo completar».
 - `CREATED` o `QUOTED` (se agotó el tope de tiempo): sigue esperando por el canal SSE o consultando; la reconciliación continúa la orden.
 
-Validaciones del cuerpo (decididas el 6 dic 2026; los errores nunca repiten los datos recibidos): `plate` y `document` se normalizan (mayúsculas, sin espacios, guiones ni puntos); la placa tiene hasta 10 caracteres y el documento entre 4 y 20; `vehicleYear` va de 1950 al año siguiente al actual; `cityCode` tiene hasta 10 caracteres. `Idempotency-Key` tiene hasta 255 caracteres. La huella de la solicitud (`request_hash`) se calcula con una clave sobre los datos normalizados, así no se guardan datos personales para detectar un cuerpo distinto.
+Validaciones del cuerpo (decididas el 6 dic 2026; los errores nunca repiten los datos recibidos): `plate` y `document` se normalizan (mayúsculas, sin espacios, guiones ni puntos); la placa, ya normalizada, tiene hasta 10 caracteres y solo admite letras `A-Z` y dígitos; el documento tiene entre 4 y 20 caracteres; `vehicleYear` va de 1950 al año siguiente al actual; `cityCode` tiene hasta 10 caracteres. `Idempotency-Key` tiene hasta 255 caracteres. La huella de la solicitud (`request_hash`) se calcula con una clave sobre los datos normalizados, así no se guardan datos personales para detectar un cuerpo distinto.
 
 Comportamiento (ADR-0006, ADR-0011):
 - La clave de idempotencia y la orden `CREATED` se guardan en la misma transacción, antes de llamar al cotizador.
@@ -46,6 +46,7 @@ Comportamiento (ADR-0006, ADR-0011):
 - El cotizador se llama hasta 3 veces dentro de la solicitud, con esperas de 200 y 400 ms (ADR-0005). Si falla en los 3 intentos, o responde `4xx`, la orden pasa a `FAILED`.
 - La cotización se guarda con su vigencia (`valid_until`). Si ya venció antes de crear el pago, la orden pasa a `FAILED` (ADR-0011).
 - La pasarela se llama una vez, con el `orderId` como referencia y sin ninguna transacción abierta sobre la orden mientras se espera. Si responde `4xx` o `5xx`, la orden pasa a `FAILED`. Si no se sabe el resultado (conexión cortada o tope agotado), la orden queda en `QUOTED`: crear el pago es idempotente por `orderId` y la reconciliación lo resuelve.
+- Lo que ya se sabe se guarda aunque el cliente corte la conexión: si la pasarela creó el pago, la orden pasa a `PAYMENT_PENDING` igual.
 - Una misma clave que llega mientras la primera solicitud sigue en curso recibe `202` con el estado actual de la orden, sin error.
 - Si un tercero está caído, o su circuit breaker está abierto, la orden pasa de inmediato a `FAILED` (sin esperar reintentos inútiles) y el cliente recibe `202` con `status` `FAILED`, porque la orden ya existe. El circuit breaker se agrega en P-10; hasta entonces solo aplican los reintentos del cotizador.
 
