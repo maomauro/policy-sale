@@ -29,6 +29,30 @@ type NewOrder struct {
 	CorrelationID string
 }
 
+// OutboxMessage es el mensaje que debe quedar encolado junto con el cambio de
+// estado (ADR-0001): se guarda en la misma transacción para que no se pierda.
+type OutboxMessage struct {
+	Type    string // por ejemplo ISSUE_POLICY
+	Payload []byte // JSON
+}
+
+// Change describe un cambio de estado de la orden.
+type Change struct {
+	To domain.Status
+	// CorrelationID es obligatorio: se guarda en el evento de auditoría.
+	CorrelationID string
+	// PolicyNumber es obligatorio al pasar a ISSUED y se ignora en los demás casos.
+	PolicyNumber string
+	// ThirdPartyResponse, si no está vacío, es JSON y se guarda en el evento.
+	ThirdPartyResponse []byte
+	// Outbox, si no es nil, se encola en la misma transacción que el cambio.
+	Outbox *OutboxMessage
+}
+
+// ErrInvalidChange: el cambio pedido está incompleto (sin correlationId, sin
+// número de póliza al emitir, o con un mensaje de outbox sin tipo o sin JSON).
+var ErrInvalidChange = errors.New("orders: cambio de estado incompleto")
+
 // Repository es el puerto de persistencia de las órdenes.
 type Repository interface {
 	// CreateWithKey guarda, en una sola transacción, la clave de idempotencia y la
@@ -39,9 +63,10 @@ type Repository interface {
 	// Get devuelve la orden, o ErrNotFound.
 	Get(ctx context.Context, id string) (domain.Order, error)
 
-	// Transition lleva la orden al nuevo estado y registra el evento STATE_CHANGE en
-	// la misma transacción. Falla con domain.ErrInvalidTransition si el cambio no
-	// está permitido y con ErrConflict si otro proceso modificó la orden antes.
-	// thirdPartyResponse, si no está vacío, es JSON y se guarda en el evento.
-	Transition(ctx context.Context, current domain.Order, to domain.Status, correlationID string, thirdPartyResponse []byte) (domain.Order, error)
+	// Transition aplica el cambio y, en la misma transacción, registra el evento
+	// STATE_CHANGE y encola el mensaje de outbox si lo hay. Falla con
+	// ErrInvalidChange si el cambio está incompleto, con domain.ErrInvalidTransition
+	// si el estado no está permitido y con ErrConflict si otro proceso modificó la
+	// orden antes. ErrConflict también se devuelve si la orden ya no existe.
+	Transition(ctx context.Context, current domain.Order, change Change) (domain.Order, error)
 }

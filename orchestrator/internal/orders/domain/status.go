@@ -21,7 +21,7 @@ const (
 // allowed enumera, por estado de origen, los estados a los que puede pasar:
 //   - CREATED y QUOTED avanzan o fallan (cotización fallida o vencida).
 //   - PAYMENT_PENDING termina en PAID o FAILED según el webhook o la reconciliación.
-//   - PAID y ISSUING pasan a REFUND_REQUIRED si la emisión se agota (ADR-0003, ADR-0005).
+//   - PAID pasa a ISSUING; ISSUING termina en ISSUED o pasa a REFUND_REQUIRED si la emisión se agota (ADR-0003, ADR-0005).
 //   - FAILED pasa a REFUND_REQUIRED si después llega un pago aprobado (ADR-0011, regla 5).
 //   - REFUND_REQUIRED vuelve a ISSUING (retry-issue) o pasa a REFUNDED (mark-reversal).
 //   - ISSUED y REFUNDED son finales.
@@ -29,7 +29,7 @@ var allowed = map[Status][]Status{
 	StatusCreated:        {StatusQuoted, StatusFailed},
 	StatusQuoted:         {StatusPaymentPending, StatusFailed},
 	StatusPaymentPending: {StatusPaid, StatusFailed},
-	StatusPaid:           {StatusIssuing, StatusRefundRequired},
+	StatusPaid:           {StatusIssuing},
 	StatusIssuing:        {StatusIssued, StatusRefundRequired},
 	StatusFailed:         {StatusRefundRequired},
 	StatusRefundRequired: {StatusIssuing, StatusRefunded},

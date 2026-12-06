@@ -205,7 +205,7 @@ func TestTransition_AvanzaYRegistraElEvento(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	quoted, err := repo.Transition(ctx, order, domain.StatusQuoted, "corr-2", []byte(`{"quoteId":"q-1"}`))
+	quoted, err := repo.Transition(ctx, order, application.Change{To: domain.StatusQuoted, CorrelationID: "corr-2", ThirdPartyResponse: []byte(`{"quoteId":"q-1"}`)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +228,7 @@ func TestTransition_RechazaLasInvalidas(t *testing.T) {
 	ctx := context.Background()
 	order, _, _ := repo.CreateWithKey(ctx, sampleOrder(), "clave-1", "hash-1")
 
-	_, err := repo.Transition(ctx, order, domain.StatusPaid, "corr-2", nil)
+	_, err := repo.Transition(ctx, order, application.Change{To: domain.StatusPaid, CorrelationID: "corr-2"})
 	if !errors.Is(err, domain.ErrInvalidTransition) {
 		t.Fatalf("se esperaba ErrInvalidTransition, llegó %v", err)
 	}
@@ -242,11 +242,11 @@ func TestTransition_DosProcesosConLaMismaVersion(t *testing.T) {
 	ctx := context.Background()
 	order, _, _ := repo.CreateWithKey(ctx, sampleOrder(), "clave-1", "hash-1")
 
-	if _, err := repo.Transition(ctx, order, domain.StatusQuoted, "corr-2", nil); err != nil {
+	if _, err := repo.Transition(ctx, order, application.Change{To: domain.StatusQuoted, CorrelationID: "corr-2"}); err != nil {
 		t.Fatal(err)
 	}
 	// Otro proceso leyó la misma versión 0 y llega tarde.
-	_, err := repo.Transition(ctx, order, domain.StatusFailed, "corr-3", nil)
+	_, err := repo.Transition(ctx, order, application.Change{To: domain.StatusFailed, CorrelationID: "corr-3"})
 	if !errors.Is(err, application.ErrConflict) {
 		t.Fatalf("se esperaba ErrConflict, llegó %v", err)
 	}
@@ -259,5 +259,113 @@ func TestGet_NoExiste(t *testing.T) {
 		if _, err := repo.Get(ctx, id); !errors.Is(err, application.ErrNotFound) {
 			t.Errorf("Get(%q): se esperaba ErrNotFound, llegó %v", id, err)
 		}
+	}
+}
+
+// advance lleva la orden por los estados indicados, con un correlationId fijo.
+func advance(t *testing.T, repo *Repository, order domain.Order, path ...application.Change) domain.Order {
+	t.Helper()
+	var err error
+	for _, change := range path {
+		if change.CorrelationID == "" {
+			change.CorrelationID = "corr-x"
+		}
+		if order, err = repo.Transition(context.Background(), order, change); err != nil {
+			t.Fatalf("-> %s: %v", change.To, err)
+		}
+	}
+	return order
+}
+
+func TestTransition_RecorreElCaminoCompletoHastaISSUED(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	ctx := context.Background()
+	order, _, _ := repo.CreateWithKey(ctx, sampleOrder(), "clave-1", "hash-1")
+
+	issued := advance(t, repo, order,
+		application.Change{To: domain.StatusQuoted},
+		application.Change{To: domain.StatusPaymentPending},
+		application.Change{To: domain.StatusPaid,
+			Outbox: &application.OutboxMessage{Type: "ISSUE_POLICY", Payload: []byte(`{"attempt":1}`)}},
+		application.Change{To: domain.StatusIssuing},
+		application.Change{To: domain.StatusIssued, PolicyNumber: "POL-001"},
+	)
+	if issued.Status != domain.StatusIssued || issued.PolicyNumber != "POL-001" || issued.Version != 5 {
+		t.Fatalf("orden inesperada: %+v", issued)
+	}
+	stored, err := repo.Get(ctx, order.ID)
+	if err != nil || stored.PolicyNumber != "POL-001" {
+		t.Fatalf("Get = %+v, %v", stored, err)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM order_events WHERE order_id = $1 AND type = 'STATE_CHANGE'`, order.ID); n != 6 {
+		t.Fatalf("se esperaban 6 eventos (creación + 5 cambios), hay %d", n)
+	}
+}
+
+func TestTransition_EncolaElOutboxEnLaMismaTransaccion(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	ctx := context.Background()
+	order, _, _ := repo.CreateWithKey(ctx, sampleOrder(), "clave-1", "hash-1")
+	order = advance(t, repo, order,
+		application.Change{To: domain.StatusQuoted},
+		application.Change{To: domain.StatusPaymentPending},
+	)
+
+	paid := advance(t, repo, order, application.Change{To: domain.StatusPaid,
+		Outbox: &application.OutboxMessage{Type: "ISSUE_POLICY", Payload: []byte(`{"attempt":1}`)}})
+	if n := count(t, pool, `SELECT count(*) FROM outbox_messages WHERE order_id = $1 AND type = 'ISSUE_POLICY'
+		AND status = 'PENDING' AND payload->>'attempt' = '1'`, order.ID); n != 1 {
+		t.Fatalf("se esperaba 1 mensaje pendiente, hay %d", n)
+	}
+
+	// Si el outbox falla (aquí, ya hay un mensaje activo del mismo tipo), el cambio de estado también se revierte.
+	issuing := advance(t, repo, paid, application.Change{To: domain.StatusIssuing})
+	_, err := repo.Transition(ctx, issuing, application.Change{To: domain.StatusRefundRequired, CorrelationID: "corr-y",
+		Outbox: &application.OutboxMessage{Type: "ISSUE_POLICY", Payload: []byte(`{"attempt":2}`)}})
+	if err == nil {
+		t.Fatal("se esperaba un error por el mensaje de outbox duplicado")
+	}
+	stored, _ := repo.Get(ctx, order.ID)
+	if stored.Status != domain.StatusIssuing || stored.Version != issuing.Version {
+		t.Fatalf("la orden no debía cambiar: %+v", stored)
+	}
+}
+
+func TestTransition_RechazaCambiosIncompletos(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	ctx := context.Background()
+	order, _, _ := repo.CreateWithKey(ctx, sampleOrder(), "clave-1", "hash-1")
+
+	if _, err := repo.Transition(ctx, order, application.Change{To: domain.StatusQuoted}); !errors.Is(err, application.ErrInvalidChange) {
+		t.Fatalf("sin correlationId: se esperaba ErrInvalidChange, llegó %v", err)
+	}
+	if _, err := repo.Transition(ctx, order, application.Change{To: domain.StatusQuoted, CorrelationID: "c",
+		Outbox: &application.OutboxMessage{Type: "", Payload: []byte(`{}`)}}); !errors.Is(err, application.ErrInvalidChange) {
+		t.Fatalf("outbox sin tipo: se esperaba ErrInvalidChange, llegó %v", err)
+	}
+	if _, err := repo.Transition(ctx, order, application.Change{To: domain.StatusQuoted, CorrelationID: "c",
+		Outbox: &application.OutboxMessage{Type: "X", Payload: []byte(`no es json`)}}); !errors.Is(err, application.ErrInvalidChange) {
+		t.Fatalf("outbox sin JSON: se esperaba ErrInvalidChange, llegó %v", err)
+	}
+	issuing := advance(t, repo, order,
+		application.Change{To: domain.StatusQuoted},
+		application.Change{To: domain.StatusPaymentPending},
+		application.Change{To: domain.StatusPaid},
+		application.Change{To: domain.StatusIssuing},
+	)
+	if _, err := repo.Transition(ctx, issuing, application.Change{To: domain.StatusIssued, CorrelationID: "c"}); !errors.Is(err, application.ErrInvalidChange) {
+		t.Fatalf("ISSUED sin póliza: se esperaba ErrInvalidChange, llegó %v", err)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM orders WHERE id = $1 AND status = 'ISSUING'`, order.ID); n != 1 {
+		t.Fatal("un cambio rechazado no debe modificar la orden")
+	}
+}
+
+func TestTransition_OrdenInexistenteDaConflicto(t *testing.T) {
+	repo, _, _ := newTestRepo(t)
+	ghost := domain.Order{ID: "7f9a1c2e-0000-4000-8000-000000000000", Status: domain.StatusCreated}
+	_, err := repo.Transition(context.Background(), ghost, application.Change{To: domain.StatusQuoted, CorrelationID: "c"})
+	if !errors.Is(err, application.ErrConflict) {
+		t.Fatalf("se esperaba ErrConflict, llegó %v", err)
 	}
 }

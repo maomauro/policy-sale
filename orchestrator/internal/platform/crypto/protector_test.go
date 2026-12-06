@@ -18,14 +18,14 @@ func newTestProtector(t *testing.T) *Protector {
 
 func TestEncrypt_IdaYVuelta(t *testing.T) {
 	p := newTestProtector(t)
-	enc, err := p.Encrypt("ABC123")
+	enc, err := p.Encrypt("ABC123", ContextPlate)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if bytes.Contains(enc, []byte("ABC123")) {
 		t.Fatal("el dato cifrado no debe contener el valor en claro")
 	}
-	got, err := p.Decrypt(enc)
+	got, err := p.Decrypt(enc, ContextPlate)
 	if err != nil || got != "ABC123" {
 		t.Fatalf("Decrypt = %q, %v", got, err)
 	}
@@ -33,8 +33,8 @@ func TestEncrypt_IdaYVuelta(t *testing.T) {
 
 func TestEncrypt_CadaCifradoUsaOtroNonce(t *testing.T) {
 	p := newTestProtector(t)
-	a, _ := p.Encrypt("ABC123")
-	b, _ := p.Encrypt("ABC123")
+	a, _ := p.Encrypt("ABC123", ContextPlate)
+	b, _ := p.Encrypt("ABC123", ContextPlate)
 	if bytes.Equal(a, b) {
 		t.Fatal("dos cifrados del mismo valor no deben ser iguales")
 	}
@@ -42,12 +42,12 @@ func TestEncrypt_CadaCifradoUsaOtroNonce(t *testing.T) {
 
 func TestDecrypt_DetectaAlteraciones(t *testing.T) {
 	p := newTestProtector(t)
-	enc, _ := p.Encrypt("ABC123")
+	enc, _ := p.Encrypt("ABC123", ContextPlate)
 	enc[len(enc)-1] ^= 0xff
-	if _, err := p.Decrypt(enc); err == nil {
+	if _, err := p.Decrypt(enc, ContextPlate); err == nil {
 		t.Fatal("se esperaba error con el dato alterado")
 	}
-	if _, err := p.Decrypt([]byte{1, 2}); err == nil {
+	if _, err := p.Decrypt([]byte{1, 2}, ContextPlate); err == nil {
 		t.Fatal("se esperaba error con un dato demasiado corto")
 	}
 }
@@ -75,7 +75,7 @@ func TestProtectPlate_DevuelveCifradoHuellaYMascara(t *testing.T) {
 	if got.Masked != "***123" || got.Hash != p.Hash("ABC123") || len(got.Encrypted) == 0 {
 		t.Fatalf("resultado inesperado: %+v", got)
 	}
-	plain, _ := p.Decrypt(got.Encrypted)
+	plain, _ := p.Decrypt(got.Encrypted, ContextPlate)
 	if plain != "ABC123" {
 		t.Fatalf("se guarda la placa normalizada, llegó %q", plain)
 	}
@@ -131,5 +131,13 @@ func TestParseKey(t *testing.T) {
 		if _, err := ParseKey(malo); err == nil {
 			t.Errorf("ParseKey(%q) debía fallar", malo)
 		}
+	}
+}
+
+func TestDecrypt_ExigeElMismoContexto(t *testing.T) {
+	p := newTestProtector(t)
+	enc, _ := p.Encrypt("ABC123", ContextPlate)
+	if _, err := p.Decrypt(enc, ContextDocument); err == nil {
+		t.Fatal("un valor cifrado para la placa no debe descifrarse como documento")
 	}
 }

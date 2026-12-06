@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -146,9 +147,28 @@ func (r *Repository) Get(ctx context.Context, id string) (domain.Order, error) {
 }
 
 // Transition implementa application.Repository.
-func (r *Repository) Transition(ctx context.Context, current domain.Order, to domain.Status, correlationID string, thirdPartyResponse []byte) (domain.Order, error) {
-	next, err := current.TransitionTo(to)
-	if err != nil {
+func (r *Repository) Transition(ctx context.Context, current domain.Order, change application.Change) (domain.Order, error) {
+	if strings.TrimSpace(change.CorrelationID) == "" {
+		return domain.Order{}, fmt.Errorf("%w: falta el correlationId", application.ErrInvalidChange)
+	}
+	if change.Outbox != nil && (change.Outbox.Type == "" || !json.Valid(change.Outbox.Payload)) {
+		return domain.Order{}, fmt.Errorf("%w: el mensaje de outbox necesita tipo y JSON válido", application.ErrInvalidChange)
+	}
+
+	var (
+		next   domain.Order
+		err    error
+		policy *string
+	)
+	if change.To == domain.StatusIssued {
+		if next, err = current.Issue(change.PolicyNumber); err != nil {
+			if errors.Is(err, domain.ErrEmptyPolicyNumber) {
+				return domain.Order{}, fmt.Errorf("%w: falta el número de póliza", application.ErrInvalidChange)
+			}
+			return domain.Order{}, err
+		}
+		policy = &next.PolicyNumber
+	} else if next, err = current.TransitionTo(change.To); err != nil {
 		return domain.Order{}, err
 	}
 
@@ -160,10 +180,10 @@ func (r *Repository) Transition(ctx context.Context, current domain.Order, to do
 
 	// El bloqueo optimista: solo actualiza si nadie cambió la orden desde que se leyó.
 	updated, err := scanOrder(tx.QueryRow(ctx,
-		`UPDATE orders SET status = $1, version = $2, updated_at = now()
-		 WHERE id = $3 AND version = $4 AND status = $5
+		`UPDATE orders SET status = $1, version = $2, policy_number = COALESCE($3::text, policy_number), updated_at = now()
+		 WHERE id = $4 AND version = $5 AND status = $6
 		 RETURNING `+orderColumns,
-		string(next.Status), next.Version, current.ID, current.Version, string(current.Status)))
+		string(next.Status), next.Version, policy, current.ID, current.Version, string(current.Status)))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Order{}, application.ErrConflict
@@ -172,14 +192,21 @@ func (r *Repository) Transition(ctx context.Context, current domain.Order, to do
 	}
 
 	var response any
-	if len(thirdPartyResponse) > 0 {
-		response = json.RawMessage(thirdPartyResponse)
+	if len(change.ThirdPartyResponse) > 0 {
+		response = json.RawMessage(change.ThirdPartyResponse)
 	}
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO order_events (order_id, type, from_status, to_status, third_party_response, correlation_id)
 		 VALUES ($1, 'STATE_CHANGE', $2, $3, $4, $5)`,
-		current.ID, string(current.Status), string(next.Status), response, correlationID); err != nil {
+		current.ID, string(current.Status), string(next.Status), response, change.CorrelationID); err != nil {
 		return domain.Order{}, fmt.Errorf("orders: registrar el evento de estado: %w", err)
+	}
+	if change.Outbox != nil {
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO outbox_messages (order_id, type, payload) VALUES ($1, $2, $3)`,
+			current.ID, change.Outbox.Type, json.RawMessage(change.Outbox.Payload)); err != nil {
+			return domain.Order{}, fmt.Errorf("orders: encolar el mensaje de outbox: %w", err)
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return domain.Order{}, fmt.Errorf("orders: confirmar el cambio de estado: %w", err)

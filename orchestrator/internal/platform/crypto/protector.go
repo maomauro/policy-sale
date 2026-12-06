@@ -19,6 +19,13 @@ import (
 
 const keySize = 32
 
+// Contextos que se autentican junto con el dato cifrado (datos asociados de
+// AES-GCM): un valor cifrado para una columna no se puede copiar a otra.
+const (
+	ContextPlate    = "orders.plate_encrypted"
+	ContextDocument = "orders.document_encrypted"
+)
+
 // ParseKey decodifica una clave de 32 bytes en base64 (openssl rand -base64 32).
 func ParseKey(b64 string) ([]byte, error) {
 	key, err := base64.StdEncoding.DecodeString(strings.TrimSpace(b64))
@@ -86,22 +93,23 @@ func MaskPlate(normalized string) string {
 	return strings.Repeat("*", len(runes)-3) + string(runes[len(runes)-3:])
 }
 
-// Encrypt cifra con AES-256-GCM; el resultado lleva el nonce al inicio.
-func (p *Protector) Encrypt(plain string) ([]byte, error) {
+// Encrypt cifra con AES-256-GCM; el resultado lleva el nonce al inicio. context
+// (la columna de destino) queda autenticado y debe repetirse al descifrar.
+func (p *Protector) Encrypt(plain, context string) ([]byte, error) {
 	nonce := make([]byte, p.aead.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
 		return nil, fmt.Errorf("crypto: generar el nonce: %w", err)
 	}
-	return p.aead.Seal(nonce, nonce, []byte(plain), nil), nil
+	return p.aead.Seal(nonce, nonce, []byte(plain), []byte(context)), nil
 }
 
-// Decrypt descifra lo que produjo Encrypt y falla si el dato fue alterado.
-func (p *Protector) Decrypt(data []byte) (string, error) {
+// Decrypt descifra lo que produjo Encrypt y falla si el dato o su contexto cambiaron.
+func (p *Protector) Decrypt(data []byte, context string) (string, error) {
 	n := p.aead.NonceSize()
 	if len(data) < n {
 		return "", errors.New("crypto: dato cifrado demasiado corto")
 	}
-	plain, err := p.aead.Open(nil, data[:n], data[n:], nil)
+	plain, err := p.aead.Open(nil, data[:n], data[n:], []byte(context))
 	if err != nil {
 		return "", fmt.Errorf("crypto: descifrar: %w", err)
 	}
@@ -121,7 +129,7 @@ func (p *Protector) ProtectPlate(plate string) (Protected, error) {
 	if normalized == "" {
 		return Protected{}, errors.New("crypto: la placa está vacía")
 	}
-	enc, err := p.Encrypt(normalized)
+	enc, err := p.Encrypt(normalized, ContextPlate)
 	if err != nil {
 		return Protected{}, err
 	}
@@ -135,7 +143,7 @@ func (p *Protector) ProtectDocument(document string) (Protected, error) {
 	if normalized == "" {
 		return Protected{}, errors.New("crypto: el documento está vacío")
 	}
-	enc, err := p.Encrypt(normalized)
+	enc, err := p.Encrypt(normalized, ContextDocument)
 	if err != nil {
 		return Protected{}, err
 	}

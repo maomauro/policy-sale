@@ -19,7 +19,6 @@ func TestTransiciones_SoloLasPermitidas(t *testing.T) {
 		{StatusPaymentPending, StatusPaid}:     true,
 		{StatusPaymentPending, StatusFailed}:   true,
 		{StatusPaid, StatusIssuing}:            true,
-		{StatusPaid, StatusRefundRequired}:     true,
 		{StatusIssuing, StatusIssued}:          true,
 		{StatusIssuing, StatusRefundRequired}:  true,
 		{StatusFailed, StatusRefundRequired}:   true,
@@ -83,5 +82,28 @@ func TestTransitionTo_RechazaLasInvalidas(t *testing.T) {
 	}
 	if _, err := o.TransitionTo(StatusCreated); err == nil {
 		t.Fatal("quedarse en el mismo estado no es una transición")
+	}
+}
+
+func TestIssue_GuardaElNumeroDePoliza(t *testing.T) {
+	o := Order{Status: StatusIssuing, Version: 7}
+	issued, err := o.Issue("POL-001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if issued.Status != StatusIssued || issued.PolicyNumber != "POL-001" || issued.Version != 8 {
+		t.Fatalf("resultado inesperado: %+v", issued)
+	}
+	if o.PolicyNumber != "" || o.Status != StatusIssuing {
+		t.Fatal("la orden original no debe modificarse")
+	}
+}
+
+func TestIssue_ExigeNumeroDePolizaYEstadoIssuing(t *testing.T) {
+	if _, err := (Order{Status: StatusIssuing}).Issue("  "); !errors.Is(err, ErrEmptyPolicyNumber) {
+		t.Fatalf("se esperaba ErrEmptyPolicyNumber, llegó %v", err)
+	}
+	if _, err := (Order{Status: StatusPaid}).Issue("POL-001"); !errors.Is(err, ErrInvalidTransition) {
+		t.Fatalf("se esperaba ErrInvalidTransition, llegó %v", err)
 	}
 }

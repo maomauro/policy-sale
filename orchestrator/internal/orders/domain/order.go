@@ -3,11 +3,15 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
 // ErrInvalidTransition se devuelve cuando se pide un cambio de estado no permitido.
 var ErrInvalidTransition = errors.New("orders: transición de estado no permitida")
+
+// ErrEmptyPolicyNumber se devuelve al emitir una orden sin número de póliza.
+var ErrEmptyPolicyNumber = errors.New("orders: el número de póliza está vacío")
 
 // InvalidTransitionError dice qué transición se rechazó.
 type InvalidTransitionError struct {
@@ -46,4 +50,19 @@ func (o Order) TransitionTo(to Status) (Order, error) {
 	o.Status = to
 	o.Version++
 	return o, nil
+}
+
+// Issue lleva la orden de ISSUING a ISSUED y le asigna el número de póliza. Una
+// orden emitida siempre tiene número de póliza (la base lo exige también).
+func (o Order) Issue(policyNumber string) (Order, error) {
+	policyNumber = strings.TrimSpace(policyNumber)
+	if policyNumber == "" {
+		return Order{}, ErrEmptyPolicyNumber
+	}
+	next, err := o.TransitionTo(StatusIssued)
+	if err != nil {
+		return Order{}, err
+	}
+	next.PolicyNumber = policyNumber
+	return next, nil
 }
