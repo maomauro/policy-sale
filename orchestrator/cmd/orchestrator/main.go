@@ -122,7 +122,10 @@ func run(log *slog.Logger) error {
 	mux.Handle("GET /health", observability.HealthHandler(pool))
 	httpapi.New(orders, protector, cfg.ChannelAPIKey, log).Register(mux)
 	paymentsapi.New(orders, cfg.WebhookSecretCurrent, cfg.WebhookSecretPrevious, log).Register(mux)
-	operationsapi.New(auth, log).Register(mux)
+	sessionAPI := operationsapi.New(auth, log)
+	sessionAPI.Register(mux)
+	console := operationsapp.NewConsole(operationspg.NewReader(pool), repo)
+	operationsapi.NewConsole(console, protector, sessionAPI.Require, log).Register(mux)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,

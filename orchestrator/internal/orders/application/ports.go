@@ -65,6 +65,14 @@ func IssuePolicyMessage(orderID string) *OutboxMessage {
 	return &OutboxMessage{Type: IssuePolicyType, Payload: payload}
 }
 
+// OpsActionRecord es la acción de un operador que motiva el cambio de estado. Se guarda en
+// OPS_ACTIONS en la misma transacción que el cambio (ADR-0008).
+type OpsActionRecord struct {
+	OperatorID string
+	Action     string // retry-issue o mark-reversal
+	Reason     string
+}
+
 // Change describe un cambio de estado de la orden.
 type Change struct {
 	To domain.Status
@@ -80,6 +88,8 @@ type Change struct {
 	Quote *QuoteRecord
 	// Payment, si no es nil, se guarda en la misma transacción; solo con To = PAYMENT_PENDING.
 	Payment *PaymentRecord
+	// OpsAction, si no es nil, se guarda en la misma transacción; solo con To = ISSUING o REFUNDED.
+	OpsAction *OpsActionRecord
 }
 
 // ErrInvalidChange: el cambio pedido está incompleto (sin correlationId, sin

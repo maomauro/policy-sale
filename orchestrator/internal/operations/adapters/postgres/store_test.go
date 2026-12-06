@@ -17,7 +17,7 @@ import (
 
 // Estas pruebas necesitan TEST_DATABASE_URL (una base PostgreSQL desechable).
 // Cada una trabaja en un esquema propio que se borra al terminar.
-func newTestStore(t *testing.T) *Store {
+func newTestPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -56,8 +56,10 @@ func newTestStore(t *testing.T) *Store {
 	if _, err := database.Migrate(ctx, pool, migrations.FS, log); err != nil {
 		t.Fatal(err)
 	}
-	return NewStore(pool)
+	return pool
 }
+
+func newTestStore(t *testing.T) *Store { return NewStore(newTestPool(t)) }
 
 func TestStore_UpsertCreaYReemplazaLaCredencial(t *testing.T) {
 	s := newTestStore(t)
