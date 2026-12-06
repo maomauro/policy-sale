@@ -4,6 +4,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -15,6 +16,9 @@ var (
 	// ErrUnknownOutcome: no se sabe si la pasarela creó el pago (se cortó la
 	// conexión o la respuesta es ilegible). La reconciliación lo consulta por orderId.
 	ErrUnknownOutcome = errors.New("payments: no se sabe si la pasarela creó el pago")
+	// ErrCircuitOpen: el circuit breaker de la pasarela está abierto y no se hizo la
+	// llamada, así que se sabe que no se creó ningún pago.
+	ErrCircuitOpen = fmt.Errorf("payments: circuit breaker de la pasarela abierto: %w", ErrUnavailable)
 )
 
 // Request crea un pago. OrderID es la referencia: el mismo OrderID devuelve el
