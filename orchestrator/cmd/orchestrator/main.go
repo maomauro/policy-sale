@@ -72,8 +72,8 @@ func run(log *slog.Logger) error {
 	// Cada tercero tiene su propio circuit breaker, con los valores del ADR-0005 (se abre
 	// tras 5 fallos seguidos, prueba a los 30 s, se cierra tras 2 éxitos). Con el breaker
 	// abierto, POST /orders no llama al tercero y la orden pasa de inmediato a FAILED.
-	quoter := quotingapp.Guard(quoterclient.New(cfg.QuoterURL, client), resilience.NewBreaker(resilience.BreakerConfig{}))
-	psp := paymentsapp.Guard(pspclient.New(cfg.PSPURL, client), resilience.NewBreaker(resilience.BreakerConfig{}))
+	quoter := quotingapp.Guard(quoterclient.New(cfg.QuoterURL, client), resilience.NewBreaker(resilience.BreakerConfig{Name: "quoter", Log: log}))
+	psp := paymentsapp.Guard(pspclient.New(cfg.PSPURL, client), resilience.NewBreaker(resilience.BreakerConfig{Name: "psp", Log: log}))
 	orders := ordersapp.NewService(repo, quoter, psp, retry, cfg.RequestTimeout, log)
 
 	// Relay del outbox (ADR-0001): entrega el mensaje ISSUE_POLICY al servicio de emisión
@@ -81,7 +81,7 @@ func run(log *slog.Logger) error {
 	// (5 fallos seguidos, prueba a los 30 s, se cierra tras 2 éxitos; ADR-0005).
 	schedule := outbox.DefaultSchedule()
 	issuer := issuingapp.Guard(issuingclient.New(cfg.IssuingURL, client, issuingclient.DefaultTimeout),
-		resilience.NewBreaker(resilience.BreakerConfig{}))
+		resilience.NewBreaker(resilience.BreakerConfig{Name: "issuer", Log: log}))
 	issuing := issuingapp.NewService(repo, issuer, schedule.MaxAttempts(), log)
 	relay := outbox.New(outbox.Config{
 		Store:    outboxpg.New(pool),

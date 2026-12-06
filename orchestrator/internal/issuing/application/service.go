@@ -49,9 +49,21 @@ func (s *Service) Handle(ctx context.Context, msg outbox.Message) outbox.Result 
 	case ActionSkip:
 		log.Warn("la orden no se puede emitir", "reason", prep.Reason)
 		return s.bury(ctx, log, msg, prep.Reason, mustJSON(map[string]string{"result": "SKIPPED", "reason": prep.Reason}))
+	case ActionUnprocessable:
+		// Un dato que no se descifra no mejora con otro intento: se ve en la DLQ (ADR-0005).
+		log.Error("la orden no se puede procesar", "reason", prep.Reason)
+		return s.bury(ctx, log, msg, prep.Reason, mustJSON(map[string]string{"result": "UNPROCESSABLE", "reason": prep.Reason}))
 	}
 
 	res := s.issuer.Issue(ctx, prep.Request)
+	if ctx.Err() != nil && res.Outcome != OutcomeIssued && res.Outcome != OutcomeBusinessError {
+		// El orquestador se está apagando: la llamada se cortó y no dice nada del emisor, así
+		// que no se gasta el intento. Si el emisor sí respondió, se cierra normalmente abajo.
+		log.Info("apagado en medio de la llamada al emisor; no se gasta el intento")
+		return outbox.Result{Kind: outbox.Defer, After: time.Second}
+	}
+	// Con una respuesta ya en la mano, guardarla no debe depender de que siga vivo el contexto del relay.
+	ctx = context.WithoutCancel(ctx)
 	switch res.Outcome {
 	case OutcomeIssued:
 		log.Info("póliza emitida", "policyNumber", res.PolicyNumber)
@@ -92,7 +104,7 @@ func (s *Service) complete(ctx context.Context, log *slog.Logger, msg outbox.Mes
 }
 
 func (s *Service) bury(ctx context.Context, log *slog.Logger, msg outbox.Message, reason string, response []byte) outbox.Result {
-	err := s.orders.BuryIssue(ctx, Burial{MessageID: msg.ID, OrderID: msg.OrderID, Reason: reason, Response: response})
+	err := s.orders.BuryIssue(ctx, Burial{MessageID: msg.ID, Attempts: msg.Attempts, OrderID: msg.OrderID, Reason: reason, Response: response})
 	if err != nil {
 		log.Error("no se pudo mandar el mensaje a la DLQ; se reintenta sin gastar el intento", "error", err)
 		return outbox.Result{Kind: outbox.Defer, After: infraWait}

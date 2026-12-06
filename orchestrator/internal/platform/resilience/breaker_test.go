@@ -1,7 +1,10 @@
 package resilience
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -191,4 +194,30 @@ func TestBreaker_EsSeguroEntreGoroutines(t *testing.T) {
 		}(i)
 	}
 	wg.Wait()
+}
+
+func TestBreaker_RegistraCadaCambioDeEstado(t *testing.T) {
+	var out bytes.Buffer
+	c := &clock{t: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)}
+	b := NewBreaker(BreakerConfig{
+		FailureThreshold: 2, OpenFor: 30 * time.Second, SuccessThreshold: 1, Now: c.now,
+		Name: "psp", Log: slog.New(slog.NewTextHandler(&out, nil)),
+	})
+
+	_ = call(b, false)
+	if out.Len() != 0 {
+		t.Fatalf("un fallo suelto no se registra: %s", out.String())
+	}
+	_ = call(b, false)
+	if got := out.String(); !strings.Contains(got, "level=WARN") || !strings.Contains(got, "abierto") || !strings.Contains(got, "breaker=psp") {
+		t.Fatalf("al abrirse debe registrar un WARN con el nombre del tercero: %s", got)
+	}
+
+	out.Reset()
+	c.advance(30 * time.Second)
+	_ = call(b, true)
+	got := out.String()
+	if !strings.Contains(got, "semiabierto") || !strings.Contains(got, "cerrado") || strings.Count(got, "level=INFO") != 2 {
+		t.Fatalf("debe registrar el paso a semiabierto y el cierre, ambos INFO: %s", got)
+	}
 }

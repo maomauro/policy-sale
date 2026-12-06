@@ -1,7 +1,9 @@
 package resilience
 
 import (
+	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 )
@@ -22,6 +24,10 @@ type BreakerConfig struct {
 	SuccessThreshold int
 	// Now devuelve la hora actual; si es nil usa time.Now.
 	Now func() time.Time
+	// Name identifica al tercero en los logs (por ejemplo "issuer"). Log, si no es nil,
+	// registra cada cambio de estado del breaker.
+	Name string
+	Log  *slog.Logger
 }
 
 type breakerState int
@@ -83,6 +89,7 @@ func (b *Breaker) Allow() (retryAfter time.Duration, err error) {
 			return wait, ErrOpen
 		}
 		b.state, b.successes, b.probing = stateHalfOpen, 0, false
+		b.logf(slog.LevelInfo, "circuit breaker semiabierto: se prueba al tercero")
 	}
 	if b.state == stateHalfOpen {
 		if b.probing {
@@ -103,6 +110,7 @@ func (b *Breaker) Success() {
 		b.probing = false
 		if b.successes++; b.successes >= b.cfg.SuccessThreshold {
 			b.state, b.failures, b.successes = stateClosed, 0, 0
+			b.logf(slog.LevelInfo, "circuit breaker cerrado: el tercero se recuperó")
 		}
 	case stateClosed:
 		b.failures = 0
@@ -135,6 +143,15 @@ func (b *Breaker) Failure() {
 
 func (b *Breaker) open() {
 	b.state, b.openedAt, b.failures, b.successes, b.probing = stateOpen, b.now(), 0, 0, false
+	b.logf(slog.LevelWarn, "circuit breaker abierto: se deja de llamar al tercero", "openFor", b.cfg.OpenFor.String())
+}
+
+// logf registra un cambio de estado. Se llama con el cerrojo tomado: el log no debe bloquear.
+func (b *Breaker) logf(level slog.Level, msg string, args ...any) {
+	if b.cfg.Log == nil {
+		return
+	}
+	b.cfg.Log.Log(context.Background(), level, msg, append([]any{"breaker", b.cfg.Name}, args...)...)
 }
 
 // Open indica si ahora mismo rechazaría una llamada. No reserva la llamada de prueba.

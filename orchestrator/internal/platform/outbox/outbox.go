@@ -53,9 +53,12 @@ type Store interface {
 	// locked_until = now + lease y suma un intento. Dos relays nunca reclaman el mismo.
 	Claim(ctx context.Context, now time.Time, lease time.Duration, limit int) ([]Message, error)
 	// Retry devuelve el mensaje a PENDING para la hora at, conservando el intento.
-	Retry(ctx context.Context, id string, at time.Time) error
-	// Defer devuelve el mensaje a PENDING para la hora at y le resta el intento.
-	Defer(ctx context.Context, id string, at time.Time) error
+	// attempts es el número de intento con el que se reclamó: solo actúa si el mensaje
+	// sigue en curso con ese mismo reclamo, para que un relay rezagado no pise el de otro.
+	Retry(ctx context.Context, id string, attempts int, at time.Time) error
+	// Defer devuelve el mensaje a PENDING para la hora at y le resta el intento. attempts
+	// cumple el mismo papel que en Retry.
+	Defer(ctx context.Context, id string, attempts int, at time.Time) error
 }
 
 // Schedule es la espera entre reintentos: Delays[i] es lo que se espera tras el

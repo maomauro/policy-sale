@@ -217,7 +217,7 @@ func TestRetry_ProgramaLaHoraYConservaElIntento(t *testing.T) {
 	_, _ = store.Claim(context.Background(), now, 30*time.Second, 10)
 
 	at := now.Add(4 * time.Second)
-	if err := store.Retry(context.Background(), id, at); err != nil {
+	if err := store.Retry(context.Background(), id, 1, at); err != nil {
 		t.Fatal(err)
 	}
 	got := load(t, pool, id)
@@ -239,14 +239,14 @@ func TestDefer_DevuelveElIntentoYNuncaBajaDeCero(t *testing.T) {
 	id := enqueue(t, pool, "PENDING", now.Add(-time.Second), nil)
 	_, _ = store.Claim(context.Background(), now, 30*time.Second, 10)
 
-	if err := store.Defer(context.Background(), id, now.Add(time.Second)); err != nil {
+	if err := store.Defer(context.Background(), id, 1, now.Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	if got := load(t, pool, id); got.Status != "PENDING" || got.Attempts != 0 {
 		t.Fatalf("el defer no gasta el intento: %+v", got)
 	}
 	// Un segundo defer sobre un mensaje que ya no está en curso no cambia nada.
-	if err := store.Defer(context.Background(), id, now.Add(time.Hour)); err != nil {
+	if err := store.Defer(context.Background(), id, 1, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if got := load(t, pool, id); got.Attempts != 0 || !got.NextAt.Equal(now.Add(time.Second)) {
@@ -260,7 +260,7 @@ func TestRetry_NoPisaAUnMensajeQueYaNoEstaEnCurso(t *testing.T) {
 	now := time.Now().UTC()
 	id := enqueue(t, pool, "DONE", now, nil)
 
-	if err := store.Retry(context.Background(), id, now.Add(time.Hour)); err != nil {
+	if err := store.Retry(context.Background(), id, 0, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if got := load(t, pool, id); got.Status != "DONE" {
@@ -296,5 +296,48 @@ func TestRelay_ConPostgresUnReintentoQuedaProgramadoYSeRetomaAlLlegarSuHora(t *t
 	}
 	if n, _ := relay.Tick(context.Background()); n != 0 || calls != 1 {
 		t.Fatalf("antes de su hora no se vuelve a llamar: n=%d calls=%d", n, calls)
+	}
+}
+
+func TestRC12_UnRelayRezagadoNoDevuelveALaColaUnMensajeQueOtroTieneReclamado(t *testing.T) {
+	pool := newPool(t)
+	store := New(pool)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	id := enqueue(t, pool, "PENDING", now.Add(-time.Second), nil)
+
+	// El relay A reclama el mensaje (intento 1) y se pasa de su plazo.
+	a, _ := store.Claim(ctx, now, 30*time.Second, 10)
+	if len(a) != 1 || a[0].Attempts != 1 {
+		t.Fatalf("A: %+v", a)
+	}
+	// El relay B lo reclama de nuevo al vencer el plazo (intento 2).
+	later := now.Add(31 * time.Second)
+	b, _ := store.Claim(ctx, later, 30*time.Second, 10)
+	if len(b) != 1 || b[0].Attempts != 2 {
+		t.Fatalf("B: %+v", b)
+	}
+
+	// A termina tarde y pide Retry y Defer con su número de intento: no deben pisar a B.
+	if err := store.Retry(ctx, id, a[0].Attempts, later.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Defer(ctx, id, a[0].Attempts, later.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	got := load(t, pool, id)
+	if got.Status != "IN_FLIGHT" || got.Attempts != 2 || got.LockedUntil == nil {
+		t.Fatalf("el reclamo de B debe seguir intacto: %+v", got)
+	}
+	if msgs, _ := store.Claim(ctx, later.Add(2*time.Second), 30*time.Second, 10); len(msgs) != 0 {
+		t.Fatal("un tercer relay no debe poder tomar el mensaje mientras B lo tiene")
+	}
+
+	// B sí puede reprogramarlo.
+	if err := store.Retry(ctx, id, b[0].Attempts, later.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if got := load(t, pool, id); got.Status != "PENDING" || got.Attempts != 2 {
+		t.Fatalf("%+v", got)
 	}
 }

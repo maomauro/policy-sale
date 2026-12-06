@@ -114,7 +114,7 @@ func (r *Relay) process(ctx context.Context, msg Message) {
 	if !ok {
 		log.Error("no hay manejador para este tipo de mensaje; se vuelve a intentar más tarde")
 		r.settle(log, func(ctx context.Context) error {
-			return r.cfg.Store.Defer(ctx, msg.ID, r.cfg.Now().Add(unknownTypeWait))
+			return r.cfg.Store.Defer(ctx, msg.ID, msg.Attempts, r.cfg.Now().Add(unknownTypeWait))
 		})
 		return
 	}
@@ -126,12 +126,12 @@ func (r *Relay) process(ctx context.Context, msg Message) {
 		wait := r.cfg.Schedule.Wait(msg.Attempts)
 		log.Info("el intento falló; se reintenta", "wait", wait.String())
 		r.settle(log, func(ctx context.Context) error {
-			return r.cfg.Store.Retry(ctx, msg.ID, r.cfg.Now().Add(wait))
+			return r.cfg.Store.Retry(ctx, msg.ID, msg.Attempts, r.cfg.Now().Add(wait))
 		})
 	case Defer:
 		log.Info("el mensaje espera sin gastar el intento", "wait", res.After.String())
 		r.settle(log, func(ctx context.Context) error {
-			return r.cfg.Store.Defer(ctx, msg.ID, r.cfg.Now().Add(res.After))
+			return r.cfg.Store.Defer(ctx, msg.ID, msg.Attempts, r.cfg.Now().Add(res.After))
 		})
 	}
 }

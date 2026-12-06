@@ -82,6 +82,10 @@ const (
 	ActionAlreadyIssued Action = "ALREADY_ISSUED"
 	// ActionSkip: la orden no se puede emitir (estado final o sin datos); el mensaje va a la DLQ.
 	ActionSkip Action = "SKIP"
+	// ActionUnprocessable: la orden está pagada pero su placa o su documento no se pueden
+	// descifrar. Repetir no lo arregla: el mensaje va a la DLQ y, como el pago ya se cobró,
+	// la orden queda en REFUND_REQUIRED.
+	ActionUnprocessable Action = "UNPROCESSABLE"
 )
 
 // Prepared es lo que el orquestador sabe de una orden antes de pedir su emisión.
@@ -91,7 +95,7 @@ type Prepared struct {
 	Request Request
 	// PolicyNumber, con ActionAlreadyIssued.
 	PolicyNumber string
-	// Reason, con ActionSkip.
+	// Reason, con ActionSkip y ActionUnprocessable.
 	Reason string
 }
 
@@ -108,8 +112,11 @@ type Completion struct {
 // (ADR-0003) y el mensaje a la DLQ, en una sola transacción.
 type Burial struct {
 	MessageID string
-	OrderID   string
-	Reason    string
+	// Attempts es el número de intento con el que se reclamó el mensaje: solo se entierra
+	// si sigue en curso con ese reclamo, para que un relay rezagado no pise el de otro.
+	Attempts int
+	OrderID  string
+	Reason   string
 	// Response es JSON sin datos personales, para la línea de tiempo de la orden.
 	Response []byte
 }

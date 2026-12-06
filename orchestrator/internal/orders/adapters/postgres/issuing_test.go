@@ -194,7 +194,7 @@ func TestRC07_BuryIssue_LaOrdenPasaARefundRequiredYElMensajeALaDLQ(t *testing.T)
 		t.Fatal(err)
 	}
 
-	b := issuingapp.Burial{MessageID: msgID, OrderID: order.ID, Reason: "se agotaron los 6 intentos",
+	b := issuingapp.Burial{MessageID: msgID, Attempts: 1, OrderID: order.ID, Reason: "se agotaron los 6 intentos",
 		Response: []byte(`{"result":"TECHNICAL_ERROR","reason":"attempts exhausted"}`)}
 	if err := repo.BuryIssue(context.Background(), b); err != nil {
 		t.Fatal(err)
@@ -235,7 +235,7 @@ func TestBuryIssue_SiElMensajeYaNoEstaEnCursoNoCambiaNada(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := repo.BuryIssue(context.Background(), issuingapp.Burial{MessageID: msgID, OrderID: order.ID, Reason: "x"}); err != nil {
+	if err := repo.BuryIssue(context.Background(), issuingapp.Burial{MessageID: msgID, Attempts: 1, OrderID: order.ID, Reason: "x"}); err != nil {
 		t.Fatal(err)
 	}
 	if s := statusOf(t, repo, order.ID); s != domain.StatusIssuing {
@@ -251,7 +251,7 @@ func TestBuryIssue_UnaOrdenQueNoEstabaEmitiendoSoloDejaElMensajeEnLaDLQ(t *testi
 	order := paidOrder(t, repo, "k1") // PAID: el relay no llegó a pedir la emisión
 	msgID := claim(t, pool)
 
-	if err := repo.BuryIssue(context.Background(), issuingapp.Burial{MessageID: msgID, OrderID: order.ID, Reason: "estado inesperado"}); err != nil {
+	if err := repo.BuryIssue(context.Background(), issuingapp.Burial{MessageID: msgID, Attempts: 1, OrderID: order.ID, Reason: "estado inesperado"}); err != nil {
 		t.Fatal(err)
 	}
 	if s := statusOf(t, repo, order.ID); s != domain.StatusPaid {
@@ -259,5 +259,57 @@ func TestBuryIssue_UnaOrdenQueNoEstabaEmitiendoSoloDejaElMensajeEnLaDLQ(t *testi
 	}
 	if messageStatus(t, pool, order.ID) != "DEAD" || count(t, pool, `SELECT count(*) FROM dead_letters WHERE outbox_id = $1`, msgID) != 1 {
 		t.Fatal("el mensaje debe quedar en la DLQ para que se vea")
+	}
+}
+
+func TestRC12_BuryIssue_UnRelayRezagadoNoEntierraUnMensajeReclamadoDeNuevo(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	order := paidOrder(t, repo, "k1")
+	msgID := claim(t, pool) // intento 1
+	if _, err := repo.PrepareIssue(context.Background(), order.ID); err != nil {
+		t.Fatal(err)
+	}
+	// Otro relay reclamó el mensaje de nuevo: ahora va en el intento 2.
+	if _, err := pool.Exec(context.Background(), `UPDATE outbox_messages SET attempts = 2 WHERE id = $1`, msgID); err != nil {
+		t.Fatal(err)
+	}
+
+	b := issuingapp.Burial{MessageID: msgID, Attempts: 1, OrderID: order.ID, Reason: "tarde"}
+	if err := repo.BuryIssue(context.Background(), b); err != nil {
+		t.Fatal(err)
+	}
+	if s := statusOf(t, repo, order.ID); s != domain.StatusIssuing || messageStatus(t, pool, order.ID) != "IN_FLIGHT" {
+		t.Fatalf("el reclamo del otro relay debe seguir intacto: orden=%s mensaje=%s", s, messageStatus(t, pool, order.ID))
+	}
+	if n := count(t, pool, `SELECT count(*) FROM dead_letters`); n != 0 {
+		t.Fatalf("filas en la DLQ = %d", n)
+	}
+}
+
+func TestRC07_PrepareIssue_UnDatoQueNoSeDescifraNoSeReintentaYPideLaDevolucion(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	order := paidOrder(t, repo, "k1")
+	msgID := claim(t, pool)
+	if _, err := pool.Exec(context.Background(),
+		`UPDATE orders SET plate_encrypted = decode('deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef', 'hex') WHERE id = $1`, order.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	prep, err := repo.PrepareIssue(context.Background(), order.ID)
+	if err != nil {
+		t.Fatalf("un dato que no se descifra no es un error pasajero: %v", err)
+	}
+	if prep.Action != issuingapp.ActionUnprocessable || prep.Request.Plate != "" || prep.Request.Document != "" {
+		t.Fatalf("%+v", prep)
+	}
+	if s := statusOf(t, repo, order.ID); s != domain.StatusIssuing {
+		t.Fatalf("la orden pasa a ISSUING para poder pedir la devolución: %s", s)
+	}
+
+	if err := repo.BuryIssue(context.Background(), issuingapp.Burial{MessageID: msgID, Attempts: 1, OrderID: order.ID, Reason: prep.Reason}); err != nil {
+		t.Fatal(err)
+	}
+	if s := statusOf(t, repo, order.ID); s != domain.StatusRefundRequired || messageStatus(t, pool, order.ID) != "DEAD" {
+		t.Fatalf("orden=%s mensaje=%s", s, messageStatus(t, pool, order.ID))
 	}
 }

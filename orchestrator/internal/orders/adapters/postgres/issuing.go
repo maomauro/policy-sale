@@ -57,14 +57,12 @@ func (r *Repository) PrepareIssue(ctx context.Context, orderID string) (issuinga
 		return issuingapp.Prepared{}, fmt.Errorf("orders: leer la cotización: %w", err)
 	}
 
-	plate, err := r.protector.Decrypt(plateEnc, crypto.ContextPlate)
-	if err != nil {
-		return issuingapp.Prepared{}, fmt.Errorf("orders: descifrar la placa: %w", err)
-	}
-	document, err := r.protector.Decrypt(documentEnc, crypto.ContextDocument)
-	if err != nil {
-		return issuingapp.Prepared{}, fmt.Errorf("orders: descifrar el documento: %w", err)
-	}
+	// Un dato que no se descifra (llave equivocada o dato dañado) no mejora al reintentar.
+	// La orden pasa igual a ISSUING para que BuryIssue la lleve a REFUND_REQUIRED: el pago ya
+	// se cobró. El error de descifrado no se propaga: podría arrastrar parte del dato.
+	plate, plateErr := r.protector.Decrypt(plateEnc, crypto.ContextPlate)
+	document, documentErr := r.protector.Decrypt(documentEnc, crypto.ContextDocument)
+	unprocessable := plateErr != nil || documentErr != nil
 
 	if order.Status == domain.StatusPaid {
 		if _, err := r.transitionTx(ctx, tx, order, application.Change{To: domain.StatusIssuing, CorrelationID: order.CorrelationID}); err != nil {
@@ -73,6 +71,12 @@ func (r *Repository) PrepareIssue(ctx context.Context, orderID string) (issuinga
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return issuingapp.Prepared{}, fmt.Errorf("orders: confirmar el paso a ISSUING: %w", err)
+	}
+	if unprocessable {
+		return issuingapp.Prepared{
+			Action: issuingapp.ActionUnprocessable,
+			Reason: "no se pudo descifrar la placa o el documento de la orden",
+		}, nil
 	}
 
 	return issuingapp.Prepared{Action: issuingapp.ActionIssue, Request: issuingapp.Request{
@@ -89,7 +93,8 @@ func skip(format string, args ...any) issuingapp.Prepared {
 // CompleteIssue implementa issuingapp.Orders: la orden pasa de ISSUING a ISSUED con su
 // número de póliza y el mensaje a DONE, en una sola transacción. Si la orden ya está
 // ISSUED (el relay se cayó entre las dos cosas, o dos relays coincidieron), solo cierra
-// el mensaje.
+// el mensaje. Cerrar una emisión lograda no depende de quién tenga el reclamo: la póliza
+// ya existe, así que el mensaje se da por hecho aunque haya vuelto a la cola.
 func (r *Repository) CompleteIssue(ctx context.Context, c issuingapp.Completion) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -117,7 +122,7 @@ func (r *Repository) CompleteIssue(ctx context.Context, c issuingapp.Completion)
 
 	if _, err := tx.Exec(ctx,
 		`UPDATE outbox_messages SET status = 'DONE', locked_until = NULL, updated_at = now()
-		 WHERE id = $1 AND status = 'IN_FLIGHT'`, c.MessageID); err != nil {
+		 WHERE id = $1 AND status IN ('IN_FLIGHT', 'PENDING')`, c.MessageID); err != nil {
 		return fmt.Errorf("orders: cerrar el mensaje de outbox: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -128,7 +133,8 @@ func (r *Repository) CompleteIssue(ctx context.Context, c issuingapp.Completion)
 
 // BuryIssue implementa issuingapp.Orders: el mensaje pasa a DEAD con su fila en la DLQ y
 // la orden de ISSUING a REFUND_REQUIRED (ADR-0003), en una sola transacción. Si el
-// mensaje ya no está en curso (otro relay lo cerró), no cambia nada.
+// mensaje ya no está en curso con el reclamo de quien pide (otro relay lo cerró o lo
+// reclamó de nuevo), no cambia nada.
 func (r *Repository) BuryIssue(ctx context.Context, b issuingapp.Burial) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -142,12 +148,12 @@ func (r *Repository) BuryIssue(ctx context.Context, b issuingapp.Burial) error {
 	}
 	tag, err := tx.Exec(ctx,
 		`UPDATE outbox_messages SET status = 'DEAD', locked_until = NULL, updated_at = now()
-		 WHERE id = $1 AND status = 'IN_FLIGHT'`, b.MessageID)
+		 WHERE id = $1 AND status = 'IN_FLIGHT' AND attempts = $2`, b.MessageID, b.Attempts)
 	if err != nil {
 		return fmt.Errorf("orders: marcar el mensaje como muerto: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
-		return nil // otro relay ya lo resolvió
+		return nil // otro relay ya lo resolvió o lo tiene reclamado
 	}
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO dead_letters (outbox_id, reason) VALUES ($1, $2) ON CONFLICT (outbox_id) DO NOTHING`,

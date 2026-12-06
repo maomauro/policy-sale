@@ -55,28 +55,29 @@ func (s *Store) Claim(ctx context.Context, now time.Time, lease time.Duration, l
 	return msgs, rows.Err()
 }
 
-// Retry implementa outbox.Store. Solo actúa si el mensaje sigue IN_FLIGHT: si otro relay lo
-// reclamó tras vencer el plazo, no se pisa su trabajo.
-func (s *Store) Retry(ctx context.Context, id string, at time.Time) error {
-	return s.requeue(ctx, id, at, false)
+// Retry implementa outbox.Store. Solo actúa si el mensaje sigue IN_FLIGHT con el mismo
+// número de intento con el que se reclamó: cada Claim lo sube, así que si otro relay lo
+// reclamó tras vencer el plazo, el número ya no coincide y no se pisa su trabajo.
+func (s *Store) Retry(ctx context.Context, id string, attempts int, at time.Time) error {
+	return s.requeue(ctx, id, attempts, at, false)
 }
 
 // Defer implementa outbox.Store.
-func (s *Store) Defer(ctx context.Context, id string, at time.Time) error {
-	return s.requeue(ctx, id, at, true)
+func (s *Store) Defer(ctx context.Context, id string, attempts int, at time.Time) error {
+	return s.requeue(ctx, id, attempts, at, true)
 }
 
-func (s *Store) requeue(ctx context.Context, id string, at time.Time, refund bool) error {
+func (s *Store) requeue(ctx context.Context, id string, attempts int, at time.Time, refund bool) error {
 	query := `UPDATE outbox_messages
 		SET status = 'PENDING', next_attempt_at = $2, locked_until = NULL, updated_at = now()
-		WHERE id = $1 AND status = 'IN_FLIGHT'`
+		WHERE id = $1 AND status = 'IN_FLIGHT' AND attempts = $3`
 	if refund {
 		query = `UPDATE outbox_messages
 		SET status = 'PENDING', next_attempt_at = $2, locked_until = NULL,
 		    attempts = GREATEST(attempts - 1, 0), updated_at = now()
-		WHERE id = $1 AND status = 'IN_FLIGHT'`
+		WHERE id = $1 AND status = 'IN_FLIGHT' AND attempts = $3`
 	}
-	if _, err := s.pool.Exec(ctx, query, id, at); err != nil {
+	if _, err := s.pool.Exec(ctx, query, id, at, attempts); err != nil {
 		return fmt.Errorf("outbox: reprogramar el mensaje: %w", err)
 	}
 	return nil
