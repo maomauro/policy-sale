@@ -1,0 +1,194 @@
+// Package postgres implementa en PostgreSQL el repositorio de órdenes.
+package postgres
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/maomauro/policy-sale/orchestrator/internal/orders/application"
+	"github.com/maomauro/policy-sale/orchestrator/internal/orders/domain"
+	"github.com/maomauro/policy-sale/orchestrator/internal/platform/crypto"
+)
+
+// Protector cifra y enmascara la placa y el documento (ADR-0007).
+type Protector interface {
+	ProtectPlate(plate string) (crypto.Protected, error)
+	ProtectDocument(document string) (crypto.Protected, error)
+}
+
+// Repository guarda las órdenes en PostgreSQL.
+type Repository struct {
+	pool      *pgxpool.Pool
+	protector Protector
+}
+
+var _ application.Repository = (*Repository)(nil)
+
+// NewRepository crea el repositorio.
+func NewRepository(pool *pgxpool.Pool, protector Protector) *Repository {
+	return &Repository{pool: pool, protector: protector}
+}
+
+const orderColumns = `id::text, status, plate_masked, vehicle_year, vehicle_type, city_code,
+	policy_number, version, correlation_id, created_at, updated_at`
+
+func scanOrder(row pgx.Row) (domain.Order, error) {
+	var (
+		o           domain.Order
+		status      string
+		plateMasked *string
+		policy      *string
+	)
+	err := row.Scan(&o.ID, &status, &plateMasked, &o.VehicleYear, &o.VehicleType, &o.CityCode,
+		&policy, &o.Version, &o.CorrelationID, &o.CreatedAt, &o.UpdatedAt)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	o.Status = domain.Status(status)
+	if plateMasked != nil {
+		o.PlateMasked = *plateMasked
+	}
+	if policy != nil {
+		o.PolicyNumber = *policy
+	}
+	return o, nil
+}
+
+// CreateWithKey implementa application.Repository.
+func (r *Repository) CreateWithKey(ctx context.Context, in application.NewOrder, key, requestHash string) (domain.Order, bool, error) {
+	plate, err := r.protector.ProtectPlate(in.Plate)
+	if err != nil {
+		return domain.Order{}, false, fmt.Errorf("orders: proteger la placa: %w", err)
+	}
+	document, err := r.protector.ProtectDocument(in.Document)
+	if err != nil {
+		return domain.Order{}, false, fmt.Errorf("orders: proteger el documento: %w", err)
+	}
+
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return domain.Order{}, false, fmt.Errorf("orders: iniciar transacción: %w", err)
+	}
+	// Tras el Commit este Rollback no hace nada.
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+
+	order, err := scanOrder(tx.QueryRow(ctx,
+		`INSERT INTO orders (plate_encrypted, plate_hash, plate_masked, document_encrypted, document_hash,
+			vehicle_year, vehicle_type, city_code, correlation_id)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		 RETURNING `+orderColumns,
+		plate.Encrypted, plate.Hash, plate.Masked, document.Encrypted, document.Hash,
+		in.VehicleYear, in.VehicleType, in.CityCode, in.CorrelationID))
+	if err != nil {
+		return domain.Order{}, false, fmt.Errorf("orders: insertar la orden: %w", err)
+	}
+
+	// Si otra solicitud con la misma clave está en curso, este INSERT espera a que
+	// termine; si ya la guardó, no inserta nada y se devuelve la orden existente.
+	tag, err := tx.Exec(ctx,
+		`INSERT INTO idempotency_keys (key, request_hash, order_id) VALUES ($1, $2, $3)
+		 ON CONFLICT (key) DO NOTHING`, key, requestHash, order.ID)
+	if err != nil {
+		return domain.Order{}, false, fmt.Errorf("orders: guardar la clave de idempotencia: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		_ = tx.Rollback(ctx)
+		return r.existing(ctx, key, requestHash)
+	}
+
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO order_events (order_id, type, from_status, to_status, correlation_id)
+		 VALUES ($1, 'STATE_CHANGE', NULL, $2, $3)`,
+		order.ID, string(domain.StatusCreated), in.CorrelationID); err != nil {
+		return domain.Order{}, false, fmt.Errorf("orders: registrar el evento de creación: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return domain.Order{}, false, fmt.Errorf("orders: confirmar la creación: %w", err)
+	}
+	return order, true, nil
+}
+
+// existing devuelve la orden ligada a una clave ya usada, si el cuerpo es el mismo.
+func (r *Repository) existing(ctx context.Context, key, requestHash string) (domain.Order, bool, error) {
+	var storedHash, orderID string
+	err := r.pool.QueryRow(ctx,
+		`SELECT request_hash, order_id::text FROM idempotency_keys WHERE key = $1`, key).
+		Scan(&storedHash, &orderID)
+	if err != nil {
+		return domain.Order{}, false, fmt.Errorf("orders: leer la clave de idempotencia: %w", err)
+	}
+	if storedHash != requestHash {
+		return domain.Order{}, false, application.ErrIdempotencyKeyReused
+	}
+	order, err := r.Get(ctx, orderID)
+	if err != nil {
+		return domain.Order{}, false, err
+	}
+	return order, false, nil
+}
+
+// Get implementa application.Repository.
+func (r *Repository) Get(ctx context.Context, id string) (domain.Order, error) {
+	order, err := scanOrder(r.pool.QueryRow(ctx, `SELECT `+orderColumns+` FROM orders WHERE id = $1`, id))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
+			return domain.Order{}, application.ErrNotFound
+		}
+		return domain.Order{}, fmt.Errorf("orders: leer la orden: %w", err)
+	}
+	return order, nil
+}
+
+// Transition implementa application.Repository.
+func (r *Repository) Transition(ctx context.Context, current domain.Order, to domain.Status, correlationID string, thirdPartyResponse []byte) (domain.Order, error) {
+	next, err := current.TransitionTo(to)
+	if err != nil {
+		return domain.Order{}, err
+	}
+
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return domain.Order{}, fmt.Errorf("orders: iniciar transacción: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+
+	// El bloqueo optimista: solo actualiza si nadie cambió la orden desde que se leyó.
+	updated, err := scanOrder(tx.QueryRow(ctx,
+		`UPDATE orders SET status = $1, version = $2, updated_at = now()
+		 WHERE id = $3 AND version = $4 AND status = $5
+		 RETURNING `+orderColumns,
+		string(next.Status), next.Version, current.ID, current.Version, string(current.Status)))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.Order{}, application.ErrConflict
+		}
+		return domain.Order{}, fmt.Errorf("orders: actualizar la orden: %w", err)
+	}
+
+	var response any
+	if len(thirdPartyResponse) > 0 {
+		response = json.RawMessage(thirdPartyResponse)
+	}
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO order_events (order_id, type, from_status, to_status, third_party_response, correlation_id)
+		 VALUES ($1, 'STATE_CHANGE', $2, $3, $4, $5)`,
+		current.ID, string(current.Status), string(next.Status), response, correlationID); err != nil {
+		return domain.Order{}, fmt.Errorf("orders: registrar el evento de estado: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return domain.Order{}, fmt.Errorf("orders: confirmar el cambio de estado: %w", err)
+	}
+	return updated, nil
+}
+
+// isInvalidUUID reconoce el error de PostgreSQL por un id que no tiene forma de UUID.
+func isInvalidUUID(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "22P02"
+}
