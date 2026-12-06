@@ -104,7 +104,7 @@ func TestCreate_GeneraCorrelationIdSiNoLlega(t *testing.T) {
 	}
 }
 
-func TestCreate_ClaveDeAPIFaltanteOInvalidaDa401(t *testing.T) {
+func TestRC15_ClaveDeAPIFaltanteOInvalidaDa401(t *testing.T) {
 	for name, key := range map[string]string{"falta": "", "incorrecta": "otra"} {
 		t.Run(name, func(t *testing.T) {
 			c := &fakeCreator{}
@@ -116,7 +116,7 @@ func TestCreate_ClaveDeAPIFaltanteOInvalidaDa401(t *testing.T) {
 	}
 }
 
-func TestCreate_SinIdempotencyKeyDa400(t *testing.T) {
+func TestRC15_SinIdempotencyKeyDa400(t *testing.T) {
 	c := &fakeCreator{}
 	rec := post(newHandler(c), validBody, map[string]string{"Idempotency-Key": ""})
 	if rec.Code != http.StatusBadRequest || problem(t, rec).Code != "IDEMPOTENCY_KEY_REQUIRED" || c.calls != 0 {
@@ -128,12 +128,14 @@ func TestCreate_SinIdempotencyKeyDa400(t *testing.T) {
 	}
 }
 
-func TestCreate_CuerpoInvalidoDa400SinEcoDeLosDatos(t *testing.T) {
+func TestRC10_CuerpoInvalidoDa400SinEcoDeLosDatos(t *testing.T) {
 	for name, body := range map[string]string{
 		"vacío":              ``,
 		"no es JSON":         `{{`,
 		"campo desconocido":  `{"plate":"ABC123","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001","x":1}`,
 		"tipo equivocado":    `{"plate":"ABC123","document":"1020304050","vehicleYear":"2020","vehicleType":"CAR","cityCode":"11001"}`,
+		"placa con símbolos": `{"plate":"<b>12","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`,
+		"placa con tilde":    `{"plate":"ÑAB123","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`,
 		"sin placa":          `{"plate":" - ","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`,
 		"documento corto":    `{"plate":"ABC123","document":"12","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`,
 		"año fuera de rango": `{"plate":"ABC123","document":"1020304050","vehicleYear":1900,"vehicleType":"CAR","cityCode":"11001"}`,
@@ -155,7 +157,7 @@ func TestCreate_CuerpoInvalidoDa400SinEcoDeLosDatos(t *testing.T) {
 	}
 }
 
-func TestCreate_ClaveReutilizadaDa422(t *testing.T) {
+func TestRC15_ClaveReutilizadaDa422(t *testing.T) {
 	c := &fakeCreator{err: application.ErrIdempotencyKeyReused}
 	rec := post(newHandler(c), validBody, nil)
 	if rec.Code != http.StatusUnprocessableEntity || problem(t, rec).Code != "IDEMPOTENCY_KEY_REUSED" {

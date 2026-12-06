@@ -123,8 +123,8 @@ func (h *Handler) validAPIKey(presented string) bool {
 // los valores recibidos: pueden ser datos personales.
 func (h *Handler) validate(b createRequest, plate, document string) string {
 	switch {
-	case plate == "" || len(plate) > 10:
-		return "plate es obligatoria y tiene hasta 10 caracteres"
+	case plate == "" || len(plate) > 10 || !isAlphanumeric(plate):
+		return "plate es obligatoria, de hasta 10 letras o dígitos"
 	case len(document) < 4 || len(document) > 20:
 		return "document es obligatorio y tiene entre 4 y 20 caracteres"
 	case b.VehicleYear < minVehicleYear || b.VehicleYear > h.now().Year()+1:
@@ -135,4 +135,14 @@ func (h *Handler) validate(b createRequest, plate, document string) string {
 		return "cityCode es obligatorio y tiene hasta 10 caracteres"
 	}
 	return ""
+}
+
+// isAlphanumeric indica si s solo tiene letras A-Z (mayúsculas, ya normalizadas) y dígitos.
+func isAlphanumeric(s string) bool {
+	for _, r := range s {
+		if (r < 'A' || r > 'Z') && (r < '0' || r > '9') {
+			return false
+		}
+	}
+	return true
 }

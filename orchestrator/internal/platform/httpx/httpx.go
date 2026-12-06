@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 )
 
 // maxBody limita lo que se lee de una respuesta de un tercero.
@@ -45,11 +46,16 @@ func WriteProblem(w http.ResponseWriter, r *http.Request, status int, code, deta
 	})
 }
 
+// validCorrelationID limita lo que se acepta del cliente: va a la base y a los logs.
+var validCorrelationID = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
+
 // Correlation asegura que cada solicitud y su respuesta lleven X-Correlation-Id.
+// Acepta el del cliente solo si tiene hasta 64 caracteres de [A-Za-z0-9._-]; si
+// falta o no cumple, genera uno nuevo.
 func Correlation(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := r.Header.Get("X-Correlation-Id")
-		if id == "" {
+		if !validCorrelationID.MatchString(id) {
 			id = RandomHex(8)
 			r.Header.Set("X-Correlation-Id", id)
 		}

@@ -87,7 +87,7 @@ func count(t *testing.T, pool *pgxpool.Pool, query string, args ...any) int {
 	return n
 }
 
-func TestCreateWithKey_GuardaLaOrdenCifradaYSuEvento(t *testing.T) {
+func TestRC10_RC16_GuardaLaOrdenCifradaConSuClaveYSuEvento(t *testing.T) {
 	repo, pool, protector := newTestRepo(t)
 	ctx := context.Background()
 
@@ -122,7 +122,7 @@ func TestCreateWithKey_GuardaLaOrdenCifradaYSuEvento(t *testing.T) {
 	}
 }
 
-func TestCreateWithKey_MismaClaveMismoCuerpoDevuelveLaMismaOrden(t *testing.T) {
+func TestRC01_MismaClaveMismoCuerpoDevuelveLaMismaOrden(t *testing.T) {
 	repo, pool, _ := newTestRepo(t)
 	ctx := context.Background()
 
@@ -158,7 +158,7 @@ func TestCreateWithKey_MismaClaveOtroCuerpoSeRechaza(t *testing.T) {
 	}
 }
 
-func TestCreateWithKey_SolicitudesSimultaneasCreanUnaSolaOrden(t *testing.T) {
+func TestRC01_SolicitudesSimultaneasCreanUnaSolaOrden(t *testing.T) {
 	repo, pool, _ := newTestRepo(t)
 	ctx := context.Background()
 

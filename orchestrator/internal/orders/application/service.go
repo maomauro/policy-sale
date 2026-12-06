@@ -58,10 +58,12 @@ func (s *Service) Create(ctx context.Context, in NewOrder, key, requestHash stri
 }
 
 func (s *Service) advance(ctx context.Context, order domain.Order) domain.Order {
-	// Solo las llamadas a terceros usan el tope; guardar el resultado usa ctx para
-	// que un tope agotado no impida registrar lo que ya se sabe.
+	// Solo las llamadas a terceros usan el tope y la cancelación del cliente. Guardar
+	// lo que ya se sabe no depende de ellos: si el cliente corta la conexión después
+	// de que la pasarela creó el pago, el pago igual se registra.
 	limited, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
+	ctx = context.WithoutCancel(ctx)
 	corr := order.CorrelationID
 
 	// 1. Cotizar, con reintentos dentro del tope.

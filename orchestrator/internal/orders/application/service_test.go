@@ -50,9 +50,12 @@ func (r *fakeRepo) Get(context.Context, string) (domain.Order, error) {
 	return r.order, nil
 }
 
-func (r *fakeRepo) Transition(_ context.Context, current domain.Order, change Change) (domain.Order, error) {
+func (r *fakeRepo) Transition(ctx context.Context, current domain.Order, change Change) (domain.Order, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return domain.Order{}, err
+	}
 	if r.failOn != "" && change.To == r.failOn {
 		return domain.Order{}, errors.New("base de datos caída")
 	}
@@ -99,6 +102,7 @@ type fakePSP struct {
 	req        paymentsapp.Request
 	statusSeen domain.Status
 	repo       *fakeRepo
+	afterOK    func() // se ejecuta justo después de que la pasarela creó el pago
 }
 
 func (p *fakePSP) CreatePayment(ctx context.Context, req paymentsapp.Request) (paymentsapp.Payment, error) {
@@ -111,6 +115,9 @@ func (p *fakePSP) CreatePayment(ctx context.Context, req paymentsapp.Request) (p
 	}
 	if p.err != nil {
 		return paymentsapp.Payment{}, p.err
+	}
+	if p.afterOK != nil {
+		p.afterOK()
 	}
 	return paymentsapp.Payment{ProviderPaymentID: "pay-1", Status: "PENDING", Raw: []byte(`{"paymentId":"pay-1"}`)}, nil
 }
@@ -208,7 +215,7 @@ func TestCreate_ElCotizadorRechazaYNoSeReintenta(t *testing.T) {
 	}
 }
 
-func TestCreate_CotizacionVencidaFallaSinLlamarAlPSP(t *testing.T) {
+func TestRC09_CotizacionVencidaFallaSinLlamarAlPSP(t *testing.T) {
 	f := newFixture(time.Second)
 	f.quoter.quote.ValidUntil = f.now.Add(-time.Minute)
 	order := f.create(t)
@@ -283,7 +290,7 @@ func TestCreate_SiNoSePuedeGuardarElPagoLaOrdenSigueEnQuoted(t *testing.T) {
 	}
 }
 
-func TestCreate_LaMismaClaveNoLlamaANadie(t *testing.T) {
+func TestRC01_LaMismaClaveNoLlamaANadie(t *testing.T) {
 	f := newFixture(time.Second)
 	first := f.create(t)
 	second := f.create(t)
@@ -298,5 +305,19 @@ func TestCreate_LaMismaClaveConOtroCuerpoSeRechaza(t *testing.T) {
 	_, err := f.svc.Create(context.Background(), NewOrder{CorrelationID: "c"}, "clave-1", "otro-hash")
 	if !errors.Is(err, ErrIdempotencyKeyReused) {
 		t.Fatalf("se esperaba ErrIdempotencyKeyReused, llegó %v", err)
+	}
+}
+
+func TestCreate_SiElClienteCortaDespuesDelPagoIgualSeGuarda(t *testing.T) {
+	f := newFixture(time.Second)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	f.psp.afterOK = cancel // el cliente se desconecta justo cuando la pasarela responde
+	order, err := f.svc.Create(ctx, NewOrder{VehicleYear: 2020, VehicleType: "CAR", CityCode: "11001", CorrelationID: "corr-1"}, "clave-1", "hash-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if order.Status != domain.StatusPaymentPending || f.repo.status() != domain.StatusPaymentPending {
+		t.Fatalf("estado=%s guardado=%s", order.Status, f.repo.status())
 	}
 }
