@@ -101,3 +101,6 @@ jobs:
       - name: Build
         working-directory: console
         run: npm run build --if-present
+      - name: Tipos (tsc estricto)
+        working-directory: console
+        run: npm run typecheck --if-present

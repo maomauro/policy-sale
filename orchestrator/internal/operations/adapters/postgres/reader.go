@@ -97,7 +97,7 @@ func (r *Reader) Detail(ctx context.Context, id string) (application.OrderDetail
 	}
 
 	events, err := r.pool.Query(ctx, `
-		SELECT type, from_status, to_status, correlation_id, created_at
+		SELECT type, from_status, to_status, third_party_response, correlation_id, created_at
 		FROM order_events WHERE order_id = $1 ORDER BY created_at, id`, id)
 	if err != nil {
 		return application.OrderDetail{}, fmt.Errorf("operations: leer los eventos: %w", err)
@@ -105,9 +105,11 @@ func (r *Reader) Detail(ctx context.Context, id string) (application.OrderDetail
 	defer events.Close()
 	for events.Next() {
 		var e application.Event
-		if err := events.Scan(&e.Type, &e.FromStatus, &e.ToStatus, &e.CorrelationID, &e.CreatedAt); err != nil {
+		var response []byte // jsonb; nil si el evento no tuvo respuesta de un tercero
+		if err := events.Scan(&e.Type, &e.FromStatus, &e.ToStatus, &response, &e.CorrelationID, &e.CreatedAt); err != nil {
 			return application.OrderDetail{}, fmt.Errorf("operations: leer un evento: %w", err)
 		}
+		e.ThirdPartyResponse = response
 		d.Events = append(d.Events, e)
 	}
 	if err := events.Err(); err != nil {
