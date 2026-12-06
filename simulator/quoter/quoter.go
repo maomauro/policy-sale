@@ -24,9 +24,16 @@ type request struct {
 }
 
 type response struct {
-	QuoteID  string `json:"quoteId"`
-	Premium  string `json:"premium"`
-	Currency string `json:"currency"`
+	QuoteID    string `json:"quoteId"`
+	Premium    string `json:"premium"`
+	Currency   string `json:"currency"`
+	ValidUntil string `json:"validUntil"`
+}
+
+var baseByType = map[string]int64{
+	"CAR":        1_200_000,
+	"MOTORCYCLE": 600_000,
+	"TRUCK":      2_400_000,
 }
 
 // Register publica las rutas del cotizador.
@@ -48,6 +55,12 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if _, ok := baseByType[strings.ToUpper(req.VehicleType)]; !ok {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "INVALID_REQUEST",
+			"vehicleType debe ser CAR, MOTORCYCLE o TRUCK")
+		return
+	}
+
 	cfg := h.Chaos.Get().Quoter
 	if err := chaos.Sleep(r.Context(), cfg.LatencyMs.Pick()); err != nil {
 		return
@@ -58,25 +71,19 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	validUntil := time.Now().UTC().Add(time.Duration(cfg.ValiditySeconds) * time.Second)
 	httpx.WriteJSON(w, http.StatusOK, response{
-		QuoteID:  httpx.StableID("q-", req.OrderID),
-		Premium:  premium(req.VehicleType, req.VehicleYear, year),
-		Currency: "COP",
+		QuoteID:    httpx.StableID("q-", req.OrderID),
+		Premium:    premium(req.VehicleType, req.VehicleYear, year),
+		Currency:   "COP",
+		ValidUntil: validUntil.Format(time.RFC3339),
 	})
 }
 
 // premium aplica una regla simple y fija: una base por tipo de vehículo y
 // un 2 % más por cada año de antigüedad, hasta 20 años.
 func premium(vehicleType string, vehicleYear, currentYear int) string {
-	base := int64(1_000_000)
-	switch strings.ToUpper(vehicleType) {
-	case "CAR":
-		base = 1_200_000
-	case "MOTORCYCLE":
-		base = 600_000
-	case "TRUCK":
-		base = 2_400_000
-	}
+	base := baseByType[strings.ToUpper(vehicleType)]
 	age := min(max(currentYear-vehicleYear, 0), 20)
 	return fmt.Sprintf("%d.00", base*int64(100+2*age)/100)
 }

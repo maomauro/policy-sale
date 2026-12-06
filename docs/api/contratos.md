@@ -93,19 +93,19 @@ El orquestador envía el contrato limpio, con `externalRef` igual al `orderId`. 
 Rutas y códigos HTTP entre ambos servicios: por definir.
 
 ## 6. Simulador de terceros
-Un solo servicio (`simulator/`, puerto `8081`) que simula el cotizador, la pasarela de pagos y el emisor legado (decidido el 6 dic 2026, P-11). Sin caos hace siempre el camino feliz; los fallos se activan a pedido con `/chaos`. Guarda su estado en memoria, así que al reiniciar empieza de cero, y no tiene lógica de negocio real. Los errores usan *Problem Details* y todas las respuestas llevan `X-Correlation-Id`. Los valores numéricos de caos (5 %, latencias, 1.000 ms) son iniciales, sin medir.
+Un solo servicio (`simulator/`, puerto `8081`) que simula el cotizador, la pasarela de pagos y el emisor legado (decidido el 6 dic 2026, P-11). Con la configuración por defecto hace el camino feliz, salvo el 5 % de fallos del cotizador; el resto de los fallos se activan a pedido con `/chaos`. Las pruebas de punta a punta deben mandar primero `{"quoter":{"errorRate":0}}` para que no fallen al azar. Guarda su estado en memoria, así que al reiniciar empieza de cero, y no tiene lógica de negocio real. Los errores usan *Problem Details* y todas las respuestas llevan `X-Correlation-Id`. Los valores numéricos de caos (5 %, latencias, 1.000 ms) son iniciales, sin medir. Registra en su log cada cambio de `/chaos` y cada webhook entregado, con `orderId`, `eventId` y correlation-id.
 
 ### 6.1 Cotizador (lo llama el orquestador)
 | Ruta | Entrada | Respuesta | Caos por defecto |
 |---|---|---|---|
-| `POST /quoter/quotes` | `orderId`, `vehicleYear`, `vehicleType`, `cityCode` | `200` con `quoteId`, `premium` (decimal en texto, por ejemplo `"1200000.00"`) y `currency` (`COP`). `400` si la solicitud es inválida | `500` con `code` `QUOTER_UNAVAILABLE` en el 5 % de las llamadas; latencia de 50 a 300 ms |
+| `POST /quoter/quotes` | `orderId`, `vehicleYear`, `vehicleType`, `cityCode` | `200` con `quoteId`, `premium` (decimal en texto, por ejemplo `"1200000.00"`), `currency` (`COP`) y `validUntil` (RFC 3339; por defecto 30 días después de cotizar). `400` si la solicitud es inválida o el `vehicleType` no es `CAR`, `MOTORCYCLE` o `TRUCK` | `500` con `code` `QUOTER_UNAVAILABLE` en el 5 % de las llamadas; latencia de 50 a 300 ms |
 
-La prima sale de una regla simple y fija: una base por tipo de vehículo (`CAR`, `MOTORCYCLE` o `TRUCK`) más un 2 % por cada año de antigüedad, hasta 20 años. Los tipos de vehículo y la moneda son provisionales, a la espera del contrato del cotizador real. No recibe placa ni documento.
+La prima sale de una regla simple y fija: una base por tipo de vehículo (`CAR`, `MOTORCYCLE` o `TRUCK`) más un 2 % por cada año de antigüedad, hasta 20 años. Los tipos de vehículo y la moneda son provisionales, a la espera del contrato del cotizador real. No recibe placa ni documento. La vigencia de 30 días sigue la decisión del 5 dic 2026 (`decisiones-y-renuncias.md`).
 
 ### 6.2 Pasarela de pagos (la llama el orquestador; ella llama al webhook)
 | Ruta | Entrada | Respuesta |
 |---|---|---|
-| `POST /psp/payments` | `orderId`, `amount` (decimal en texto), `currency` | `202` con `paymentId`, `orderId` y `status` (`PENDING`). El mismo `orderId` devuelve el mismo pago, con su estado actual, y no envía otro webhook. `400` si es inválida |
+| `POST /psp/payments` | `orderId`, `amount` (decimal en texto con hasta dos decimales, por ejemplo `"1200000.00"`), `currency` | `202` con `paymentId`, `orderId` y `status` (`PENDING`). El mismo `orderId` devuelve el mismo pago, con su estado actual, y no envía otro webhook. `400` si es inválida |
 | `GET /psp/payments?orderId=` | — | `200` con `paymentId`, `orderId` y `status` (`PENDING`, `APPROVED` o `REJECTED`); `404` si no existe |
 
 Webhook: unos 1.000 ms después de crear el pago envía `POST /webhooks/payments` al orquestador (sección 3), firmado con `WEBHOOK_SECRET_CURRENT`. Si el orquestador responde `5xx` o no contesta, reintenta hasta 5 veces con 500 ms de espera; un `4xx` no se reintenta.
@@ -121,12 +121,12 @@ Webhook: unos 1.000 ms después de crear el pago envía `POST /webhooks/payments
 |---|---|
 | `POST /chaos` | Fusiona lo enviado con la configuración vigente (lo que no se envía no cambia) y devuelve el resultado. `400` si hay valores inválidos o campos desconocidos; en ese caso no cambia nada |
 | `GET /chaos` | Devuelve la configuración vigente |
-| `POST /chaos/reset` | Vuelve al camino feliz |
+| `POST /chaos/reset` | Vuelve a la configuración por defecto |
 
 Valores por defecto:
 ```json
 {
-  "quoter": { "errorRate": 0.05, "latencyMs": { "min": 50, "max": 300 } },
+  "quoter": { "errorRate": 0.05, "latencyMs": { "min": 50, "max": 300 }, "validitySeconds": 2592000 },
   "psp": { "outcome": "APPROVED", "webhookDelayMs": 1000, "duplicateRate": 0, "webhookBeforeResponse": false },
   "issuer": { "mode": "OK", "timeoutMs": 30000 }
 }
@@ -136,11 +136,12 @@ Valores por defecto:
 |---|---|---|
 | `quoter.errorRate` | 0 a 1 | Proporción de cotizaciones que fallan con `500` |
 | `quoter.latencyMs` | `min` y `max`, en ms | Latencia aleatoria dentro del rango |
+| `quoter.validitySeconds` | 0 o más | Vigencia de la cotización en segundos (30 días por defecto); con 0 nace vencida, útil para probar el flujo de cotización vencida |
 | `psp.outcome` | `APPROVED` o `REJECTED` | Estado del pago en el webhook |
 | `psp.webhookDelayMs` | 0 o más | Espera antes de enviar el webhook |
 | `psp.duplicateRate` | 0 a 1 | Proporción de webhooks que se envían dos veces con el mismo `eventId` |
 | `psp.webhookBeforeResponse` | `true` o `false` | Si es `true`, el webhook se envía antes de responder el `202` de la creación del pago |
-| `issuer.mode` | `OK`; `ERROR_BUSINESS` (`422`, `ISSUER_BUSINESS_ERROR`); `ERROR_TECHNICAL` (`503`, `ISSUER_TECHNICAL_ERROR`); `DOWN` (corta la conexión sin responder); `TIMEOUT_BUT_ISSUED` (emite, pero responde pasado `timeoutMs`) | Comportamiento del emisor legado |
+| `issuer.mode` | `OK`; `ERROR_BUSINESS` (`422`, `ISSUER_BUSINESS_ERROR`); `ERROR_TECHNICAL` (`503`, `ISSUER_TECHNICAL_ERROR`); `DOWN` (corta la conexión sin responder); `TIMEOUT_BUT_ISSUED` (emite, pero responde pasado `timeoutMs`; `201` si la póliza es nueva y `200` si ya existía) | Comportamiento del emisor legado |
 | `issuer.timeoutMs` | 0 o más | Cuánto tarda en responder en `TIMEOUT_BUT_ISSUED`; la póliza ya existe y se puede consultar con `GET` |
 
 ### 6.5 Acceso

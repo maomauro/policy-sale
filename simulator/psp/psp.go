@@ -4,6 +4,7 @@ package psp
 import (
 	"context"
 	"net/http"
+	"regexp"
 	"strconv"
 	"sync"
 	"time"
@@ -11,6 +12,9 @@ import (
 	"github.com/maomauro/policy-sale/simulator/internal/chaos"
 	"github.com/maomauro/policy-sale/simulator/internal/httpx"
 )
+
+// amountFormat admite solo decimales en texto con hasta dos decimales.
+var amountFormat = regexp.MustCompile(`^\d+(\.\d{1,2})?$`)
 
 // StatusPending es el estado de un pago recién creado.
 const StatusPending = "PENDING"
@@ -62,9 +66,9 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	amount, err := strconv.ParseFloat(req.Amount, 64)
-	if req.OrderID == "" || req.Currency == "" || err != nil || amount <= 0 {
+	if req.OrderID == "" || req.Currency == "" || !amountFormat.MatchString(req.Amount) || err != nil || amount <= 0 {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "INVALID_REQUEST",
-			"orderId y currency son obligatorios y amount debe ser un decimal mayor que cero")
+			"orderId y currency son obligatorios y amount debe ser un decimal en texto, mayor que cero y con hasta dos decimales")
 		return
 	}
 
@@ -141,7 +145,10 @@ func (h *Handler) settleAndNotify(ctx context.Context, orderID string, cfg chaos
 	for range times {
 		if err := h.notifier.Send(ctx, ev, corr); err != nil {
 			h.notifier.Log.Error("no se pudo entregar el webhook",
-				"orderId", orderID, "eventId", ev.EventID, "error", err)
+				"orderId", orderID, "eventId", ev.EventID, "correlationId", corr, "error", err)
+			continue
 		}
+		h.notifier.Log.Info("webhook entregado",
+			"orderId", orderID, "eventId", ev.EventID, "status", ev.Status, "correlationId", corr)
 	}
 }

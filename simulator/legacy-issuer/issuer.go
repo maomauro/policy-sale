@@ -57,11 +57,15 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 			"el emisor legado rechazó la solicitud")
 	case chaos.ModeTimeoutButIssued:
 		// Emite, pero tarda más que el tiempo de espera de quien llama.
-		number, _ := h.issue(req.ExternalRef)
+		number, isNew := h.issue(req.ExternalRef)
 		if err := chaos.Sleep(r.Context(), msDuration(cfg.TimeoutMs)); err != nil {
 			return
 		}
-		httpx.WriteJSON(w, http.StatusCreated, policyResponse{PolicyNumber: number})
+		status := http.StatusOK
+		if isNew {
+			status = http.StatusCreated
+		}
+		httpx.WriteJSON(w, status, policyResponse{PolicyNumber: number})
 	default:
 		number, isNew := h.issue(req.ExternalRef)
 		status := http.StatusOK

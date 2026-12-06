@@ -4,6 +4,7 @@ package chaos
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"math/rand/v2"
 	"sync"
 	"time"
@@ -32,8 +33,9 @@ type Latency struct {
 
 // Quoter configura los fallos del cotizador.
 type Quoter struct {
-	ErrorRate float64 `json:"errorRate"`
-	LatencyMs Latency `json:"latencyMs"`
+	ErrorRate       float64 `json:"errorRate"`
+	LatencyMs       Latency `json:"latencyMs"`
+	ValiditySeconds int     `json:"validitySeconds"` // vigencia de la cotización; por defecto 30 días
 }
 
 // PSP configura el comportamiento de la pasarela de pagos.
@@ -61,7 +63,7 @@ type Config struct {
 // Default es el camino feliz, con el 5 % de fallos del cotizador que pide P-11.
 func Default() Config {
 	return Config{
-		Quoter: Quoter{ErrorRate: 0.05, LatencyMs: Latency{Min: 50, Max: 300}},
+		Quoter: Quoter{ErrorRate: 0.05, LatencyMs: Latency{Min: 50, Max: 300}, ValiditySeconds: 30 * 24 * 3600},
 		PSP:    PSP{Outcome: OutcomeApproved, WebhookDelayMs: 1000},
 		Issuer: Issuer{Mode: ModeOK, TimeoutMs: 30000},
 	}
@@ -74,6 +76,9 @@ func (c Config) Validate() error {
 	}
 	if c.Quoter.LatencyMs.Min < 0 || c.Quoter.LatencyMs.Max < c.Quoter.LatencyMs.Min {
 		return errors.New("quoter.latencyMs: min no puede ser negativo ni mayor que max")
+	}
+	if c.Quoter.ValiditySeconds < 0 {
+		return errors.New("quoter.validitySeconds no puede ser negativo")
 	}
 	if c.PSP.Outcome != OutcomeApproved && c.PSP.Outcome != OutcomeRejected {
 		return errors.New("psp.outcome debe ser APPROVED o REJECTED")
@@ -99,6 +104,16 @@ func (c Config) Validate() error {
 type Store struct {
 	mu  sync.RWMutex
 	cfg Config
+	log *slog.Logger
+}
+
+// SetLogger activa el registro de los cambios de configuración.
+func (s *Store) SetLogger(l *slog.Logger) { s.log = l }
+
+func (s *Store) logChange(msg string, cfg Config) {
+	if s.log != nil {
+		s.log.Info(msg, "config", cfg)
+	}
 }
 
 // NewStore crea un almacén con la configuración por defecto.

@@ -14,7 +14,8 @@ import (
 func newMux(errorRate float64) *http.ServeMux {
 	store := chaos.NewStore()
 	cfg := store.Get()
-	cfg.Quoter = chaos.Quoter{ErrorRate: errorRate}
+	cfg.Quoter.ErrorRate = errorRate
+	cfg.Quoter.LatencyMs = chaos.Latency{}
 	store.Set(cfg)
 	mux := http.NewServeMux()
 	(&Handler{Chaos: store}).Register(mux)
@@ -41,6 +42,39 @@ func TestCotiza_CaminoFeliz(t *testing.T) {
 	}
 	if got.Premium != "1200000.00" || got.Currency != "COP" || got.QuoteID == "" {
 		t.Fatalf("respuesta inesperada: %+v", got)
+	}
+	until, err := time.Parse(time.RFC3339, got.ValidUntil)
+	if err != nil {
+		t.Fatalf("validUntil no es RFC 3339: %q", got.ValidUntil)
+	}
+	if d := time.Until(until); d < 29*24*time.Hour || d > 31*24*time.Hour {
+		t.Fatalf("la vigencia por defecto es de 30 días, llegó %s", d)
+	}
+}
+
+func TestCotiza_VigenciaConfigurable(t *testing.T) {
+	store := chaos.NewStore()
+	cfg := store.Get()
+	cfg.Quoter = chaos.Quoter{ValiditySeconds: 0}
+	store.Set(cfg)
+	mux := http.NewServeMux()
+	(&Handler{Chaos: store}).Register(mux)
+
+	rec := post(mux, `{"orderId":"o-1","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`)
+	var got response
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	until, _ := time.Parse(time.RFC3339, got.ValidUntil)
+	if time.Until(until) > time.Second {
+		t.Fatalf("con validitySeconds 0 la cotización nace vencida: %s", got.ValidUntil)
+	}
+}
+
+func TestCotiza_RechazaTipoDeVehiculoDesconocido(t *testing.T) {
+	body := `{"orderId":"o-1","vehicleYear":2020,"vehicleType":"BOAT","cityCode":"11001"}`
+	if rec := post(newMux(0), body); rec.Code != http.StatusBadRequest {
+		t.Fatalf("código %d, se esperaba 400", rec.Code)
 	}
 }
 

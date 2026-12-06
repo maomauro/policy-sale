@@ -44,6 +44,7 @@ func run(log *slog.Logger) error {
 	webhookURL := getenv("WEBHOOK_URL", "http://orchestrator:8080/webhooks/payments")
 
 	store := chaos.NewStore()
+	store.SetLogger(log)
 	notifier := &psp.Notifier{
 		URL:     webhookURL,
 		Secret:  secret,

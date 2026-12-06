@@ -190,7 +190,17 @@ func TestConsulta_NoExiste404YSinOrderId400(t *testing.T) {
 
 func TestCrear_RechazaSolicitudInvalida(t *testing.T) {
 	h := newHarness(t, nil, nil)
-	for _, body := range []string{``, `{}`, `{"orderId":"o","amount":"0","currency":"COP"}`, `{"orderId":"o","amount":"x","currency":"COP"}`} {
+	invalidas := []string{
+		``, `{}`,
+		`{"orderId":"o","amount":"0","currency":"COP"}`,
+		`{"orderId":"o","amount":"x","currency":"COP"}`,
+		`{"orderId":"o","amount":"NaN","currency":"COP"}`,
+		`{"orderId":"o","amount":"Inf","currency":"COP"}`,
+		`{"orderId":"o","amount":"1e6","currency":"COP"}`,
+		`{"orderId":"o","amount":"10.123","currency":"COP"}`,
+		`{"orderId":"o","amount":"-5","currency":"COP"}`,
+	}
+	for _, body := range invalidas {
 		resp, _ := http.Post(h.pspSrv.URL+"/psp/payments", "application/json", strings.NewReader(body))
 		if resp.StatusCode != http.StatusBadRequest {
 			t.Fatalf("%q: código %d, se esperaba 400", body, resp.StatusCode)

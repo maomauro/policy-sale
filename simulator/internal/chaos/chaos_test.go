@@ -31,7 +31,7 @@ func TestPost_FusionaSoloLoEnviado(t *testing.T) {
 	if cfg.Issuer.Mode != ModeDown {
 		t.Fatalf("issuer.mode = %q, se esperaba DOWN", cfg.Issuer.Mode)
 	}
-	if cfg.Quoter.ErrorRate != 0.05 || cfg.Issuer.TimeoutMs != 30000 {
+	if cfg.Quoter.ErrorRate != 0.05 || cfg.Issuer.TimeoutMs != 30000 || cfg.Quoter.ValiditySeconds != 2592000 {
 		t.Fatalf("lo que no se envió debía conservarse: %+v", cfg)
 	}
 }
@@ -40,6 +40,7 @@ func TestPost_RechazaValoresInvalidosYNoCambiaNada(t *testing.T) {
 	cuerpos := []string{
 		`{"quoter":{"errorRate":2}}`,
 		`{"quoter":{"latencyMs":{"min":500,"max":100}}}`,
+		`{"quoter":{"validitySeconds":-1}}`,
 		`{"psp":{"outcome":"QUIZA"}}`,
 		`{"psp":{"duplicateRate":-1}}`,
 		`{"issuer":{"mode":"X"}}`,

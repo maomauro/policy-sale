@@ -97,6 +97,15 @@ func TestTimeoutPeroEmitio_LaConsultaEncuentraLaPoliza(t *testing.T) {
 	}
 }
 
+func TestTimeoutPeroEmitio_RepetirDevuelve200(t *testing.T) {
+	srv := newServer(t, chaos.ModeTimeoutButIssued, 0)
+	code1, n1 := emit(t, srv, "ord-1")
+	code2, n2 := emit(t, srv, "ord-1")
+	if code1 != http.StatusCreated || code2 != http.StatusOK || n1 != n2 {
+		t.Fatalf("primera: %d %q; repetida: %d %q", code1, n1, code2, n2)
+	}
+}
+
 func TestSolicitudInvalida_400(t *testing.T) {
 	srv := newServer(t, chaos.ModeOK, 0)
 	resp, _ := http.Post(srv.URL+"/legacy-issuer/policies", "application/json", strings.NewReader(`{}`))

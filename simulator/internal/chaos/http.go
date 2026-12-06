@@ -17,6 +17,7 @@ func (s *Store) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /chaos", s.update)
 	mux.HandleFunc("POST /chaos/reset", func(w http.ResponseWriter, r *http.Request) {
 		s.Reset()
+		s.logChange("caos: configuración restablecida", s.Get())
 		httpx.WriteJSON(w, http.StatusOK, s.Get())
 	})
 }
@@ -36,5 +37,6 @@ func (s *Store) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.Set(cfg)
+	s.logChange("caos: configuración cambiada", cfg)
 	httpx.WriteJSON(w, http.StatusOK, cfg)
 }
