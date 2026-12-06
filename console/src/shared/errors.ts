@@ -18,7 +18,16 @@ export function describeError(error: unknown): string {
       return `Demasiados intentos fallidos. Espera ${error.retryAfter ?? 60} s e inténtalo de nuevo.`;
     case "ORDER_NOT_FOUND":
       return "La orden no existe.";
+    case "INVALID_ORDER_STATE":
+      return "La orden ya no está pendiente de reverso. Puede que otro operador ya actuó.";
+    case "ORDER_CHANGED":
+      return "La orden cambió mientras se procesaba la acción. Revisa su estado e inténtalo de nuevo.";
   }
   const reference = error.correlationId ? ` Referencia: ${error.correlationId}.` : "";
   return `No se pudo completar la operación (${error.status} ${error.code}).${reference}`;
+}
+
+/** La orden ya no estaba como la veía el operador (409): hay que volver a leerla. */
+export function isOutdatedOrder(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409;
 }

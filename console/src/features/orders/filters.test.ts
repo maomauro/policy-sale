@@ -3,7 +3,7 @@ import { SearchInput, bogotaDayStart, bogotaNextDayStart, buildListQuery, filter
 
 describe("buildListQuery", () => {
   it("sin filtros solo pide la página", () => {
-    expect(buildListQuery({})).toBe("limit=20");
+    expect(buildListQuery({})).toBe("limit=10");
   });
 
   it("arma estado, placa, documento y cursor sin espacios sobrantes", () => {
@@ -23,7 +23,7 @@ describe("buildListQuery", () => {
   });
 
   it("codifica los caracteres especiales", () => {
-    expect(buildListQuery({ plate: "A&B=1" })).toBe("plate=A%26B%3D1&limit=20");
+    expect(buildListQuery({ plate: "A&B=1" })).toBe("plate=A%26B%3D1&limit=10");
   });
 });
 
@@ -68,13 +68,16 @@ describe("filtersFromForm", () => {
 
 describe("SearchInput (lo que llega del navegador a la acción de servidor)", () => {
   it("acepta filtros válidos y un cursor", () => {
-    expect(SearchInput.safeParse({ filters: { status: "PAID" }, cursor: "abc" }).success).toBe(true);
+    expect(SearchInput.safeParse({ filters: { status: "PAID" }, cursor: "abc", limit: 50 }).success).toBe(true);
   });
 
   it("rechaza estados inventados, textos enormes y cursores enormes", () => {
     expect(SearchInput.safeParse({ filters: { status: "HACKED" } }).success).toBe(false);
     expect(SearchInput.safeParse({ filters: { plate: "x".repeat(41) } }).success).toBe(false);
     expect(SearchInput.safeParse({ filters: {}, cursor: "x".repeat(513) }).success).toBe(false);
+    expect(SearchInput.safeParse({ filters: {}, limit: 101 }).success).toBe(false);
+    expect(SearchInput.safeParse({ filters: {}, limit: 0 }).success).toBe(false);
+    expect(SearchInput.safeParse({ filters: {}, limit: 2.5 }).success).toBe(false);
     expect(SearchInput.safeParse("no es un objeto").success).toBe(false);
   });
 });

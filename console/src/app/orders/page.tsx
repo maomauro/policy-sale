@@ -5,5 +5,5 @@ import { withSession } from "@/shared/session";
 
 export default async function OrdersPage() {
   const page = await withSession((token) => listOrders(token, {}));
-  return <OrdersList initialRows={page.items.map(toRow)} initialCursor={page.nextCursor} />;
+  return <OrdersList initialRows={page.items.map(toRow)} initialCursor={page.nextCursor} initialTotal={page.total} />;
 }

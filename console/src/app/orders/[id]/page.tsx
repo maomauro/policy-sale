@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { getSession } from "@/features/operations/api";
 import { getOrder } from "@/features/orders/api";
 import { OrderDetailView } from "@/features/orders/order-detail";
 import type { OrderDetail } from "@/shared/contract";
@@ -13,13 +14,17 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     notFound();
   }
   let order: OrderDetail;
+  let operator: string;
   try {
-    order = await withSession((token) => getOrder(token, id));
+    ({ order, operator } = await withSession(async (token) => {
+      const [found, session] = await Promise.all([getOrder(token, id), getSession(token)]);
+      return { order: found, operator: session.operator };
+    }));
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       notFound();
     }
     throw error;
   }
-  return <OrderDetailView order={order} />;
+  return <OrderDetailView order={order} operator={operator} />;
 }

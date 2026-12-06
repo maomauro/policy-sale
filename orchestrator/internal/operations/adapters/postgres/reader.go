@@ -71,6 +71,22 @@ func (r *Reader) List(ctx context.Context, f application.ListFilter) (applicatio
 		last := page.Items[limit-1]
 		page.Next = &application.Cursor{CreatedAt: last.CreatedAt, ID: last.ID}
 	}
+
+	// El total cuenta lo que cumple los filtros, sin cursor ni límite. No lleva los JOIN del valor:
+	// ningún filtro depende de él. Se lee aparte de la página, así que puede diferir en una orden
+	// si entra una entre las dos lecturas; la consola lo vuelve a leer con cada aviso en vivo.
+	err = r.pool.QueryRow(ctx, `
+		SELECT count(*) FROM orders o
+		WHERE ($1::text IS NULL OR o.status = $1)
+		  AND ($2::text IS NULL OR o.plate_hash = $2)
+		  AND ($3::text IS NULL OR o.document_hash = $3)
+		  AND ($4::timestamptz IS NULL OR o.created_at >= $4)
+		  AND ($5::timestamptz IS NULL OR o.created_at < $5)`,
+		nullable(f.Status), nullable(f.PlateHash), nullable(f.DocumentHash),
+		f.CreatedFrom, f.CreatedTo).Scan(&page.Total)
+	if err != nil {
+		return application.Page{}, fmt.Errorf("operations: contar órdenes: %w", err)
+	}
 	return page, nil
 }
 

@@ -1,6 +1,6 @@
 // Presentación de las órdenes. Todo el texto se prepara en el servidor (fechas, valores): así el
 // navegador pinta exactamente lo mismo que el servidor y no hay diferencias al hidratar.
-import type { OrderStatus, OrderSummary } from "@/shared/contract";
+import type { OperatorAction, OrderStatus, OrderSummary } from "@/shared/contract";
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {
   CREATED: "Creada",
@@ -14,6 +14,11 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   REFUNDED: "Reversada",
 };
 
+export const ACTION_LABELS: Record<OperatorAction, string> = {
+  "retry-issue": "Reintentar emisión",
+  "mark-reversal": "Marcar para reverso",
+};
+
 export const EVENT_TYPE_LABELS: Record<string, string> = {
   STATE_CHANGE: "Cambio de estado",
   RECONCILIATION_ATTEMPT: "Intento de reconciliación",
@@ -25,6 +30,10 @@ export interface OrderRow {
   status: OrderStatus;
   statusLabel: string;
   amountLabel: string;
+  /** Valor numérico, solo para ordenar; null mientras la orden no tiene cotización. */
+  amountValue: number | null;
+  createdAt: string;
+  updatedAt: string;
   createdLabel: string;
   updatedLabel: string;
 }
@@ -62,6 +71,13 @@ export function formatMoney(amount: string | null, currency: string | null): str
   }
 }
 
+const countFormat = new Intl.NumberFormat("es-CO");
+
+/** Cantidad con separador de miles (1.234). */
+export function formatCount(count: number): string {
+  return countFormat.format(count);
+}
+
 export function toRow(order: OrderSummary): OrderRow {
   return {
     id: order.id,
@@ -69,6 +85,9 @@ export function toRow(order: OrderSummary): OrderRow {
     status: order.status,
     statusLabel: STATUS_LABELS[order.status],
     amountLabel: formatMoney(order.amount, order.currency),
+    amountValue: order.amount === null || !Number.isFinite(Number(order.amount)) ? null : Number(order.amount),
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
     createdLabel: formatDateTime(order.createdAt),
     updatedLabel: formatDateTime(order.updatedAt),
   };

@@ -78,6 +78,7 @@ func TestLista_SinFiltrosUsaLaPaginaPorDefecto(t *testing.T) {
 	f := &fakeConsole{page: application.Page{
 		Items: []application.OrderSummary{{ID: "o1", Status: "ISSUED", Amount: &amount, Currency: &cur, CreatedAt: created, UpdatedAt: created}, {ID: "o2", Status: "CREATED", CreatedAt: created, UpdatedAt: created}},
 		Next:  &application.Cursor{CreatedAt: created, ID: "o2"},
+		Total: 57,
 	}}
 	rec := do(newConsoleMux(f), "GET", "/orders", "", auth)
 	if rec.Code != http.StatusOK || f.filter.Limit != 20 || f.filter.Status != "" {
@@ -90,6 +91,7 @@ func TestLista_SinFiltrosUsaLaPaginaPorDefecto(t *testing.T) {
 			Currency   *string
 		}
 		NextCursor *string
+		Total      int
 	}
 	decode(t, rec, &out)
 	if len(out.Items) != 2 || out.Items[0].ID != "o1" || *out.Items[0].Amount != "1250000.00" || out.Items[1].Amount != nil {
@@ -97,6 +99,9 @@ func TestLista_SinFiltrosUsaLaPaginaPorDefecto(t *testing.T) {
 	}
 	if out.NextCursor == nil {
 		t.Fatal("debe traer nextCursor")
+	}
+	if out.Total != 57 {
+		t.Fatalf("total = %d, esperaba 57 (el de todas las páginas, no el de esta)", out.Total)
 	}
 	if c, err := application.DecodeCursor(*out.NextCursor); err != nil || c.ID != "o2" {
 		t.Fatalf("cursor inesperado: %+v err=%v", c, err)
@@ -106,7 +111,7 @@ func TestLista_SinFiltrosUsaLaPaginaPorDefecto(t *testing.T) {
 func TestLista_UltimaPaginaNoTraeCursorYLaListaVaciaEsUnArreglo(t *testing.T) {
 	rec := do(newConsoleMux(&fakeConsole{}), "GET", "/orders", "", auth)
 	body := rec.Body.String()
-	if !strings.Contains(body, `"items":[]`) || !strings.Contains(body, `"nextCursor":null`) {
+	if !strings.Contains(body, `"items":[]`) || !strings.Contains(body, `"nextCursor":null`) || !strings.Contains(body, `"total":0`) {
 		t.Fatalf("cuerpo inesperado: %s", body)
 	}
 }
