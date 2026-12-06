@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/maomauro/policy-sale/orchestrator/internal/issuing/adapters/out/issuingclient"
+	issuingapp "github.com/maomauro/policy-sale/orchestrator/internal/issuing/application"
 	"github.com/maomauro/policy-sale/orchestrator/internal/orders/adapters/httpapi"
 	orderspg "github.com/maomauro/policy-sale/orchestrator/internal/orders/adapters/postgres"
 	ordersapp "github.com/maomauro/policy-sale/orchestrator/internal/orders/application"
@@ -21,6 +23,8 @@ import (
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/database"
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/httpx"
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/observability"
+	"github.com/maomauro/policy-sale/orchestrator/internal/platform/outbox"
+	"github.com/maomauro/policy-sale/orchestrator/internal/platform/outbox/outboxpg"
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/resilience"
 	"github.com/maomauro/policy-sale/orchestrator/internal/quoting/adapters/out/quoterclient"
 	"github.com/maomauro/policy-sale/orchestrator/migrations"
@@ -62,9 +66,34 @@ func run(log *slog.Logger) error {
 	// Reintentos del cotizador dentro de la solicitud: 3 intentos, esperas de
 	// 200 y 400 ms con ±20 % (valores iniciales, sin medir; ver ADR-0005).
 	retry := resilience.Policy{Attempts: 3, Base: 200 * time.Millisecond, Jitter: 0.2}
-	orders := ordersapp.NewService(orderspg.NewRepository(pool, protector),
+	repo := orderspg.NewRepository(pool, protector)
+	orders := ordersapp.NewService(repo,
 		quoterclient.New(cfg.QuoterURL, client), pspclient.New(cfg.PSPURL, client),
 		retry, cfg.RequestTimeout, log)
+
+	// Relay del outbox (ADR-0001): entrega el mensaje ISSUE_POLICY al servicio de emisión
+	// con reintentos de 1, 2, 4, 8 y 16 s, DLQ y un circuit breaker propio del emisor
+	// (5 fallos seguidos, prueba a los 30 s, se cierra tras 2 éxitos; ADR-0005).
+	schedule := outbox.DefaultSchedule()
+	issuer := issuingapp.Guard(issuingclient.New(cfg.IssuingURL, client, issuingclient.DefaultTimeout),
+		resilience.NewBreaker(resilience.BreakerConfig{}))
+	issuing := issuingapp.NewService(repo, issuer, schedule.MaxAttempts(), log)
+	relay := outbox.New(outbox.Config{
+		Store:    outboxpg.New(pool),
+		Handlers: map[string]outbox.Handler{ordersapp.IssuePolicyType: issuing.Handle},
+		Schedule: schedule,
+		Log:      log,
+	})
+	relayCtx, stopRelay := context.WithCancel(ctx)
+	relayDone := make(chan struct{})
+	go func() {
+		defer close(relayDone)
+		relay.Run(relayCtx)
+	}()
+	defer func() {
+		stopRelay()
+		<-relayDone // espera a los mensajes que ya estaban en curso
+	}()
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /health", observability.HealthHandler(pool))

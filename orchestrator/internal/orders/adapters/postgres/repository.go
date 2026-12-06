@@ -17,10 +17,12 @@ import (
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/crypto"
 )
 
-// Protector cifra y enmascara la placa y el documento (ADR-0007).
+// Protector cifra y enmascara la placa y el documento (ADR-0007). Solo se descifran
+// para pedir la emisión al servicio de emisión (PrepareIssue).
 type Protector interface {
 	ProtectPlate(plate string) (crypto.Protected, error)
 	ProtectDocument(document string) (crypto.Protected, error)
+	Decrypt(data []byte, context string) (string, error)
 }
 
 // Repository guarda las órdenes en PostgreSQL.
@@ -39,15 +41,17 @@ func NewRepository(pool *pgxpool.Pool, protector Protector) *Repository {
 const orderColumns = `id::text, status, plate_masked, vehicle_year, vehicle_type, city_code,
 	policy_number, version, correlation_id, created_at, updated_at`
 
-func scanOrder(row pgx.Row) (domain.Order, error) {
+// scanOrder lee las columnas de orderColumns y, después, las de extra (si la consulta pidió más).
+func scanOrder(row pgx.Row, extra ...any) (domain.Order, error) {
 	var (
 		o           domain.Order
 		status      string
 		plateMasked *string
 		policy      *string
 	)
-	err := row.Scan(&o.ID, &status, &plateMasked, &o.VehicleYear, &o.VehicleType, &o.CityCode,
-		&policy, &o.Version, &o.CorrelationID, &o.CreatedAt, &o.UpdatedAt)
+	dest := append([]any{&o.ID, &status, &plateMasked, &o.VehicleYear, &o.VehicleType, &o.CityCode,
+		&policy, &o.Version, &o.CorrelationID, &o.CreatedAt, &o.UpdatedAt}, extra...)
+	err := row.Scan(dest...)
 	if err != nil {
 		return domain.Order{}, err
 	}

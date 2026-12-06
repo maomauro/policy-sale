@@ -12,6 +12,7 @@ import (
 
 const (
 	defaultSimulatorURL   = "http://simulator:8081"
+	defaultIssuingURL     = "http://issuing-service:8082"
 	defaultRequestTimeout = 8 * time.Second
 )
 
@@ -36,13 +37,17 @@ type Config struct {
 	QuoterURL string
 	PSPURL    string
 
+	// IssuingURL es la dirección base del servicio de emisión, al que llama el relay del outbox.
+	IssuingURL string
+
 	// RequestTimeout es el tope total de POST /orders para cotizar y crear el pago.
 	RequestTimeout time.Duration
 }
 
 // Load lee las variables de entorno. Son obligatorias DATABASE_URL,
 // FIELD_ENCRYPTION_KEY, SEARCH_HASH_KEY, CHANNEL_API_KEY y WEBHOOK_SECRET_CURRENT. SIMULATOR_URL
-// (por defecto http://simulator:8081) es la dirección por defecto de QUOTER_URL y PSP_URL.
+// (por defecto http://simulator:8081) es la dirección por defecto de QUOTER_URL y PSP_URL;
+// ISSUING_URL (por defecto http://issuing-service:8082) es la del servicio de emisión.
 func Load() (Config, error) {
 	cfg := Config{
 		DatabaseURL:    os.Getenv("DATABASE_URL"),
@@ -77,6 +82,7 @@ func Load() (Config, error) {
 	simulator := envOr("SIMULATOR_URL", defaultSimulatorURL)
 	cfg.QuoterURL = envOr("QUOTER_URL", simulator)
 	cfg.PSPURL = envOr("PSP_URL", simulator)
+	cfg.IssuingURL = envOr("ISSUING_URL", defaultIssuingURL)
 
 	if raw := os.Getenv("REQUEST_TIMEOUT"); raw != "" {
 		if cfg.RequestTimeout, err = time.ParseDuration(raw); err != nil || cfg.RequestTimeout <= 0 {

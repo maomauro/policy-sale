@@ -22,6 +22,7 @@ func setValid(t *testing.T) {
 	t.Setenv("SIMULATOR_URL", "")
 	t.Setenv("QUOTER_URL", "")
 	t.Setenv("PSP_URL", "")
+	t.Setenv("ISSUING_URL", "")
 	t.Setenv("REQUEST_TIMEOUT", "")
 }
 
@@ -35,6 +36,18 @@ func TestLoad_ValoresPorDefecto(t *testing.T) {
 		cfg.QuoterURL != "http://simulator:8081" || cfg.PSPURL != "http://simulator:8081" ||
 		cfg.ChannelAPIKey != "canal-secreto" || len(cfg.FieldEncryptionKey) != 32 || len(cfg.SearchHashKey) != 32 {
 		t.Fatalf("configuración inesperada: %+v", cfg)
+	}
+}
+
+func TestLoad_LaDireccionDelServicioDeEmisionTieneValorPorDefectoYSePuedeCambiar(t *testing.T) {
+	setValid(t)
+	cfg, err := Load()
+	if err != nil || cfg.IssuingURL != "http://issuing-service:8082" {
+		t.Fatalf("por defecto: %q err=%v", cfg.IssuingURL, err)
+	}
+	t.Setenv("ISSUING_URL", "http://emision:9000")
+	if cfg, err = Load(); err != nil || cfg.IssuingURL != "http://emision:9000" {
+		t.Fatalf("sobrescrita: %q err=%v", cfg.IssuingURL, err)
 	}
 }
 
