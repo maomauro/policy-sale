@@ -23,6 +23,16 @@ type fakeRepo struct {
 	changes     []Change
 	failOn      domain.Status // si no es "", Transition a ese estado devuelve error
 	transitions int
+
+	// Avisos de pago.
+	early        []paymentsapp.Event // avisos que llegaron antes de PAYMENT_PENDING
+	mismatched   []string            // eventId que el repositorio descartó por otro paymentId
+	applyErr     error
+	applyCalls   int
+	registered   []paymentsapp.Event
+	registerOut  paymentsapp.EventResult
+	registerErr  error
+	registerCorr string
 }
 
 func newFakeRepo() *fakeRepo { return &fakeRepo{keys: map[string]string{}} }
@@ -67,6 +77,44 @@ func (r *fakeRepo) Transition(ctx context.Context, current domain.Order, change 
 	r.changes = append(r.changes, change)
 	r.transitions++
 	return next, nil
+}
+
+func (r *fakeRepo) RegisterPaymentEvent(_ context.Context, ev paymentsapp.Event, corr string) (paymentsapp.EventResult, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.registered = append(r.registered, ev)
+	r.registerCorr = corr
+	return r.registerOut, r.registerErr
+}
+
+// ApplyPendingPaymentEvents aplica los avisos adelantados con las mismas reglas de dominio.
+func (r *fakeRepo) ApplyPendingPaymentEvents(_ context.Context, _, corr string) (PendingResult, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.applyCalls++
+	if r.applyErr != nil {
+		return PendingResult{}, r.applyErr
+	}
+	if r.order.Status != domain.StatusPaymentPending && r.order.Status != domain.StatusFailed {
+		return PendingResult{Order: r.order}, nil
+	}
+	for _, ev := range r.early {
+		reaction := domain.ReactToPayment(r.order.Status, domain.PaymentResult(ev.Status))
+		if reaction.To == "" {
+			continue
+		}
+		next, err := r.order.TransitionTo(reaction.To)
+		if err != nil {
+			return PendingResult{}, err
+		}
+		change := Change{To: reaction.To, CorrelationID: corr}
+		if reaction.To == domain.StatusPaid {
+			change.Outbox = IssuePolicyMessage(r.order.ID)
+		}
+		r.order = next
+		r.changes = append(r.changes, change)
+	}
+	return PendingResult{Order: r.order, Mismatched: r.mismatched}, nil
 }
 
 func (r *fakeRepo) status() domain.Status {
@@ -319,5 +367,103 @@ func TestCreate_SiElClienteCortaDespuesDelPagoIgualSeGuarda(t *testing.T) {
 	}
 	if order.Status != domain.StatusPaymentPending || f.repo.status() != domain.StatusPaymentPending {
 		t.Fatalf("estado=%s guardado=%s", order.Status, f.repo.status())
+	}
+}
+
+func TestRC03_ElAvisoAdelantadoSeAplicaAlLlegarAPaymentPending(t *testing.T) {
+	f := newFixture(time.Second)
+	f.repo.early = []paymentsapp.Event{{EventID: "evt-1", PaymentID: "pay-1", OrderID: "order-1", Status: "APPROVED"}}
+	order := f.create(t)
+	if order.Status != domain.StatusPaid || f.repo.status() != domain.StatusPaid || f.repo.applyCalls != 1 {
+		t.Fatalf("estado=%s guardado=%s aplicaciones=%d", order.Status, f.repo.status(), f.repo.applyCalls)
+	}
+	last := f.repo.changes[len(f.repo.changes)-1]
+	if last.To != domain.StatusPaid || last.CorrelationID != "corr-1" || last.Outbox == nil || last.Outbox.Type != IssuePolicyType ||
+		string(last.Outbox.Payload) != `{"orderId":"order-1"}` {
+		t.Fatalf("cambio a PAID inesperado: %+v", last)
+	}
+}
+
+func TestRC03_ElAvisoAdelantadoRechazadoLlevaLaOrdenAFailed(t *testing.T) {
+	f := newFixture(time.Second)
+	f.repo.early = []paymentsapp.Event{{EventID: "evt-1", PaymentID: "pay-1", OrderID: "order-1", Status: "REJECTED"}}
+	if order := f.create(t); order.Status != domain.StatusFailed {
+		t.Fatalf("estado=%s", order.Status)
+	}
+}
+
+func TestCreate_SinAvisosAdelantadosLaOrdenQuedaEnPaymentPending(t *testing.T) {
+	f := newFixture(time.Second)
+	if order := f.create(t); order.Status != domain.StatusPaymentPending || f.repo.applyCalls != 1 {
+		t.Fatalf("estado=%s aplicaciones=%d", order.Status, f.repo.applyCalls)
+	}
+}
+
+func TestCreate_SiNoSePuedenAplicarLosAvisosPendientesLaOrdenSigueEnPaymentPending(t *testing.T) {
+	f := newFixture(time.Second)
+	f.repo.applyErr = errors.New("base de datos caída")
+	if order := f.create(t); order.Status != domain.StatusPaymentPending {
+		t.Fatalf("estado=%s", order.Status)
+	}
+}
+
+func TestRC17_ProcessPaymentEventEntregaElAvisoAlRepositorio(t *testing.T) {
+	f := newFixture(time.Second)
+	ev := paymentsapp.Event{EventID: "evt-1", PaymentID: "pay-1", OrderID: "order-1", Status: "APPROVED"}
+	for _, want := range []paymentsapp.EventResult{
+		paymentsapp.EventApplied, paymentsapp.EventPending, paymentsapp.EventDuplicate, paymentsapp.EventUnknownOrder,
+	} {
+		f.repo.registerOut = want
+		got, err := f.svc.ProcessPaymentEvent(context.Background(), ev, "corr-9")
+		if err != nil || got != want {
+			t.Fatalf("esperaba %s, llegó %s (%v)", want, got, err)
+		}
+	}
+	if len(f.repo.registered) != 4 || f.repo.registered[0] != ev || f.repo.registerCorr != "corr-9" {
+		t.Fatalf("registrados=%d corr=%q", len(f.repo.registered), f.repo.registerCorr)
+	}
+}
+
+func TestProcessPaymentEvent_SiNoSePuedeGuardarDevuelveElError(t *testing.T) {
+	f := newFixture(time.Second)
+	f.repo.registerErr = errors.New("base de datos caída")
+	if _, err := f.svc.ProcessPaymentEvent(context.Background(), paymentsapp.Event{}, "c"); err == nil {
+		t.Fatal("se esperaba el error")
+	}
+}
+
+func TestRC14_UnPagoAprobadoAdelantadoNoSePierdeSiLaOrdenFalla(t *testing.T) {
+	f := newFixture(time.Second)
+	f.psp.err = paymentsapp.ErrRejected // la orden falla en QUOTED
+	f.repo.early = []paymentsapp.Event{{EventID: "evt-1", PaymentID: "pay-1", OrderID: "order-1", Status: "APPROVED"}}
+	order := f.create(t)
+	if order.Status != domain.StatusRefundRequired || f.repo.status() != domain.StatusRefundRequired {
+		t.Fatalf("estado=%s guardado=%s", order.Status, f.repo.status())
+	}
+}
+
+func TestRC14_UnPagoRechazadoAdelantadoNoCambiaUnaOrdenFailed(t *testing.T) {
+	f := newFixture(time.Second)
+	f.psp.err = paymentsapp.ErrRejected
+	f.repo.early = []paymentsapp.Event{{EventID: "evt-1", PaymentID: "pay-1", OrderID: "order-1", Status: "REJECTED"}}
+	if order := f.create(t); order.Status != domain.StatusFailed {
+		t.Fatalf("estado=%s", order.Status)
+	}
+}
+
+func TestCreate_UnAvisoDeOtroPagoNoDetieneLaSolicitud(t *testing.T) {
+	f := newFixture(time.Second)
+	f.repo.mismatched = []string{"evt-9"}
+	if order := f.create(t); order.Status != domain.StatusPaymentPending {
+		t.Fatalf("estado=%s", order.Status)
+	}
+}
+
+func TestProcessPaymentEvent_UnPaymentIdDistintoSeAtiendeSinError(t *testing.T) {
+	f := newFixture(time.Second)
+	f.repo.registerOut = paymentsapp.EventPaymentMismatch
+	got, err := f.svc.ProcessPaymentEvent(context.Background(), paymentsapp.Event{EventID: "evt-1"}, "c")
+	if err != nil || got != paymentsapp.EventPaymentMismatch {
+		t.Fatalf("resultado=%s err=%v", got, err)
 	}
 }

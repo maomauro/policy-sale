@@ -318,16 +318,49 @@ func TestTransition_EncolaElOutboxEnLaMismaTransaccion(t *testing.T) {
 		t.Fatalf("se esperaba 1 mensaje pendiente, hay %d", n)
 	}
 
-	// Si el outbox falla (aquí, ya hay un mensaje activo del mismo tipo), el cambio de estado también se revierte.
+	// Un encolado repetido (ya hay un mensaje activo del mismo tipo) se ignora y no
+	// hace fallar el cambio de estado (modelo de datos, decidido el 6 dic 2026).
 	issuing := advance(t, repo, paid, application.Change{To: domain.StatusIssuing})
-	_, err := repo.Transition(ctx, issuing, application.Change{To: domain.StatusRefundRequired, CorrelationID: "corr-y",
+	refund, err := repo.Transition(ctx, issuing, application.Change{To: domain.StatusRefundRequired, CorrelationID: "corr-y",
 		Outbox: &application.OutboxMessage{Type: "ISSUE_POLICY", Payload: []byte(`{"attempt":2}`)}})
-	if err == nil {
-		t.Fatal("se esperaba un error por el mensaje de outbox duplicado")
+	if err != nil || refund.Status != domain.StatusRefundRequired {
+		t.Fatalf("el encolado repetido no debía fallar: %+v, %v", refund, err)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM outbox_messages WHERE order_id = $1 AND type = 'ISSUE_POLICY'`, order.ID); n != 1 {
+		t.Fatalf("se esperaba 1 mensaje, hay %d", n)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM outbox_messages WHERE order_id = $1 AND payload->>'attempt' = '1'`, order.ID); n != 1 {
+		t.Fatal("debe quedar el mensaje original")
+	}
+}
+
+func TestTransition_ElOutboxSeRevierteJuntoConElCambioDeEstado(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	ctx := context.Background()
+	order, _, _ := repo.CreateWithKey(ctx, sampleOrder(), "clave-1", "hash-1")
+	order = advance(t, repo, order,
+		application.Change{To: domain.StatusQuoted},
+		application.Change{To: domain.StatusPaymentPending},
+	)
+
+	// Si la transacción no se confirma, ni el estado ni el mensaje quedan.
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.transitionTx(ctx, tx, order, application.Change{To: domain.StatusPaid, CorrelationID: "corr-z",
+		Outbox: application.IssuePolicyMessage(order.ID)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatal(err)
 	}
 	stored, _ := repo.Get(ctx, order.ID)
-	if stored.Status != domain.StatusIssuing || stored.Version != issuing.Version {
+	if stored.Status != domain.StatusPaymentPending || stored.Version != order.Version {
 		t.Fatalf("la orden no debía cambiar: %+v", stored)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM outbox_messages WHERE order_id = $1`, order.ID); n != 0 {
+		t.Fatalf("no debía quedar ningún mensaje, hay %d", n)
 	}
 }
 

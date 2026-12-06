@@ -35,6 +35,7 @@ El cliente decide según la respuesta y, cuando es `202`, según el campo `statu
 
 Qué hace el cliente según el `status` del `202`:
 - `PAYMENT_PENDING`: espera el resultado del pago.
+- `PAID`: el pago ya estaba aprobado, porque la pasarela avisó antes de que se guardara el pago (decidido el 6 dic 2026); espera la emisión por el canal SSE.
 - `FAILED`: muestra «no se pudo completar».
 - `CREATED` o `QUOTED` (se agotó el tope de tiempo): sigue esperando por el canal SSE o consultando; la reconciliación continúa la orden.
 
@@ -53,19 +54,24 @@ Comportamiento (ADR-0006, ADR-0011):
 ## 3. Orquestador: receptor de webhooks de pago
 `POST /webhooks/payments`. Valida la firma HMAC y el formato, deduplica y siempre responde.
 
-Cuerpo (decidido el 6 dic 2026): `eventId`, `paymentId`, `orderId`, `status` (`APPROVED` o `REJECTED`) y `occurredAt`. El evento se liga a la orden por `orderId`, la referencia que el orquestador envió al crear el pago (decidido el 5 dic 2026, ADR-0011).
+Cuerpo (decidido el 6 dic 2026): `eventId`, `paymentId`, `orderId`, `status` (`APPROVED` o `REJECTED`) y `occurredAt` (RFC 3339). El evento se liga a la orden por `orderId`, la referencia que el orquestador envió al crear el pago (decidido el 5 dic 2026, ADR-0011). Los campos que el receptor no conoce se ignoran.
+
+Respuestas (decidido el 6 dic 2026): `200` con `{"result":"REGISTERED"}`, `{"result":"PENDING"}` o `{"result":"DUPLICATE"}`; `401` con `INVALID_SIGNATURE`; `400` con `INVALID_REQUEST`; `5xx` con `INTERNAL_ERROR`, todos en *Problem Details* y sin repetir los valores recibidos. La firma se valida antes de leer el contenido. Los avisos de una misma orden se procesan de a uno, así que dos avisos simultáneos no se pisan.
 
 | Caso | Efecto sobre la orden | Respuesta |
 |---|---|---|
-| Evento válido y orden en PAYMENT_PENDING | PAID (o FAILED si el pago fue rechazado), más el mensaje de outbox en la misma transacción | `200` registrado |
-| Evento válido que llega antes de PAYMENT_PENDING (la orden sigue en QUOTED) | Se guarda como pendiente, ligado a su orden, y se reaplica al llegar a PAYMENT_PENDING | `200` registrado, pendiente |
+| Evento válido y orden en PAYMENT_PENDING | PAID (o FAILED si el pago fue rechazado), más, al pasar a PAID, el mensaje de outbox `ISSUE_POLICY` en la misma transacción | `200` registrado |
+| Evento válido que llega antes de PAYMENT_PENDING (la orden sigue en CREATED o QUOTED) | Se guarda como pendiente, ligado a su orden. Lo reaplica el mismo servicio de órdenes en cuanto guarda el pago y la orden llega a PAYMENT_PENDING, sin esperar a la reconciliación (decidido el 6 dic 2026). Si hay varios, el primero decide la orden; un aprobado posterior sobre una orden FAILED la pasa a REFUND_REQUIRED (RC-14) y los demás quedan registrados sin efecto. Si la orden pasa a FAILED con avisos pendientes, se aplican en ese momento (decidido el 6 dic 2026) | `200` registrado, pendiente |
 | Evento válido sobre una orden en PAID o ISSUING (decidido el 5 dic 2026) | Ninguno; se registra, igual que en un estado final. La orden ya tiene su pago y sigue su curso | `200` registrado |
 | Evento válido sobre una orden en estado final (FAILED, ISSUED, REFUND_REQUIRED, REFUNDED) | Ninguno; se registra. Un pago aprobado sobre una orden FAILED la pasa a REFUND_REQUIRED | `200` registrado |
+| Evento con un `paymentId` distinto al del pago guardado de la orden (decidido el 6 dic 2026) | Ninguno; se registra como ignorado y queda un `WARN` en el log. Si estaba pendiente, se descarta igual al guardar el pago | `200` registrado |
 | Duplicado (mismo `eventId`) | Ninguno. Regla de negocio: repetir el mismo estado sobre el mismo pago nunca cambia la orden | `200` duplicado |
-| `orderId` inexistente | Ninguno; se registra y queda en el log para revisión | `200` registrado |
+| `orderId` inexistente | Ninguno; queda solo en el log para revisión, porque la tabla de avisos exige una orden existente (decidido el 6 dic 2026). Un `orderId` que no tiene forma de identificador se trata igual | `200` registrado |
 | Firma inválida | Ninguno | `401` |
 | Formato inválido | Ninguno | `400` |
 | Falla al guardar | Ninguno | `5xx`, para que la pasarela reintente |
+
+Cuando un aviso cambia la orden, el pago guardado toma el estado que informó la pasarela (`APPROVED` o `REJECTED`); un aviso ignorado no lo toca (decidido el 6 dic 2026). Si la orden ya tiene un mensaje de outbox activo del mismo tipo, un encolado repetido se ignora (modelo de datos).
 
 Cabecera de firma (decidido el 6 dic 2026): `X-Signature`, con el HMAC-SHA256 en hexadecimal del cuerpo crudo. Durante una rotación se aceptan dos secretos (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)).
 

@@ -27,6 +27,11 @@ type Config struct {
 	// ChannelAPIKey es la clave que debe presentar el canal de venta en POST /orders.
 	ChannelAPIKey string
 
+	// WebhookSecretCurrent firma los avisos de la pasarela; WebhookSecretPrevious,
+	// si existe, también se acepta mientras dura una rotación.
+	WebhookSecretCurrent  string
+	WebhookSecretPrevious string
+
 	// QuoterURL y PSPURL son las direcciones base del cotizador y de la pasarela.
 	QuoterURL string
 	PSPURL    string
@@ -36,7 +41,7 @@ type Config struct {
 }
 
 // Load lee las variables de entorno. Son obligatorias DATABASE_URL,
-// FIELD_ENCRYPTION_KEY, SEARCH_HASH_KEY y CHANNEL_API_KEY. SIMULATOR_URL
+// FIELD_ENCRYPTION_KEY, SEARCH_HASH_KEY, CHANNEL_API_KEY y WEBHOOK_SECRET_CURRENT. SIMULATOR_URL
 // (por defecto http://simulator:8081) es la dirección por defecto de QUOTER_URL y PSP_URL.
 func Load() (Config, error) {
 	cfg := Config{
@@ -44,6 +49,9 @@ func Load() (Config, error) {
 		HTTPAddr:       os.Getenv("HTTP_ADDR"),
 		ChannelAPIKey:  os.Getenv("CHANNEL_API_KEY"),
 		RequestTimeout: defaultRequestTimeout,
+
+		WebhookSecretCurrent:  os.Getenv("WEBHOOK_SECRET_CURRENT"),
+		WebhookSecretPrevious: os.Getenv("WEBHOOK_SECRET_PREVIOUS"),
 	}
 	if cfg.HTTPAddr == "" {
 		cfg.HTTPAddr = ":8080"
@@ -53,6 +61,9 @@ func Load() (Config, error) {
 	}
 	if cfg.ChannelAPIKey == "" {
 		return Config{}, errors.New("config: CHANNEL_API_KEY es obligatoria")
+	}
+	if cfg.WebhookSecretCurrent == "" {
+		return Config{}, errors.New("config: WEBHOOK_SECRET_CURRENT es obligatoria")
 	}
 
 	var err error

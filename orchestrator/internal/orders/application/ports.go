@@ -4,10 +4,12 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
 	"github.com/maomauro/policy-sale/orchestrator/internal/orders/domain"
+	paymentsapp "github.com/maomauro/policy-sale/orchestrator/internal/payments/application"
 )
 
 var (
@@ -52,6 +54,17 @@ type PaymentRecord struct {
 	Currency          string
 }
 
+// IssuePolicyType es el tipo del mensaje de outbox que pide emitir la póliza (ADR-0001).
+const IssuePolicyType = "ISSUE_POLICY"
+
+// IssuePolicyMessage es el mensaje que se encola, en la misma transacción que el
+// paso a PAID, para que el relay pida la emisión. La referencia externa de la
+// emisión es el orderId (Contratos de API, sección 5).
+func IssuePolicyMessage(orderID string) *OutboxMessage {
+	payload, _ := json.Marshal(map[string]string{"orderId": orderID})
+	return &OutboxMessage{Type: IssuePolicyType, Payload: payload}
+}
+
 // Change describe un cambio de estado de la orden.
 type Change struct {
 	To domain.Status
@@ -74,6 +87,15 @@ type Change struct {
 // pago en un estado que no les corresponde).
 var ErrInvalidChange = errors.New("orders: cambio de estado incompleto")
 
+// PendingResult es lo que devuelve ApplyPendingPaymentEvents.
+type PendingResult struct {
+	// Order es la orden como quedó.
+	Order domain.Order
+	// Mismatched son los eventId de los avisos descartados porque su paymentId no es
+	// el del pago guardado de la orden.
+	Mismatched []string
+}
+
 // Repository es el puerto de persistencia de las órdenes.
 type Repository interface {
 	// CreateWithKey guarda, en una sola transacción, la clave de idempotencia y la
@@ -90,4 +112,19 @@ type Repository interface {
 	// si el estado no está permitido y con ErrConflict si otro proceso modificó la
 	// orden antes. ErrConflict también se devuelve si la orden ya no existe.
 	Transition(ctx context.Context, current domain.Order, change Change) (domain.Order, error)
+
+	// RegisterPaymentEvent registra un aviso de pago y, en la misma transacción, lo
+	// aplica a la orden según domain.ReactToPayment: cambia el estado (con el mensaje
+	// de outbox al pasar a PAID) y el estado del pago guardado, lo deja pendiente o
+	// solo lo registra. Si la orden ya tiene un pago con otro paymentId, lo registra
+	// como ignorado y devuelve EventPaymentMismatch. Un eventId ya
+	// registrado devuelve EventDuplicate sin cambiar nada, y un orderId inexistente
+	// devuelve EventUnknownOrder. Los avisos de una misma orden se procesan de a uno.
+	RegisterPaymentEvent(ctx context.Context, ev paymentsapp.Event, correlationID string) (paymentsapp.EventResult, error)
+
+	// ApplyPendingPaymentEvents aplica los avisos que esperaban, en el orden en que
+	// llegaron, cuando la orden está en PAYMENT_PENDING o en FAILED (un pago aprobado
+	// sobre una orden fallida pide la devolución). Con la orden en otro estado, no
+	// cambia nada. Los avisos cuyo paymentId no es el del pago guardado se descartan.
+	ApplyPendingPaymentEvents(ctx context.Context, orderID, correlationID string) (PendingResult, error)
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/maomauro/policy-sale/orchestrator/internal/orders/adapters/httpapi"
 	orderspg "github.com/maomauro/policy-sale/orchestrator/internal/orders/adapters/postgres"
 	ordersapp "github.com/maomauro/policy-sale/orchestrator/internal/orders/application"
+	paymentsapi "github.com/maomauro/policy-sale/orchestrator/internal/payments/adapters/httpapi"
 	"github.com/maomauro/policy-sale/orchestrator/internal/payments/adapters/out/pspclient"
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/config"
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/crypto"
@@ -68,6 +69,7 @@ func run(log *slog.Logger) error {
 	mux := http.NewServeMux()
 	mux.Handle("GET /health", observability.HealthHandler(pool))
 	httpapi.New(orders, protector, cfg.ChannelAPIKey, log).Register(mux)
+	paymentsapi.New(orders, cfg.WebhookSecretCurrent, cfg.WebhookSecretPrevious, log).Register(mux)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,

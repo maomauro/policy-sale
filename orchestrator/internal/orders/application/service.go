@@ -135,7 +135,26 @@ func (s *Service) advance(ctx context.Context, order domain.Order) domain.Order 
 		s.log.Error("no se pudo guardar el pago", "orderId", order.ID, "error", err, "correlationId", corr)
 		return quoted
 	}
-	return pending
+
+	// 3. La pasarela pudo avisar antes de que se guardara el pago (webhook adelantado):
+	// ese aviso quedó pendiente y se aplica ahora, sin esperar a la reconciliación.
+	return s.applyPending(ctx, pending)
+}
+
+// applyPending aplica los avisos de pago que esperaban a esta orden. Si no puede,
+// devuelve la orden como estaba: los avisos siguen pendientes y la reconciliación
+// los retoma.
+func (s *Service) applyPending(ctx context.Context, order domain.Order) domain.Order {
+	result, err := s.repo.ApplyPendingPaymentEvents(ctx, order.ID, order.CorrelationID)
+	if err != nil {
+		s.log.Error("no se pudieron aplicar los avisos de pago pendientes", "orderId", order.ID, "error", err, "correlationId", order.CorrelationID)
+		return order
+	}
+	for _, eventID := range result.Mismatched {
+		s.log.Warn("aviso de pago descartado: su paymentId no es el del pago guardado",
+			"eventId", eventID, "orderId", order.ID, "correlationId", order.CorrelationID)
+	}
+	return result.Order
 }
 
 // fail pasa la orden a FAILED y deja el motivo en el evento. Si no puede guardarlo,
@@ -151,5 +170,6 @@ func (s *Service) fail(ctx context.Context, order domain.Order, code string, att
 	}
 	s.log.Warn("orden fallida", "orderId", order.ID, "code", code, "attempts", attempts,
 		"cause", cause, "correlationId", order.CorrelationID)
-	return failed
+	// Un aviso de pago aprobado que llegó antes de que la orden fallara pide la devolución.
+	return s.applyPending(ctx, failed)
 }
