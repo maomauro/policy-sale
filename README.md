@@ -38,6 +38,8 @@ curl -s -X POST http://localhost:8081/chaos/reset   # vuelve al camino feliz
 
 **Apagar.** `docker compose down` conserva los datos; `docker compose down -v` los borra.
 
+**Si el orquestador no arranca con `password authentication failed`.** Postgres fija su contraseña al crear el volumen de datos. Si ya existía uno de una corrida anterior con otro `.env`, la contraseña nueva no coincide. Se resuelve con `docker compose down -v && ./start.sh` (borra los datos locales).
+
 **Sin el script.** Es equivalente: `cp .env.example .env`, completar los valores sin rellenar (cómo generar cada uno: [Secretos y configuración](docs/seguridad/secretos-y-configuracion.md)) y `docker compose up --build`.
 
 ## 2. Video de sustentación
