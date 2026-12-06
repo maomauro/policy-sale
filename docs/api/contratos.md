@@ -102,7 +102,23 @@ El orquestador envía el contrato limpio, con `externalRef` igual al `orderId`. 
 
 **Solicitud inválida** (decidido el 4 dic 2026): cuando el validador de solicitud del servicio de emisión rechaza la solicitud, devuelve `ErrorDeNegocio` con `code` `SolicitudInválida`. No se crea un quinto resultado y no se reintenta, porque una solicitud inválida no mejora al repetirla. Se mantienen los cuatro resultados del ADR-0002.
 
-Rutas y códigos HTTP entre ambos servicios: por definir.
+### 5.1 Llamada del orquestador al servicio de emisión (decidido el 6 dic 2026)
+`POST /issuing/policies`. La hace el relay del outbox al procesar un mensaje `ISSUE_POLICY`, y es la única llamada del orquestador a este servicio. Va por la red interna y el orquestador la localiza con `ISSUING_URL`. Lleva la cabecera `X-Correlation-Id` (sección 1) y espera como máximo 10 s (ADR-0005).
+
+**Solicitud.** JSON con `externalRef` (el `orderId`), `plate` y `document` (normalizados), `vehicleYear`, `vehicleType`, `cityCode`, `premium` (decimal en texto) y `currency`. El `premium` y la `currency` son los de la cotización de la orden. La placa y el documento viajan en claro solo en esta llamada: el relay los descifra para enviarlos, y ni el orquestador ni el servicio de emisión los guardan o los escriben en los logs (ADR-0007).
+
+**Respuesta.** El código HTTP decide el resultado:
+
+| HTTP | Resultado | Cuerpo | Qué hace el orquestador |
+|---|---|---|---|
+| `200` | `Emitida` | `{"result":"ISSUED","externalRef":"…","policyNumber":"…"}` | La orden pasa a ISSUED con el número de póliza y el mensaje queda `DONE` |
+| `422` | `ErrorDeNegocio` | *Problem Details* con `code` (`SolicitudInválida` u otro) y `detail` | Final: no se reintenta. El mensaje pasa a la DLQ con ese motivo y la orden a REFUND_REQUIRED (ADR-0003) |
+| `503` | `ErrorTécnico` | *Problem Details* con `code` `ISSUER_TECHNICAL_ERROR` y la causa en `detail` | Reintento con backoff (ADR-0005) |
+| `504` | `ResultadoDesconocido` | *Problem Details* con `code` `ISSUER_RESULT_UNKNOWN` y `externalRef` | Reintento con la misma `externalRef` |
+
+Cualquier otra respuesta, un cuerpo ilegible, una conexión cortada o pasar los 10 s de espera se trata como `ResultadoDesconocido`: el orquestador no sabe si la póliza se emitió, así que nunca lo toma como un error de negocio ni emite por otra vía.
+
+**Idempotencia.** Con la misma `externalRef`, el servicio de emisión consulta al emisor antes de emitir. Si la póliza ya existe, responde `200` con ese `policyNumber` y no emite otra. Así un reintento tras un `504` o una conexión cortada es seguro.
 
 ## 6. Simulador de terceros
 Un solo servicio (`simulator/`, puerto `8081`) que simula el cotizador, la pasarela de pagos y el emisor legado (decidido el 6 dic 2026, P-11). Con la configuración por defecto hace el camino feliz, salvo el 5 % de fallos del cotizador; el resto de los fallos se activan a pedido con `/chaos`. Las pruebas de punta a punta deben mandar primero `{"quoter":{"errorRate":0}}` para que no fallen al azar. Guarda su estado en memoria, así que al reiniciar empieza de cero, y no tiene lógica de negocio real. Los errores usan *Problem Details* y todas las respuestas llevan `X-Correlation-Id`. Los valores numéricos de caos (5 %, latencias, 1.000 ms) son iniciales, sin medir. Registra en su log cada cambio de `/chaos` y cada webhook entregado, con `orderId`, `eventId` y correlation-id.
@@ -161,5 +177,6 @@ Acceso (decidido el 5 dic 2026): el simulador publica el puerto `8081` solo en l
 
 ## 7. Pendiente
 - Rutas definitivas, incluidos el SSE y el inicio y cierre de sesión.
+- Autenticación entre el orquestador y el servicio de emisión: hoy solo los protege la red interna (sección 5.1).
 - Tiempo de conservación de las claves de idempotencia (ADR-0006).
 - Recalibrar el tope de 8 s y los reintentos del cotizador con las pruebas de caos (P-15).
