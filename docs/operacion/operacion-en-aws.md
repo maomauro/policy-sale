@@ -1,6 +1,6 @@
 # Operación en AWS
 
-> Fuente: wiki del proyecto, página `/Arquitectura/Operacion-en-AWS`. Sincronizado el 2026-12-05. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Arquitectura/Operacion-en-AWS`. Sincronizado el 2026-12-06. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Estado: diseño. Nada de esto está desplegado: no hay servicios con código y el Terraform de RDS (`infra/terraform/`) no se ha aplicado. Este documento fija cómo se operaría el sistema en AWS (historia P-18). El resumen de despliegue está en [arc42 §7](../arc42/arc42.md); los objetivos de calidad, en [arc42 §10](../arc42/arc42.md). El diagrama está en la página 4b de [`docs/diagramas/policy-sale-diagramas.drawio`](../diagramas/policy-sale-diagramas.drawio) (rama `docs/diagrama-aws`, P-19).
 
@@ -62,7 +62,7 @@ Caso de uso [CU-10](../casos-de-uso.md): **solo diseño**, no se construye endpo
 1. **Registrar la solicitud** en la tabla `DELETION_REQUESTS` (campos en el [Modelo de datos](../datos/modelo-de-datos.md): `id`, `document_hash`, `received_at`, `due_at`, `status`, `executed_at`, `reason`). `due_at` es la recepción más 15 días hábiles. Estados: RECEIVED, EXECUTED, REJECTED.
 2. **Ubicar las órdenes** por `document_hash`, que es una búsqueda por valor exacto ([ADR-0007](../adr/0007-proteccion-de-placa-y-documento.md)).
 3. **Decidir:** si hay un deber legal o contractual de conservar (por ejemplo, una póliza emitida y vigente), la solicitud pasa a REJECTED con el motivo. Los plazos de conservación aplicables los define el responsable del tratamiento con asesoría legal; aquí no se resuelven.
-4. **Borrar en PostgreSQL:** en `ORDERS` se eliminan placa y documento (cifrados, hash y máscara) y `customer_ref`. Se conserva lo transaccional sin datos personales: estado, valores, fechas y número de póliza. También se vacía cualquier otra columna que contenga datos personales, por ejemplo el `payload` de `OUTBOX_MESSAGES`, `third_party_response` y `response_snapshot`; cuáles son se confirma al implementar.
+4. **Borrar en PostgreSQL:** en `ORDERS` se eliminan placa y documento (cifrados, hash y máscara). Se conserva lo transaccional sin datos personales: estado, valores, fechas y número de póliza. También se vacía cualquier otra columna que contenga datos personales, por ejemplo el `payload` de `OUTBOX_MESSAGES`, `third_party_response`; cuáles son se confirma al implementar.
 5. **Cerrar:** la solicitud pasa a EXECUTED con su fecha y se informa al titular.
 
 ### Copias de seguridad

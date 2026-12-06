@@ -1,6 +1,6 @@
 # Estrategia de pruebas
 
-> Fuente: wiki del proyecto, página `/Proceso/Estrategia-de-pruebas`. Sincronizado el 2026-12-05. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Proceso/Estrategia-de-pruebas`. Sincronizado el 2026-12-06. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Estado: borrador. Aún no hay código de servicios, por eso las carpetas `tests/chaos`, `tests/contract` y `tests/e2e` están vacías. Este documento define qué se prueba y cómo se comprueba el DoD cuando lleguen los servicios.
 
@@ -8,7 +8,7 @@ Estado: borrador. Aún no hay código de servicios, por eso las carpetas `tests/
 | Nivel | Dónde | Qué cubre | Dónde corre |
 |---|---|---|---|
 | Unitarias | Dentro de cada servicio | Dominio: máquina de estados, vigencia, idempotencia, clasificación de resultados | CI, en cada push y PR |
-| Integración con PostgreSQL | Dentro del orquestador | Restricciones de unicidad, outbox con `SKIP LOCKED`, estado y mensaje en una transacción | CI, con una base PostgreSQL de servicio (por definir) |
+| Integración con PostgreSQL | Dentro del orquestador | Restricciones de unicidad, outbox con reclamo `IN_FLIGHT` y un solo mensaje activo por orden, estado y mensaje en una transacción | CI, con una base PostgreSQL de servicio (por definir) |
 | Contrato | `tests/contract` | Resultados tipados entre orquestador y emisión; respuestas del webhook | CI (por definir) |
 | E2E | `tests/e2e` | Compra exitosa de punta a punta con `docker compose` | Local; paso a CI por decidir |
 | Caos | `tests/chaos` | Fallos de terceros provocados con `POST /chaos` | Local; paso a CI por decidir |

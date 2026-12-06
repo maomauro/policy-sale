@@ -1,8 +1,8 @@
 # ADR-0006: Idempotencia en las fronteras del sistema
 
-> Fuente: wiki del proyecto, página `/Decisiones/ADR-0006-Idempotencia-en-las-fronteras`. Sincronizado el 2026-12-05. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Decisiones/ADR-0006-Idempotencia-en-las-fronteras`. Sincronizado el 2026-12-06. La wiki es la fuente única: se edita allí y se copia aquí.
 
-**Estado:** Aceptada · **Fecha:** 3 dic 2026 · **Actualizada:** 5 dic 2026 · **Responsable:** Edgar Mauricio Cifuentes Acosta
+**Estado:** Aceptada · **Fecha:** 3 dic 2026 · **Actualizada:** 6 dic 2026 · **Responsable:** Edgar Mauricio Cifuentes Acosta
 
 ## Contexto
 Una misma operación puede llegar más de una vez: el usuario hace doble clic, la aplicación reintenta tras una falla de red, la pasarela de pagos reenvía el mismo aviso o el sistema reintenta hacia el emisor. Si cada repetición se procesa como algo nuevo, se cobra dos veces o se emiten dos pólizas.
@@ -19,12 +19,14 @@ Una operación **idempotente** es la que, repetida varias veces, deja el mismo r
 
 ## Decisión
 Opción C, con un mecanismo en cada frontera:
-- **Entrada de órdenes:** la creación de una orden acepta una **clave de idempotencia** enviada por quien llama (`Idempotency-Key`), que es obligatoria: si falta, la respuesta es `400`. Si llega la misma clave otra vez, se devuelve el resultado ya guardado en lugar de crear otra orden. Detalles decididos el 5 dic 2026:
+- **Entrada de órdenes:** la creación de una orden acepta una **clave de idempotencia** enviada por quien llama (`Idempotency-Key`), que es obligatoria: si falta, la respuesta es `400`. Si llega la misma clave otra vez con el mismo cuerpo, no se crea otra orden: se devuelve `202` con el estado actual de la orden (decidido el 6 dic 2026; no se guarda una respuesta, se lee la orden). Detalles decididos el 5 dic 2026:
   - La clave y la orden `CREATED` se guardan en la **misma transacción**, antes de llamar a cualquier tercero. Así la clave ya existe aunque la primera solicitud siga trabajando.
   - Si la misma clave llega mientras la primera solicitud sigue en curso, recibe `202` con el estado actual de la orden, sin error.
   - Si llega la misma clave con un cuerpo distinto (se compara el `request_hash`), la respuesta es `422`.
+  - Cada clave guarda su fecha de creación (`created_at`), para poder purgarlas por antigüedad.
 - **Avisos de la pasarela de pagos:** cada aviso se identifica por su `eventId` (`provider_event_id`, único) y se descarta si ya se procesó; se liga a la orden por `orderId` (ver [ADR-0011](0011-consistencia-del-circuito-de-pago.md)). Los avisos fuera de orden se toleran: una orden solo avanza hacia estados posteriores y un aviso tardío no la hace retroceder.
 - **Emisión:** el emisor se llama con la **referencia de la orden** como identificador. Antes de emitir, en cada intento, el servicio de emisión consulta si ya existe y no reemite si es así (ver ADR-0005).
+- **Cola de emisión:** una orden no puede tener dos mensajes activos del mismo tipo en el outbox; lo impide un índice único parcial (ver [Modelo de datos](../datos/modelo-de-datos.md)).
 - Las restricciones de unicidad se aplican en PostgreSQL, para que las proteja la base y no solo el código.
 - El tiempo que se conservan las claves queda por definir y se documenta cuando se fije.
 

@@ -137,7 +137,7 @@
       "type": "database",
       "label": "1 · IDEMPOTENCY_KEYS + ORDERS",
       "sublabel": "CREATED · 1 transacción",
-      "explanation": "Modelo de datos (Reglas) y ADR-0006: key (PK), request_hash, order_id, response_snapshot; la clave y la orden CREATED se guardan en la misma transacción, antes de llamar a terceros. ⚠ sin verificar: tiempo de conservación de las claves (Modelo de datos, Pendiente).",
+      "explanation": "Modelo de datos (Reglas) y ADR-0006: key (PK), request_hash, order_id, created_at; la clave y la orden CREATED se guardan en la misma transacción, antes de llamar a terceros. La misma clave devuelve siempre 202 con el estado actual leído de ORDERS, sin guardar una respuesta. ⚠ sin verificar: tiempo de conservación de las claves (Modelo de datos, Pendiente).",
       "width": 320
     },
     {
@@ -166,8 +166,8 @@
       "col": 3,
       "type": "database",
       "label": "4 · WEBHOOK_EVENTS",
-      "sublabel": "por order_id · provider_event_id único",
-      "explanation": "Modelo de datos y ADR-0011: se ligan por order_id porque pueden llegar antes de que el pago exista; payment_id es opcional.",
+      "sublabel": "por order_id · provider_event_id único · outcome",
+      "explanation": "Modelo de datos y ADR-0011: se ligan por order_id porque pueden llegar antes de que el pago exista; payment_id es opcional. outcome: APPLIED, PENDING (espera a PAYMENT_PENDING) o IGNORED (PAID, ISSUING o estado final). Un orderId inexistente no se guarda: queda solo en el log.",
       "width": 320
     },
     {
@@ -177,7 +177,7 @@
       "type": "database",
       "label": "5 · PAID + OUTBOX_MESSAGES",
       "sublabel": "misma transacción",
-      "explanation": "ADR-0001: cada cambio de estado y su mensaje de outbox, en la misma transacción. El relay lee con FOR UPDATE SKIP LOCKED. ⚠ sin verificar: purga de la outbox (Modelo de datos, Pendiente).",
+      "explanation": "ADR-0001: cada cambio de estado y su mensaje de outbox, en la misma transacción. El relay reclama cada mensaje marcándolo IN_FLIGHT con locked_until (FOR UPDATE SKIP LOCKED solo al reclamar) y suelta la transacción antes de llamar al emisor. Un índice único parcial impide dos mensajes activos del mismo tipo por orden. ⚠ sin verificar: purga de la outbox (Modelo de datos, Pendiente).",
       "width": 320
     },
     {
@@ -186,8 +186,8 @@
       "col": 5,
       "type": "database",
       "label": "6 · ORDERS ISSUED",
-      "sublabel": "policy_number · external_ref",
-      "explanation": "Modelo de datos: ORDERS guarda policy_number y external_ref. El servicio de emisión no tiene base de datos propia.",
+      "sublabel": "policy_number",
+      "explanation": "Modelo de datos: ORDERS guarda policy_number. externalRef es el orderId (contratos §5): no tiene columna propia. El servicio de emisión no tiene base de datos propia.",
       "width": 320
     },
     {
@@ -197,7 +197,7 @@
       "type": "security",
       "label": "Placa y documento",
       "sublabel": "cifrados · hash con clave · máscara",
-      "explanation": "ADR-0007 y Modelo de datos: el hash con clave sirve para buscar y la máscara para mostrar y para logs; customer_ref es el hash con clave del documento.",
+      "explanation": "ADR-0007 y Modelo de datos: el hash con clave sirve para buscar y la máscara para mostrar y para logs; document_hash es el único hash con clave del documento.",
       "width": 320
     },
     {
@@ -206,8 +206,8 @@
       "col": 2,
       "type": "database",
       "label": "ORDER_EVENTS",
-      "sublabel": "cada transición · RECONCILIATION_ATTEMPT · correlation_id",
-      "explanation": "Modelo de datos: from_status, to_status, third_party_response y correlation_id; los intentos de reconciliación se cuentan contando estos eventos (ADR-0005).",
+      "sublabel": "STATE_CHANGE · RECONCILIATION_ATTEMPT · correlation_id",
+      "explanation": "Modelo de datos: from_status, to_status, third_party_response y correlation_id; los intentos de reconciliación se cuentan contando estos eventos, solo los hechos desde que la orden entró a su estado actual (ADR-0005).",
       "width": 320
     },
     {
@@ -216,8 +216,8 @@
       "col": 5,
       "type": "frontend",
       "label": "OPS_ACTIONS",
-      "sublabel": "operator_id de la sesión · OPERATORS.credential_hash",
-      "explanation": "ADR-0008 y Modelo de datos: el operador sale de la sesión autenticada; la credencial se guarda solo como credential_hash.",
+      "sublabel": "operator_id de la sesión · token firmado sin estado",
+      "explanation": "ADR-0008 y Modelo de datos: el orquestador verifica la credencial contra OPERATORS (solo credential_hash) y emite un token firmado sin estado; el operador sale de ese token. No hay tabla de sesiones.",
       "width": 320
     },
     {

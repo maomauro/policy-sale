@@ -328,7 +328,7 @@
       "col": 3,
       "type": "cloud",
       "label": "6 · Relay del outbox",
-      "sublabel": "al menos una vez · SKIP LOCKED",
+      "sublabel": "al menos una vez · los marca IN_FLIGHT",
       "width": 320
     },
     {

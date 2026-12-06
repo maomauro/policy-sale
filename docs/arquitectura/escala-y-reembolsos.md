@@ -1,6 +1,6 @@
 # Escala y reembolsos: por qué la arquitectura es suficiente
 
-> Fuente: wiki del proyecto, página `/Arquitectura/Escala-y-reembolsos`. Sincronizado el 2026-12-04. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Arquitectura/Escala-y-reembolsos`. Sincronizado el 2026-12-06. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Historia P-23. Explica dos decisiones: por qué un diseño simple alcanza para esta escala y por qué el sistema nunca devuelve dinero por sí solo. Detalle en [ADR-0001](../adr/0001-outbox-en-postgresql.md) y [ADR-0003](../adr/0003-sin-reembolsos-automaticos.md).
 
@@ -23,7 +23,7 @@ Historia P-23. Explica dos decisiones: por qué un diseño simple alcanza para e
 - Un pico de 50 rps es una ráfaga corta. Si todo el volumen del día llegara a ese ritmo, se agotaría en 200 segundos (10.000 ÷ 50).
 - Una sola PostgreSQL Multi-AZ (con réplica en otra zona para tolerar fallos) cubre ese volumen. No hace falta una segunda fuente de verdad como Redis, que podría desincronizarse de la base ([ADR-0001](../adr/0001-outbox-en-postgresql.md)).
 - El orquestador no guarda estado en memoria: si hace falta, se agregan réplicas.
-- La cola de eventos (outbox) vive en la misma base. El estado y el evento se guardan juntos o no se guarda ninguno. El relay que los entrega usa `FOR UPDATE SKIP LOCKED`, y varias réplicas no publican el mismo mensaje.
+- La cola de eventos (outbox) vive en la misma base. El estado y el evento se guardan juntos o no se guarda ninguno. El relay que los entrega reclama cada mensaje marcándolo `IN_FLIGHT` con un `locked_until` (usa `FOR UPDATE SKIP LOCKED` solo para reclamar), y varias réplicas no publican el mismo mensaje.
 - `POST /orders` no espera al emisor legado: la cola absorbe las ráfagas.
 
 **Dónde está el límite:** el emisor legado es lento y devuelve un resultado ambiguo cuando se agota la espera. Cada orden pagada tiene que pasar por él, así que es el primer cuello de botella ([Operación en AWS](../operacion/operacion-en-aws.md), sección 3).

@@ -423,7 +423,7 @@
       "col": 0,
       "type": "backend",
       "label": "1 · Relay toma pendientes",
-      "sublabel": "SKIP LOCKED",
+      "sublabel": "los marca IN_FLIGHT",
       "width": 320
     },
     {
