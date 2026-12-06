@@ -1,8 +1,8 @@
 # Contratos de API y de eventos
 
-> Fuente: wiki del proyecto, página `/Arquitectura/Contratos-de-API`. Sincronizado el 2026-12-05. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Arquitectura/Contratos-de-API`. Sincronizado el 2026-12-06. La wiki es la fuente única: se edita allí y se copia aquí.
 
-Estado: borrador derivado de los ADR y de los diagramas (C4, estados y secuencias 8a a 8e). Lo que no está decidido se marca *por definir*; lo que es una propuesta, *propuesta*. Los nombres exactos de campos y rutas se cierran al implementar. El detalle de cotizador, pasarela y emisor legado se documentará en el simulador (`simulator/`) cuando tenga código; aquí figura solo lo que el orquestador necesita de ellos.
+Estado: borrador derivado de los ADR y de los diagramas (C4, estados y secuencias 8a a 8e). Lo que no está decidido se marca *por definir*; lo que es una propuesta, *propuesta*. Los nombres exactos de campos y rutas se cierran al implementar. El detalle del cotizador, la pasarela y el emisor legado está en la sección 6.
 
 ## 1. Convenciones comunes
 | Tema | Contrato | Fuente |
@@ -47,7 +47,7 @@ Comportamiento (ADR-0006, ADR-0011):
 ## 3. Orquestador: receptor de webhooks de pago
 `POST /webhooks/payments`. Valida la firma HMAC y el formato, deduplica y siempre responde.
 
-Cuerpo mínimo (nombres exactos por definir): `eventId`, `paymentId`, `orderId`, `status` (`APPROVED` o `REJECTED`) y `occurredAt`. El evento se liga a la orden por `orderId`, la referencia que el orquestador envió al crear el pago (decidido el 5 dic 2026, ADR-0011).
+Cuerpo (decidido el 6 dic 2026): `eventId`, `paymentId`, `orderId`, `status` (`APPROVED` o `REJECTED`) y `occurredAt`. El evento se liga a la orden por `orderId`, la referencia que el orquestador envió al crear el pago (decidido el 5 dic 2026, ADR-0011).
 
 | Caso | Efecto sobre la orden | Respuesta |
 |---|---|---|
@@ -61,7 +61,7 @@ Cuerpo mínimo (nombres exactos por definir): `eventId`, `paymentId`, `orderId`,
 | Formato inválido | Ninguno | `400` |
 | Falla al guardar | Ninguno | `5xx`, para que la pasarela reintente |
 
-Nombre de la cabecera de firma: por definir. Durante una rotación se aceptan dos secretos (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)).
+Cabecera de firma (decidido el 6 dic 2026): `X-Signature`, con el HMAC-SHA256 en hexadecimal del cuerpo crudo. Durante una rotación se aceptan dos secretos (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)).
 
 ### 3.1 Lo que el orquestador necesita de la pasarela (decidido el 5 dic 2026)
 - Al crear el pago, el orquestador envía su `orderId` como referencia. La pasarela la trata como clave de idempotencia: la misma referencia devuelve el mismo pago y no uno nuevo.
@@ -93,13 +93,62 @@ El orquestador envía el contrato limpio, con `externalRef` igual al `orderId`. 
 Rutas y códigos HTTP entre ambos servicios: por definir.
 
 ## 6. Simulador de terceros
-`POST /chaos` activa fallos controlados: caída del emisor, «timeout pero sí emitió», porcentaje de duplicados de webhook, pago rechazado y cotización fallida. Parámetros y formato: por definir.
+Un solo servicio (`simulator/`, puerto `8081`) que simula el cotizador, la pasarela de pagos y el emisor legado (decidido el 6 dic 2026, P-11). Con la configuración por defecto hace el camino feliz, salvo el 5 % de fallos del cotizador; el resto de los fallos se activan a pedido con `/chaos`. Las pruebas de punta a punta deben mandar primero `{"quoter":{"errorRate":0}}` para que no fallen al azar. Guarda su estado en memoria, así que al reiniciar empieza de cero, y no tiene lógica de negocio real. Los errores usan *Problem Details* y todas las respuestas llevan `X-Correlation-Id`. Los valores numéricos de caos (5 %, latencias, 1.000 ms) son iniciales, sin medir. Registra en su log cada cambio de `/chaos` y cada webhook entregado, con `orderId`, `eventId` y correlation-id.
 
-Acceso (decidido el 5 dic 2026): el simulador publica el puerto `8081` solo en la máquina local (`127.0.0.1:8081`), además de estar en la red interna. Así el evaluador llama a `POST /chaos` desde su equipo, y nadie más.
+### 6.1 Cotizador (lo llama el orquestador)
+| Ruta | Entrada | Respuesta | Caos por defecto |
+|---|---|---|---|
+| `POST /quoter/quotes` | `orderId`, `vehicleYear`, `vehicleType`, `cityCode` | `200` con `quoteId`, `premium` (decimal en texto, por ejemplo `"1200000.00"`), `currency` (`COP`) y `validUntil` (RFC 3339; por defecto 30 días después de cotizar). `400` si la solicitud es inválida o el `vehicleType` no es `CAR`, `MOTORCYCLE` o `TRUCK` | `500` con `code` `QUOTER_UNAVAILABLE` en el 5 % de las llamadas; latencia de 50 a 300 ms |
+
+La prima sale de una regla simple y fija: una base por tipo de vehículo (`CAR`, `MOTORCYCLE` o `TRUCK`) más un 2 % por cada año de antigüedad, hasta 20 años. Los tipos de vehículo y la moneda son provisionales, a la espera del contrato del cotizador real. No recibe placa ni documento. La vigencia de 30 días sigue la decisión del 5 dic 2026 (`decisiones-y-renuncias.md`).
+
+### 6.2 Pasarela de pagos (la llama el orquestador; ella llama al webhook)
+| Ruta | Entrada | Respuesta |
+|---|---|---|
+| `POST /psp/payments` | `orderId`, `amount` (decimal en texto con hasta dos decimales, por ejemplo `"1200000.00"`), `currency` | `202` con `paymentId`, `orderId` y `status` (`PENDING`). El mismo `orderId` devuelve el mismo pago, con su estado actual, y no envía otro webhook. `400` si es inválida |
+| `GET /psp/payments?orderId=` | — | `200` con `paymentId`, `orderId` y `status` (`PENDING`, `APPROVED` o `REJECTED`); `404` si no existe |
+
+Webhook: unos 1.000 ms después de crear el pago envía `POST /webhooks/payments` al orquestador (sección 3), firmado con `WEBHOOK_SECRET_CURRENT`. Si el orquestador responde `5xx` o no contesta, reintenta hasta 5 veces con 500 ms de espera; un `4xx` no se reintenta.
+
+### 6.3 Emisor legado (lo llama el servicio de emisión, nunca el orquestador)
+| Ruta | Entrada | Respuesta |
+|---|---|---|
+| `POST /legacy-issuer/policies` | `externalRef` y los datos de la póliza | `201` con `policyNumber`; si la `externalRef` ya existe, `200` con la misma póliza. `400` si falta `externalRef` |
+| `GET /legacy-issuer/policies?externalRef=` | — | `200` con `policyNumber`; `404` si no existe |
+
+### 6.4 Panel de caos
+| Ruta | Qué hace |
+|---|---|
+| `POST /chaos` | Fusiona lo enviado con la configuración vigente (lo que no se envía no cambia) y devuelve el resultado. `400` si hay valores inválidos o campos desconocidos; en ese caso no cambia nada |
+| `GET /chaos` | Devuelve la configuración vigente |
+| `POST /chaos/reset` | Vuelve a la configuración por defecto |
+
+Valores por defecto:
+```json
+{
+  "quoter": { "errorRate": 0.05, "latencyMs": { "min": 50, "max": 300 }, "validitySeconds": 2592000 },
+  "psp": { "outcome": "APPROVED", "webhookDelayMs": 1000, "duplicateRate": 0, "webhookBeforeResponse": false },
+  "issuer": { "mode": "OK", "timeoutMs": 30000 }
+}
+```
+
+| Campo | Valores | Efecto |
+|---|---|---|
+| `quoter.errorRate` | 0 a 1 | Proporción de cotizaciones que fallan con `500` |
+| `quoter.latencyMs` | `min` y `max`, en ms | Latencia aleatoria dentro del rango |
+| `quoter.validitySeconds` | 0 o más | Vigencia de la cotización en segundos (30 días por defecto); con 0 nace vencida, útil para probar el flujo de cotización vencida |
+| `psp.outcome` | `APPROVED` o `REJECTED` | Estado del pago en el webhook |
+| `psp.webhookDelayMs` | 0 o más | Espera antes de enviar el webhook |
+| `psp.duplicateRate` | 0 a 1 | Proporción de webhooks que se envían dos veces con el mismo `eventId` |
+| `psp.webhookBeforeResponse` | `true` o `false` | Si es `true`, el webhook se envía antes de responder el `202` de la creación del pago |
+| `issuer.mode` | `OK`; `ERROR_BUSINESS` (`422`, `ISSUER_BUSINESS_ERROR`); `ERROR_TECHNICAL` (`503`, `ISSUER_TECHNICAL_ERROR`); `DOWN` (corta la conexión sin responder); `TIMEOUT_BUT_ISSUED` (emite, pero responde pasado `timeoutMs`; `201` si la póliza es nueva y `200` si ya existía) | Comportamiento del emisor legado |
+| `issuer.timeoutMs` | 0 o más | Cuánto tarda en responder en `TIMEOUT_BUT_ISSUED`; la póliza ya existe y se puede consultar con `GET` |
+
+### 6.5 Acceso
+Acceso (decidido el 5 dic 2026): el simulador publica el puerto `8081` solo en la máquina local (`127.0.0.1:8081`), además de estar en la red interna. Así el evaluador llama a `POST /chaos` desde su equipo, y nadie más. El código no filtra por IP: lo garantiza la publicación del puerto en `docker-compose.yml`.
 
 ## 7. Pendiente
 - Rutas definitivas, incluidos el SSE y el inicio y cierre de sesión.
-- Cabecera de firma del webhook y nombres exactos de los campos de su cuerpo.
 - Nombre de la cabecera de la clave de API del canal de venta.
 - Valor del tope de tiempo total de `POST /orders`.
 - Tiempo de conservación de las claves de idempotencia (ADR-0006).
