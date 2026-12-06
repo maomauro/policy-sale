@@ -75,7 +75,7 @@ func enqueue(t *testing.T, pool *pgxpool.Pool, status string, nextAt time.Time, 
 	var id string
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO outbox_messages (order_id, type, payload, status, next_attempt_at, locked_until)
-		 VALUES ($1, 'ISSUE_POLICY', jsonb_build_object('orderId', $1::text), $2, $3, $4) RETURNING id::text`,
+		 VALUES ($1::uuid, 'ISSUE_POLICY', jsonb_build_object('orderId', $1::text), $2, $3, $4) RETURNING id::text`,
 		orderID, status, nextAt, lockedUntil).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
