@@ -68,7 +68,7 @@ func TestLogin_ConCredencialCorrectaEmiteUnTokenQueVenceEnUnaHora(t *testing.T) 
 	}
 }
 
-func TestLogin_UsuarioDesconocidoYContraseñaMalaDanElMismoError(t *testing.T) {
+func TestLogin_UsuarioDesconocidoYClaveMalaDanElMismoError(t *testing.T) {
 	svc, _, _ := newService(t)
 	_, errBad := svc.Login(context.Background(), "ana", "otra")
 	_, errUnknown := svc.Login(context.Background(), "nadie", "clave-de-ana")
@@ -173,7 +173,7 @@ func TestSeed_ReemplazaLaCredencialDeUnOperadorExistente(t *testing.T) {
 	}
 }
 
-func TestSeed_LaContraseñaSeGuardaSoloComoHash(t *testing.T) {
+func TestSeed_LaClaveSeGuardaSoloComoHash(t *testing.T) {
 	svc, store, _ := newService(t)
 	if err := svc.Seed(context.Background(), "ana", "clave-de-ana"); err != nil {
 		t.Fatal(err)

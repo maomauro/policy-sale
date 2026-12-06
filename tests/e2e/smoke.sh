@@ -39,22 +39,24 @@ pass() { printf '  PASS  %s\n' "$*"; }
 fail() { printf '  FAIL  %s\n' "$*"; FAILS=$((FAILS + 1)); }
 
 psql_q() {
-  docker compose exec -T postgres psql -U "$DB_USER" -d "$DB_NAME" -tAc "$1" | tr -d '\r'
+  local query=$1
+  docker compose exec -T postgres psql -U "$DB_USER" -d "$DB_NAME" -tAc "$query" | tr -d '\r'
 }
 
 chaos() {
-  curl -fsS -X POST "$SIM/chaos" -H 'Content-Type: application/json' -d "$1" > /dev/null
+  local config=$1
+  curl -fsS -X POST "$SIM/chaos" -H 'Content-Type: application/json' -d "$config" > /dev/null
 }
 
 # create_order <plate> <document> <correlation-id>  ->  escribe el orderId en stdout
 create_order() {
-  local body resp code
-  body=$(printf '{"plate":"%s","document":"%s","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}' "$1" "$2")
+  local plate=$1 document=$2 correlation=$3 body resp code
+  body=$(printf '{"plate":"%s","document":"%s","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}' "$plate" "$document")
   resp=$(curl -sS -w '\n%{http_code}' -X POST "$ORCH/orders" \
     -H 'Content-Type: application/json' \
     -H "X-Api-Key: $CHANNEL_API_KEY" \
     -H "Idempotency-Key: smoke-$(date +%s%N)-$RANDOM" \
-    -H "X-Correlation-Id: $3" \
+    -H "X-Correlation-Id: $correlation" \
     -d "$body")
   code=$(printf '%s' "$resp" | tail -n1)
   resp=$(printf '%s' "$resp" | sed '$d')

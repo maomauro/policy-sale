@@ -27,7 +27,7 @@ func TestPassword_HashYVerificacion(t *testing.T) {
 	}
 }
 
-func TestPassword_ElHashNoContieneLaContraseñaYTrae600milVueltasPorDefecto(t *testing.T) {
+func TestPassword_ElHashNoContieneLaClaveYTrae600milVueltasPorDefecto(t *testing.T) {
 	h, err := HashPassword("clave-secreta-123")
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +40,7 @@ func TestPassword_ElHashNoContieneLaContraseñaYTrae600milVueltasPorDefecto(t *t
 	}
 }
 
-func TestPassword_DosHashesDeLaMismaContraseñaSonDistintos(t *testing.T) {
+func TestPassword_DosHashesDeLaMismaClaveSonDistintos(t *testing.T) {
 	fastIterations(t)
 	a, _ := HashPassword("misma")
 	b, _ := HashPassword("misma")

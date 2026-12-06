@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	passwordScheme = "pbkdf2-sha256"
-	saltBytes      = 16
-	keyBytes       = 32
+	hashScheme = "pbkdf2-sha256"
+	saltBytes  = 16
+	keyBytes   = 32
 	// maxIterations acota el costo de verificar una credencial guardada con otro valor.
 	maxIterations = 10_000_000
 )
@@ -45,7 +45,7 @@ func HashPasswordRounds(password string, rounds int) (string, error) {
 		return "", fmt.Errorf("operations: derivar la clave: %w", err)
 	}
 	return strings.Join([]string{
-		passwordScheme,
+		hashScheme,
 		strconv.Itoa(rounds),
 		base64.RawStdEncoding.EncodeToString(salt),
 		base64.RawStdEncoding.EncodeToString(key),
@@ -56,7 +56,7 @@ func HashPasswordRounds(password string, rounds int) (string, error) {
 // tiempo constante; una credencial mal formada nunca coincide.
 func VerifyPassword(encoded, password string) bool {
 	parts := strings.Split(encoded, "$")
-	if len(parts) != 4 || parts[0] != passwordScheme {
+	if len(parts) != 4 || parts[0] != hashScheme {
 		return false
 	}
 	rounds, err := strconv.Atoi(parts[1])
