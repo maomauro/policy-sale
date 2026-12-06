@@ -12,6 +12,8 @@ import (
 
 	"github.com/maomauro/policy-sale/orchestrator/internal/operations/application"
 	ordersapp "github.com/maomauro/policy-sale/orchestrator/internal/orders/application"
+
+	"github.com/maomauro/policy-sale/orchestrator/internal/platform/testdb"
 )
 
 type seeded struct{ id, plateHash, documentHash string }
@@ -44,7 +46,7 @@ func ids(page application.Page) []string {
 }
 
 func TestReader_ListaDeLaMasNuevaALaMasAntiguaYPaginaPorCursorSinRepetirNiSaltar(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	r := NewReader(pool)
 	ctx := context.Background()
 	base := time.Date(2026, 12, 6, 10, 0, 0, 123456000, time.UTC)
@@ -87,7 +89,7 @@ func TestReader_ListaDeLaMasNuevaALaMasAntiguaYPaginaPorCursorSinRepetirNiSaltar
 }
 
 func TestReader_FiltraPorEstadoPlacaDocumentoYFechas(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	r := NewReader(pool)
 	ctx := context.Background()
 	base := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
@@ -121,7 +123,7 @@ func TestReader_FiltraPorEstadoPlacaDocumentoYFechas(t *testing.T) {
 func ptr[T any](v T) *T { return &v }
 
 func TestReader_ElValorSaleDelPagoYSiNoDeLaCotizacion(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	r := NewReader(pool)
 	ctx := context.Background()
 	base := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
@@ -159,7 +161,7 @@ func TestReader_ElValorSaleDelPagoYSiNoDeLaCotizacion(t *testing.T) {
 }
 
 func TestReader_DetalleTraeLineaDeTiempoYAccionesEnOrden(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	r := NewReader(pool)
 	ctx := context.Background()
 	o := seedOrder(t, pool, 1, "ISSUED", time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC))
@@ -211,7 +213,7 @@ func TestReader_DetalleTraeLineaDeTiempoYAccionesEnOrden(t *testing.T) {
 }
 
 func TestReader_DetalleDeUnaOrdenInexistenteOMalFormadaEsNotFound(t *testing.T) {
-	r := NewReader(newTestPool(t))
+	r := NewReader(testdb.Pool(t))
 	for _, id := range []string{"00000000-0000-0000-0000-0000000000ff", "no-es-un-uuid"} {
 		if _, err := r.Detail(context.Background(), id); !errors.Is(err, ordersapp.ErrNotFound) {
 			t.Fatalf("%q: %v", id, err)
