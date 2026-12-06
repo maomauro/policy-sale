@@ -18,9 +18,20 @@ Estado: borrador derivado de los ADR y de los diagramas (C4, estados y secuencia
 | Operación | Qué hace | Respuestas | Estado |
 |---|---|---|---|
 | `POST /orders` | Crea una orden. Cuerpo JSON (decidido el 6 dic 2026): `plate`, `document`, `vehicleYear`, `vehicleType` (`CAR`, `MOTORCYCLE` o `TRUCK`) y `cityCode`. No admite otros campos | Ver la tabla de respuestas siguiente | Diseñado (secuencia 8a, ADR-0006) |
-| `GET /orders/{id}` | Detalle de la orden con su línea de tiempo (`ORDER_EVENTS`) | `200`, con datos personales enmascarados | Diseñado (8a, 8e) |
-| `GET /orders?status=` | Lista filtrable por estado, fecha y placa o documento exactos; campos: id, estado, valor y fechas | `200` | Diseñado (8e) |
+| `GET /orders/{id}` | Detalle de la orden con su línea de tiempo (`ORDER_EVENTS`) y las acciones del operador | `200`, con datos personales enmascarados; `401`; `404 ORDER_NOT_FOUND` | Decidido (6 dic 2026); ver 2.1 |
+| `GET /orders?status=` | Lista filtrable por estado, fecha y placa o documento exactos; campos: id, estado, valor y fechas | `200`; `400`; `401` | Decidido (6 dic 2026); ver 2.1 |
 | Canal SSE | Envía los cambios de estado a la consola; ruta y formato del evento: por definir | Flujo de eventos | Decidido ([ADR-0010](../adr/0010-canal-de-actualizacion-de-la-consola.md)) |
+
+### 2.1 Consulta de órdenes para la consola (decidido el 6 dic 2026)
+Las dos rutas exigen la sesión del operador (`Authorization: Bearer <token>`, ver 4.1); sin ella responden `401 INVALID_SESSION`.
+
+`GET /orders` devuelve `{"items": [...], "nextCursor": "..." | null}`, de la orden más nueva a la más antigua.
+- Parámetros (todos opcionales): `status` (uno de los nueve estados), `plate` y `document` (valor exacto; se normalizan igual que en `POST /orders` y se buscan por su huella), `createdFrom` (inclusivo) y `createdTo` (exclusivo) en RFC 3339, `limit` (1 a 100, por defecto 20) y `cursor`.
+- Paginación por cursor: se pide la página siguiente con el `nextCursor` de la anterior; es `null` en la última. El cursor es opaco. Una orden nueva que entra mientras se navega no repite ni salta filas.
+- Cada elemento trae `id`, `status`, `amount`, `currency`, `createdAt` y `updatedAt`. El valor es el del pago si existe y, si no, el de la cotización; es `null` mientras la orden no tiene cotización.
+- Un parámetro inválido da `400 INVALID_REQUEST` sin repetir lo recibido.
+
+`GET /orders/{id}` devuelve lo de la lista más `plateMasked`, `vehicleYear`, `vehicleType`, `cityCode`, `policyNumber` (`null` si no está emitida), `correlationId`, `version`, `events` (línea de tiempo: `type`, `fromStatus`, `toStatus`, `correlationId`, `createdAt`) y `actions` (acciones del operador: `action`, `reason`, `operator`, `createdAt`). La placa sale enmascarada y el documento no sale nunca (ADR-0007).
 
 ### Respuestas de `POST /orders` (decidido el 5 dic 2026; códigos y validaciones, 6 dic 2026)
 El cliente decide según la respuesta y, cuando es `202`, según el campo `status`.
@@ -90,6 +101,9 @@ Cabecera de firma (decidido el 6 dic 2026): `X-Signature`, con el HMAC-SHA256 en
 - `retry-issue` solo aplica desde REFUND_REQUIRED, el único estado que permite volver a ISSUING (diagrama de estados).
 - `mark-reversal` solo aplica desde REFUND_REQUIRED y lleva la orden a REFUNDED.
 - Inicio y cierre de sesión: ver 4.1.
+- Respuesta `200` con `{"orderId", "status", "action"}`. El cuerpo no admite otros campos; `reason` va sin espacios sobrantes, de 1 a 500 caracteres.
+- `400 INVALID_REQUEST` (acción o motivo inválidos), `401 INVALID_SESSION`, `404 ORDER_NOT_FOUND`, `409 INVALID_ORDER_STATE` (la orden no está en REFUND_REQUIRED) y `409 ORDER_CHANGED` (otro proceso la cambió mientras se procesaba: se vuelve a consultar).
+- El cambio de estado, el evento, la fila de `OPS_ACTIONS` y, con `retry-issue`, el mensaje de emisión se guardan en una sola transacción.
 
 ### 4.1 Sesión del operador (decidido el 6 dic 2026, ADR-0008)
 - `POST /auth/login`, cuerpo `{"username","password"}` (usuario ≤100 caracteres, contraseña ≤1024). Respuesta `200` con `{"token","expiresAt","operator"}`.

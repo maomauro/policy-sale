@@ -184,6 +184,15 @@ func (r *Repository) transitionTx(ctx context.Context, tx pgx.Tx, current domain
 		return domain.Order{}, fmt.Errorf("%w: la cotización o el pago no corresponden al estado %s", application.ErrInvalidChange, change.To)
 	}
 
+	if change.OpsAction != nil {
+		op := change.OpsAction
+		if op.OperatorID == "" || strings.TrimSpace(op.Reason) == "" ||
+			(op.Action != "retry-issue" && op.Action != "mark-reversal") ||
+			(change.To != domain.StatusIssuing && change.To != domain.StatusRefunded) {
+			return domain.Order{}, fmt.Errorf("%w: la acción del operador está incompleta o no corresponde al estado %s", application.ErrInvalidChange, change.To)
+		}
+	}
+
 	var (
 		next   domain.Order
 		err    error
@@ -238,6 +247,13 @@ func (r *Repository) transitionTx(ctx context.Context, tx pgx.Tx, current domain
 			 VALUES ($1, $2, $3::text::numeric, $4)`,
 			current.ID, change.Payment.ProviderPaymentID, change.Payment.Amount, change.Payment.Currency); err != nil {
 			return domain.Order{}, fmt.Errorf("orders: guardar el pago: %w", err)
+		}
+	}
+	if change.OpsAction != nil {
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO ops_actions (order_id, operator_id, action, reason) VALUES ($1, $2::uuid, $3, $4)`,
+			current.ID, change.OpsAction.OperatorID, change.OpsAction.Action, change.OpsAction.Reason); err != nil {
+			return domain.Order{}, fmt.Errorf("orders: guardar la acción del operador: %w", err)
 		}
 	}
 	if change.Outbox != nil {

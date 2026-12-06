@@ -11,6 +11,8 @@
 #   3. Error de negocio del emisor: la orden termina en REFUND_REQUIRED, sin reintentos (ADR-0003).
 #   4. Sesión del operador (ADR-0008): login con el operador sembrado, sesión válida con el token,
 #      y rechazo de una contraseña mala y de una solicitud sin token.
+#   5. Consola (ADR-0008): lista filtrada, detalle enmascarado, acción mark-reversal auditada y
+#      rechazo de acciones que no corresponden al estado.
 # Además comprueba que el correlation-id llega al servicio de emisión y que la placa y el documento
 # no aparecen en claro en los logs del orquestador ni del servicio de emisión (RC-10).
 #
@@ -143,6 +145,31 @@ BAD_CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$ORCH/auth/login" -H 
 NOTOKEN_CODE=$(curl -s -o /dev/null -w '%{http_code}' "$ORCH/auth/session")
 [[ "$NOTOKEN_CODE" = "401" ]] && pass "sin token rechazado (401)" || fail "sin token dio $NOTOKEN_CODE"
 
+# --- Caso 5: la consola consulta y actúa sobre las órdenes ----------------------------
+step "Caso 5: consola de operaciones (esperado: lista, detalle enmascarado, acción auditada, reintento rechazado)"
+AUTH_HEADER="Authorization: Bearer $TOKEN"
+LIST_RESP=$(curl -sS -w '\n%{http_code}' "$ORCH/orders?status=REFUND_REQUIRED&plate=UIO-321&limit=10" -H "$AUTH_HEADER")
+LIST_CODE=$(printf '%s' "$LIST_RESP" | tail -n1)
+if [[ "$LIST_CODE" = "200" ]] && printf '%s' "$LIST_RESP" | grep -qF "$ID3"; then pass "GET /orders filtra por estado y placa exacta"; else fail "GET /orders dio $LIST_CODE y no trajo la orden $ID3"; fi
+DETAIL_RESP=$(curl -sS -w '\n%{http_code}' "$ORCH/orders/$ID3" -H "$AUTH_HEADER")
+DETAIL_CODE=$(printf '%s' "$DETAIL_RESP" | tail -n1)
+if [[ "$DETAIL_CODE" = "200" ]] && printf '%s' "$DETAIL_RESP" | grep -qF '"plateMasked":"***321"' && ! printf '%s' "$DETAIL_RESP" | grep -qE 'UIO321|5555555555'; then
+  pass "GET /orders/{id} con la placa enmascarada y sin documento"
+else
+  fail "GET /orders/{id} dio $DETAIL_CODE o mostró datos personales"
+fi
+BAD_ACTION_CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$ORCH/orders/$ID1/actions" -H "$AUTH_HEADER" -H 'Content-Type: application/json' \
+  -d '{"action":"retry-issue","reason":"la orden ya está emitida"}')
+[[ "$BAD_ACTION_CODE" = "409" ]] && pass "una orden ISSUED rechaza la acción (409)" || fail "acción sobre una orden ISSUED dio $BAD_ACTION_CODE"
+ACTION_RESP=$(curl -sS -w '\n%{http_code}' -X POST "$ORCH/orders/$ID3/actions" -H "$AUTH_HEADER" -H 'Content-Type: application/json' \
+  -d '{"action":"mark-reversal","reason":"devolución hecha en la pasarela"}')
+ACTION_CODE=$(printf '%s' "$ACTION_RESP" | tail -n1)
+if [[ "$ACTION_CODE" = "200" ]] && [[ "$(psql_q "select status from orders where id = '$ID3'")" = "REFUNDED" ]]; then pass "mark-reversal lleva la orden a REFUNDED"; else fail "mark-reversal dio $ACTION_CODE"; fi
+AUDIT=$(psql_q "select count(*) from ops_actions a join operators o on o.id = a.operator_id where a.order_id = '$ID3' and a.action = 'mark-reversal' and o.username = '$SEED_OPERATOR_USERNAME'")
+[[ "$AUDIT" = "1" ]] && pass "la acción quedó auditada con el operador de la sesión" || fail "acciones auditadas: $AUDIT"
+AGAIN_CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$ORCH/orders/$ID3/actions" -H "$AUTH_HEADER" -H 'Content-Type: application/json' \
+  -d '{"action":"mark-reversal","reason":"repetida"}')
+[[ "$AGAIN_CODE" = "409" ]] && pass "repetir la acción se rechaza (409)" || fail "repetir la acción dio $AGAIN_CODE"
 # --- Trazabilidad y datos personales ---------------------------------------------------
 step "Trazabilidad y datos personales en los logs"
 ISS_LOGS=$(docker compose logs --no-color issuing-service 2>&1)
