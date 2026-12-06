@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -84,13 +85,15 @@ type Page struct {
 	Next  *Cursor
 }
 
-// Event es una entrada de la línea de tiempo (ORDER_EVENTS).
+// Event es una entrada de la línea de tiempo (ORDER_EVENTS). ThirdPartyResponse es lo que
+// respondió el tercero en ese paso (JSON tal como se guardó), o nil si el evento no tuvo.
 type Event struct {
-	Type          string
-	FromStatus    *string
-	ToStatus      *string
-	CorrelationID string
-	CreatedAt     time.Time
+	Type               string
+	FromStatus         *string
+	ToStatus           *string
+	ThirdPartyResponse json.RawMessage
+	CorrelationID      string
+	CreatedAt          time.Time
 }
 
 // ActionEntry es una acción de operador ya aplicada (OPS_ACTIONS).

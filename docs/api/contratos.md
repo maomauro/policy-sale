@@ -31,7 +31,7 @@ Las dos rutas exigen la sesión del operador (`Authorization: Bearer <token>`, v
 - Cada elemento trae `id`, `status`, `amount`, `currency`, `createdAt` y `updatedAt`. El valor es el del pago si existe y, si no, el de la cotización; es `null` mientras la orden no tiene cotización.
 - Un parámetro inválido da `400 INVALID_REQUEST` sin repetir lo recibido.
 
-`GET /orders/{id}` devuelve lo de la lista más `plateMasked`, `vehicleYear`, `vehicleType`, `cityCode`, `policyNumber` (`null` si no está emitida), `correlationId`, `version`, `events` (línea de tiempo: `type`, `fromStatus`, `toStatus`, `correlationId`, `createdAt`) y `actions` (acciones del operador: `action`, `reason`, `operator`, `createdAt`). La placa sale enmascarada y el documento no sale nunca (ADR-0007).
+`GET /orders/{id}` devuelve lo de la lista más `plateMasked`, `vehicleYear`, `vehicleType`, `cityCode`, `policyNumber` (`null` si no está emitida), `correlationId`, `version`, `events` (línea de tiempo: `type`, `fromStatus`, `toStatus`, `thirdPartyResponse`, `correlationId`, `createdAt`; `thirdPartyResponse` es lo que respondió el tercero en ese paso, tal como se guardó, o `null` si el evento no tuvo) y `actions` (acciones del operador: `action`, `reason`, `operator`, `createdAt`). La placa sale enmascarada y el documento no sale nunca (ADR-0007).
 
 ### 2.2 Flujo en vivo de la consola (decidido el 6 dic 2026)
 `GET /events` exige la sesión del operador (`Authorization: Bearer <token>`, ver 4.1); sin ella responde `401 INVALID_SESSION`. Responde `200` con `Content-Type: text/event-stream` y deja la conexión abierta. La consola no envía nada por este canal.

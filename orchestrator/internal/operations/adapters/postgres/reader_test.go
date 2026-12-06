@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -161,8 +162,12 @@ func TestReader_DetalleTraeLineaDeTiempoYAccionesEnOrden(t *testing.T) {
 		if e.from != "" {
 			from = e.from
 		}
-		if _, err := pool.Exec(ctx, `INSERT INTO order_events (order_id, type, from_status, to_status, correlation_id, created_at)
-			VALUES ($1, 'STATE_CHANGE', $2, $3, 'corr-1', $4)`, o.id, from, e.to, at.Add(time.Duration(i)*time.Second)); err != nil {
+		var response any // solo la cotización trae respuesta del tercero
+		if e.to == "QUOTED" {
+			response = json.RawMessage(`{"quoteId":"q-1","premium":"1200000.00"}`)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO order_events (order_id, type, from_status, to_status, third_party_response, correlation_id, created_at)
+			VALUES ($1, 'STATE_CHANGE', $2, $3, $4::jsonb, 'corr-1', $5)`, o.id, from, e.to, response, at.Add(time.Duration(i)*time.Second)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -180,6 +185,13 @@ func TestReader_DetalleTraeLineaDeTiempoYAccionesEnOrden(t *testing.T) {
 	}
 	if len(d.Events) != 2 || d.Events[0].FromStatus != nil || *d.Events[0].ToStatus != "CREATED" || *d.Events[1].ToStatus != "QUOTED" {
 		t.Fatalf("eventos inesperados: %+v", d.Events)
+	}
+	if d.Events[0].ThirdPartyResponse != nil {
+		t.Fatalf("un evento sin respuesta del tercero debe traerla en nil: %s", d.Events[0].ThirdPartyResponse)
+	}
+	var quote struct{ QuoteID, Premium string }
+	if err := json.Unmarshal(d.Events[1].ThirdPartyResponse, &quote); err != nil || quote.QuoteID != "q-1" || quote.Premium != "1200000.00" {
+		t.Fatalf("respuesta del tercero inesperada: %s (%v)", d.Events[1].ThirdPartyResponse, err)
 	}
 	if len(d.Actions) != 1 || d.Actions[0].Operator != "ana" || d.Actions[0].Action != "retry-issue" || d.Actions[0].Reason != "el emisor volvió" {
 		t.Fatalf("acciones inesperadas: %+v", d.Actions)

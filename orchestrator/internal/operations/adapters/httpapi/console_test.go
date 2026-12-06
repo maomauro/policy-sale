@@ -171,7 +171,10 @@ func TestDetalle_DevuelveLaLineaDeTiempoYSoloDatosEnmascarados(t *testing.T) {
 		OrderSummary: application.OrderSummary{ID: "o1", Status: "ISSUED", CreatedAt: at, UpdatedAt: at},
 		PlateMasked:  "***123", VehicleYear: 2020, VehicleType: "CAR", CityCode: "11001", PolicyNumber: &policy,
 		CorrelationID: "corr-1", Version: 6,
-		Events:  []application.Event{{Type: "STATE_CHANGE", FromStatus: &from, ToStatus: &to, CorrelationID: "corr-1", CreatedAt: at}},
+		Events: []application.Event{
+			{Type: "STATE_CHANGE", FromStatus: &from, ToStatus: &to, ThirdPartyResponse: json.RawMessage(`{"quoteId":"q-1","premium":"1200000.00"}`), CorrelationID: "corr-1", CreatedAt: at},
+			{Type: "STATE_CHANGE", FromStatus: &to, ToStatus: &from, CorrelationID: "corr-1", CreatedAt: at},
+		},
 		Actions: []application.ActionEntry{{Action: "retry-issue", Reason: "ok", Operator: "ana", CreatedAt: at}},
 	}}
 	rec := do(newConsoleMux(f), "GET", "/orders/o1", "", auth)
@@ -183,8 +186,17 @@ func TestDetalle_DevuelveLaLineaDeTiempoYSoloDatosEnmascarados(t *testing.T) {
 	if out["plateMasked"] != "***123" || out["policyNumber"] != "POL-1" || out["version"] != float64(6) {
 		t.Fatalf("detalle inesperado: %v", out)
 	}
-	if len(out["events"].([]any)) != 1 || len(out["actions"].([]any)) != 1 {
+	events := out["events"].([]any)
+	if len(events) != 2 || len(out["actions"].([]any)) != 1 {
 		t.Fatalf("faltan eventos o acciones: %v", out)
+	}
+	// La respuesta del tercero sale tal como se guardó; un evento sin respuesta lleva null.
+	withResponse, without := events[0].(map[string]any), events[1].(map[string]any)
+	if got, _ := withResponse["thirdPartyResponse"].(map[string]any); got["quoteId"] != "q-1" || got["premium"] != "1200000.00" {
+		t.Fatalf("thirdPartyResponse inesperada: %v", withResponse["thirdPartyResponse"])
+	}
+	if v, present := without["thirdPartyResponse"]; !present || v != nil {
+		t.Fatalf("un evento sin respuesta debe llevar thirdPartyResponse en null: %v", without)
 	}
 	for _, forbidden := range []string{"plate\"", "document", "Hash", "Encrypted"} {
 		if strings.Contains(rec.Body.String(), forbidden) {

@@ -155,11 +155,12 @@ func (h *ConsoleHandler) parseFilter(r *http.Request) (application.ListFilter, s
 }
 
 type eventJSON struct {
-	Type          string    `json:"type"`
-	FromStatus    *string   `json:"fromStatus"`
-	ToStatus      *string   `json:"toStatus"`
-	CorrelationID string    `json:"correlationId"`
-	CreatedAt     time.Time `json:"createdAt"`
+	Type               string          `json:"type"`
+	FromStatus         *string         `json:"fromStatus"`
+	ToStatus           *string         `json:"toStatus"`
+	ThirdPartyResponse json.RawMessage `json:"thirdPartyResponse"`
+	CorrelationID      string          `json:"correlationId"`
+	CreatedAt          time.Time       `json:"createdAt"`
 }
 
 type actionJSON struct {
