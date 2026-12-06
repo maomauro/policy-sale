@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Emission/Emission.csproj" />
+  <Project Path="tests/Emission.Tests/Emission.Tests.csproj" />
+</Solution>
