@@ -31,6 +31,22 @@ func paymentPendingOrder(t *testing.T, repo *Repository, key, paymentID string) 
 		Payment: &application.PaymentRecord{ProviderPaymentID: paymentID, Amount: "1200000.00", Currency: "COP"}})
 }
 
+// applyPending aplica los avisos pendientes y devuelve solo la orden.
+func applyPending(ctx context.Context, repo *Repository, id string) (domain.Order, error) {
+	res, err := repo.ApplyPendingPaymentEvents(ctx, id, "corr-wh")
+	return res.Order, err
+}
+
+func paymentStatus(t *testing.T, pool *pgxpool.Pool, providerPaymentID string) string {
+	t.Helper()
+	var status string
+	if err := pool.QueryRow(context.Background(),
+		`SELECT status FROM payments WHERE provider_payment_id = $1`, providerPaymentID).Scan(&status); err != nil {
+		t.Fatal(err)
+	}
+	return status
+}
+
 func event(orderID, eventID, paymentID, status string) paymentsapp.Event {
 	return paymentsapp.Event{EventID: eventID, PaymentID: paymentID, OrderID: orderID, Status: status, OccurredAt: time.Now()}
 }
@@ -240,13 +256,13 @@ func TestRC03_UnAvisoAdelantadoQuedaPendienteYSeAplicaAlLlegarAPaymentPending(t 
 	}
 
 	// Mientras la orden siga en QUOTED, aplicar los pendientes no hace nada.
-	if got, err := repo.ApplyPendingPaymentEvents(ctx, quoted.ID, "corr-wh"); err != nil || got.Status != domain.StatusQuoted {
+	if got, err := applyPending(ctx, repo, quoted.ID); err != nil || got.Status != domain.StatusQuoted {
 		t.Fatalf("orden = %+v, err = %v", got, err)
 	}
 
 	pending := advance(t, repo, quoted, application.Change{To: domain.StatusPaymentPending,
 		Payment: &application.PaymentRecord{ProviderPaymentID: "pay-1", Amount: "1200000.00", Currency: "COP"}})
-	got, err := repo.ApplyPendingPaymentEvents(ctx, pending.ID, "corr-wh")
+	got, err := applyPending(ctx, repo, pending.ID)
 	if err != nil || got.Status != domain.StatusPaid {
 		t.Fatalf("orden = %+v, err = %v", got, err)
 	}
@@ -258,13 +274,13 @@ func TestRC03_UnAvisoAdelantadoQuedaPendienteYSeAplicaAlLlegarAPaymentPending(t 
 	}
 
 	// Aplicarlos otra vez no repite nada.
-	again, err := repo.ApplyPendingPaymentEvents(ctx, pending.ID, "corr-wh")
+	again, err := applyPending(ctx, repo, pending.ID)
 	if err != nil || again.Version != got.Version || outboxCount(t, pool, quoted.ID) != 1 {
 		t.Fatalf("orden = %+v, err = %v, emisiones = %d", again, err, outboxCount(t, pool, quoted.ID))
 	}
 }
 
-func TestRC03_VariosAvisosAdelantadosAplicanSoloElPrimero(t *testing.T) {
+func TestRC03_VariosAvisosAdelantadosSiElPrimeroApruebaElRechazoPosteriorSeIgnora(t *testing.T) {
 	repo, pool, _ := newTestRepo(t)
 	ctx := context.Background()
 	quoted := quotedOrder(t, repo, "k1")
@@ -273,7 +289,7 @@ func TestRC03_VariosAvisosAdelantadosAplicanSoloElPrimero(t *testing.T) {
 
 	pending := advance(t, repo, quoted, application.Change{To: domain.StatusPaymentPending,
 		Payment: &application.PaymentRecord{ProviderPaymentID: "pay-1", Amount: "1200000.00", Currency: "COP"}})
-	got, err := repo.ApplyPendingPaymentEvents(ctx, pending.ID, "corr-wh")
+	got, err := applyPending(ctx, repo, pending.ID)
 	if err != nil || got.Status != domain.StatusPaid {
 		t.Fatalf("orden = %+v, err = %v", got, err)
 	}
@@ -285,7 +301,7 @@ func TestRC03_VariosAvisosAdelantadosAplicanSoloElPrimero(t *testing.T) {
 func TestRC03_ApplyPendingConUnPagoPendienteSinAvisosNoCambiaLaOrden(t *testing.T) {
 	repo, _, _ := newTestRepo(t)
 	order := paymentPendingOrder(t, repo, "k1", "pay-1")
-	got, err := repo.ApplyPendingPaymentEvents(context.Background(), order.ID, "corr-wh")
+	got, err := applyPending(context.Background(), repo, order.ID)
 	if err != nil || got.Status != domain.StatusPaymentPending || got.Version != order.Version {
 		t.Fatalf("orden = %+v, err = %v", got, err)
 	}
@@ -308,5 +324,133 @@ func TestRC17_UnOrderIdInexistenteNoGuardaNadaYNoFalla(t *testing.T) {
 	}
 	if n := count(t, pool, `SELECT count(*) FROM webhook_events`); n != 0 {
 		t.Fatalf("avisos registrados = %d", n)
+	}
+}
+
+func TestRC03_RC14_VariosAvisosAdelantadosUnAprobadoPosteriorAUnRechazoPideDevolucion(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	quoted := quotedOrder(t, repo, "k1")
+	register(t, repo, event(quoted.ID, "evt-1", "pay-1", "REJECTED"))
+	register(t, repo, event(quoted.ID, "evt-2", "pay-1", "APPROVED"))
+
+	pending := advance(t, repo, quoted, application.Change{To: domain.StatusPaymentPending,
+		Payment: &application.PaymentRecord{ProviderPaymentID: "pay-1", Amount: "1200000.00", Currency: "COP"}})
+	got, err := applyPending(context.Background(), repo, pending.ID)
+	// El primero decide la orden (FAILED); como después hubo un cobro, hay que devolverlo.
+	if err != nil || got.Status != domain.StatusRefundRequired {
+		t.Fatalf("orden = %+v, err = %v", got, err)
+	}
+	if outcomeOf(t, pool, "evt-1") != "APPLIED" || outcomeOf(t, pool, "evt-2") != "APPLIED" || outboxCount(t, pool, quoted.ID) != 0 {
+		t.Fatalf("avisos = %s y %s, emisiones = %d", outcomeOf(t, pool, "evt-1"), outcomeOf(t, pool, "evt-2"), outboxCount(t, pool, quoted.ID))
+	}
+	if s := paymentStatus(t, pool, "pay-1"); s != "APPROVED" {
+		t.Fatalf("el pago quedó %s", s)
+	}
+}
+
+func TestRC14_UnPagoAprobadoAdelantadoNoSePierdeSiLaOrdenFalla(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	quoted := quotedOrder(t, repo, "k1")
+	if got := register(t, repo, event(quoted.ID, "evt-1", "pay-1", "APPROVED")); got != paymentsapp.EventPending {
+		t.Fatalf("resultado = %s", got)
+	}
+	// La cotización vence (o la pasarela falla) antes de que la orden llegue a PAYMENT_PENDING.
+	failed := advance(t, repo, quoted, application.Change{To: domain.StatusFailed})
+
+	got, err := applyPending(context.Background(), repo, failed.ID)
+	if err != nil || got.Status != domain.StatusRefundRequired {
+		t.Fatalf("orden = %+v, err = %v", got, err)
+	}
+	if outcomeOf(t, pool, "evt-1") != "APPLIED" || outboxCount(t, pool, quoted.ID) != 0 {
+		t.Fatalf("aviso = %s, emisiones = %d", outcomeOf(t, pool, "evt-1"), outboxCount(t, pool, quoted.ID))
+	}
+}
+
+func TestRC14_UnPagoRechazadoAdelantadoSobreUnaOrdenFailedNoCambiaNada(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	quoted := quotedOrder(t, repo, "k1")
+	register(t, repo, event(quoted.ID, "evt-1", "pay-1", "REJECTED"))
+	failed := advance(t, repo, quoted, application.Change{To: domain.StatusFailed})
+
+	got, err := applyPending(context.Background(), repo, failed.ID)
+	if err != nil || got.Status != domain.StatusFailed || got.Version != failed.Version {
+		t.Fatalf("orden = %+v, err = %v", got, err)
+	}
+	if outcomeOf(t, pool, "evt-1") != "IGNORED" {
+		t.Fatalf("aviso = %s", outcomeOf(t, pool, "evt-1"))
+	}
+}
+
+func TestRC17_ElAvisoQueCambiaLaOrdenTambienCambiaElEstadoDelPago(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	approved := paymentPendingOrder(t, repo, "k1", "pay-1")
+	rejected := paymentPendingOrder(t, repo, "k2", "pay-2")
+	if s := paymentStatus(t, pool, "pay-1"); s != "PENDING" {
+		t.Fatalf("el pago nace %s", s)
+	}
+
+	register(t, repo, event(approved.ID, "evt-1", "pay-1", "APPROVED"))
+	register(t, repo, event(rejected.ID, "evt-2", "pay-2", "REJECTED"))
+	if a, r := paymentStatus(t, pool, "pay-1"), paymentStatus(t, pool, "pay-2"); a != "APPROVED" || r != "REJECTED" {
+		t.Fatalf("pagos = %s y %s", a, r)
+	}
+
+	// Un aviso que se ignora no toca el pago.
+	register(t, repo, event(approved.ID, "evt-3", "pay-1", "REJECTED"))
+	if a := paymentStatus(t, pool, "pay-1"); a != "APPROVED" {
+		t.Fatalf("el pago cambió a %s", a)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM payments WHERE provider_payment_id = 'pay-1' AND updated_at > created_at`); n != 1 {
+		t.Fatal("updated_at debe avanzar al cambiar el estado del pago")
+	}
+}
+
+func TestRC17_ElAvisoAdelantadoAplicadoTambienCambiaElEstadoDelPago(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	quoted := quotedOrder(t, repo, "k1")
+	register(t, repo, event(quoted.ID, "evt-1", "pay-1", "APPROVED"))
+	pending := advance(t, repo, quoted, application.Change{To: domain.StatusPaymentPending,
+		Payment: &application.PaymentRecord{ProviderPaymentID: "pay-1", Amount: "1200000.00", Currency: "COP"}})
+	if _, err := applyPending(context.Background(), repo, pending.ID); err != nil {
+		t.Fatal(err)
+	}
+	if s := paymentStatus(t, pool, "pay-1"); s != "APPROVED" {
+		t.Fatalf("el pago quedó %s", s)
+	}
+}
+
+func TestRC17_UnAvisoConOtroPaymentIdSeRegistraSinCambiarLaOrden(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	order := paymentPendingOrder(t, repo, "k1", "pay-1")
+
+	if got := register(t, repo, event(order.ID, "evt-1", "pay-OTRO", "APPROVED")); got != paymentsapp.EventPaymentMismatch {
+		t.Fatalf("resultado = %s", got)
+	}
+	after, _ := repo.Get(context.Background(), order.ID)
+	if after.Status != domain.StatusPaymentPending || after.Version != order.Version || outboxCount(t, pool, order.ID) != 0 {
+		t.Fatalf("la orden cambió: %+v", after)
+	}
+	if outcomeOf(t, pool, "evt-1") != "IGNORED" || paymentStatus(t, pool, "pay-1") != "PENDING" {
+		t.Fatalf("aviso = %s, pago = %s", outcomeOf(t, pool, "evt-1"), paymentStatus(t, pool, "pay-1"))
+	}
+	// El aviso correcto sí aplica después.
+	if got := register(t, repo, event(order.ID, "evt-2", "pay-1", "APPROVED")); got != paymentsapp.EventApplied {
+		t.Fatalf("resultado = %s", got)
+	}
+}
+
+func TestRC17_UnAvisoAdelantadoDeOtroPagoSeDescartaAlGuardarElPago(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	quoted := quotedOrder(t, repo, "k1")
+	register(t, repo, event(quoted.ID, "evt-1", "pay-OTRO", "APPROVED"))
+	pending := advance(t, repo, quoted, application.Change{To: domain.StatusPaymentPending,
+		Payment: &application.PaymentRecord{ProviderPaymentID: "pay-1", Amount: "1200000.00", Currency: "COP"}})
+
+	res, err := repo.ApplyPendingPaymentEvents(context.Background(), pending.ID, "corr-wh")
+	if err != nil || res.Order.Status != domain.StatusPaymentPending || len(res.Mismatched) != 1 || res.Mismatched[0] != "evt-1" {
+		t.Fatalf("resultado = %+v, err = %v", res, err)
+	}
+	if outcomeOf(t, pool, "evt-1") != "IGNORED" || outboxCount(t, pool, quoted.ID) != 0 {
+		t.Fatalf("aviso = %s, emisiones = %d", outcomeOf(t, pool, "evt-1"), outboxCount(t, pool, quoted.ID))
 	}
 }

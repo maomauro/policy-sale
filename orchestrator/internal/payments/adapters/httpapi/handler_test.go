@@ -141,11 +141,12 @@ func TestRC04_SinSecretoAnteriorUnaFirmaVaciaNoPasa(t *testing.T) {
 
 func TestRC02_RC17_TodosLosResultadosSeResponden200(t *testing.T) {
 	for result, want := range map[paymentsapp.EventResult]string{
-		paymentsapp.EventApplied:      "REGISTERED",
-		paymentsapp.EventIgnored:      "REGISTERED",
-		paymentsapp.EventUnknownOrder: "REGISTERED",
-		paymentsapp.EventPending:      "PENDING",
-		paymentsapp.EventDuplicate:    "DUPLICATE",
+		paymentsapp.EventApplied:         "REGISTERED",
+		paymentsapp.EventIgnored:         "REGISTERED",
+		paymentsapp.EventUnknownOrder:    "REGISTERED",
+		paymentsapp.EventPaymentMismatch: "REGISTERED",
+		paymentsapp.EventPending:         "PENDING",
+		paymentsapp.EventDuplicate:       "DUPLICATE",
 	} {
 		p := &fakeProcessor{result: result}
 		rec := send(t, newHandler(p), validBody, sign("actual", validBody))

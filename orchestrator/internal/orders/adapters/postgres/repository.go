@@ -165,6 +165,8 @@ func (r *Repository) Transition(ctx context.Context, current domain.Order, chang
 }
 
 // transitionTx valida y aplica el cambio dentro de la transacción tx, sin confirmarla.
+// Si la orden ya tiene un mensaje de outbox activo del mismo tipo, el nuevo se ignora
+// (modelo de datos, decidido el 6 dic 2026): un encolado repetido no debe hacer fallar el cambio.
 func (r *Repository) transitionTx(ctx context.Context, tx pgx.Tx, current domain.Order, change application.Change) (domain.Order, error) {
 	if strings.TrimSpace(change.CorrelationID) == "" {
 		return domain.Order{}, fmt.Errorf("%w: falta el correlationId", application.ErrInvalidChange)
@@ -236,7 +238,8 @@ func (r *Repository) transitionTx(ctx context.Context, tx pgx.Tx, current domain
 	}
 	if change.Outbox != nil {
 		if _, err := tx.Exec(ctx,
-			`INSERT INTO outbox_messages (order_id, type, payload) VALUES ($1, $2, $3)`,
+			`INSERT INTO outbox_messages (order_id, type, payload) VALUES ($1, $2, $3)
+			 ON CONFLICT (order_id, type) WHERE status IN ('PENDING', 'IN_FLIGHT') DO NOTHING`,
 			current.ID, change.Outbox.Type, json.RawMessage(change.Outbox.Payload)); err != nil {
 			return domain.Order{}, fmt.Errorf("orders: encolar el mensaje de outbox: %w", err)
 		}

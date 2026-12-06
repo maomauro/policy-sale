@@ -62,6 +62,9 @@ const (
 	EventPending EventResult = "PENDING"
 	// EventIgnored: se registró sin cambiar la orden (ya no la necesitaba).
 	EventIgnored EventResult = "IGNORED"
+	// EventPaymentMismatch: el paymentId no es el del pago guardado de la orden; se
+	// registró como ignorado y no cambió nada.
+	EventPaymentMismatch EventResult = "PAYMENT_MISMATCH"
 	// EventDuplicate: el mismo eventId ya se había procesado.
 	EventDuplicate EventResult = "DUPLICATE"
 	// EventUnknownOrder: no existe la orden; no hay dónde guardarlo y queda en el log.

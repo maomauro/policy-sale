@@ -20,10 +20,13 @@ func (s *Service) ProcessPaymentEvent(ctx context.Context, ev paymentsapp.Event,
 		"eventId", ev.EventID, "paymentId", ev.PaymentID, "orderId", ev.OrderID,
 		"status", ev.Status, "result", string(result), "correlationId", correlationID,
 	}
-	if result == paymentsapp.EventUnknownOrder {
+	switch result {
+	case paymentsapp.EventUnknownOrder:
 		// No hay orden donde guardarlo: queda en el log para revisión (Contratos de API, sección 3).
 		s.log.Warn("aviso de pago para una orden inexistente", attrs...)
-	} else {
+	case paymentsapp.EventPaymentMismatch:
+		s.log.Warn("aviso de pago descartado: su paymentId no es el del pago guardado", attrs...)
+	default:
 		s.log.Info("aviso de pago procesado", attrs...)
 	}
 	return result, nil
