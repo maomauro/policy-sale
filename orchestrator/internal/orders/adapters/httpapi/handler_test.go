@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -128,20 +129,54 @@ func TestRC15_SinIdempotencyKeyDa400(t *testing.T) {
 	}
 }
 
+// Mismos casos que ElDocumentoYLaCiudadSiguenLaMismaReglaQueElOrquestador del servicio de emisión (C#).
+// Si cambia una regla, se cambian las dos tablas: así uno no acepta (y cobra) lo que el otro rechaza.
+func TestValidacionDocumentoYCiudadCoincideConElServicioDeEmision(t *testing.T) {
+	cases := []struct {
+		document, cityCode string
+		valid              bool
+	}{
+		{"1020304050", "11001", true},
+		{"AB12", "BOG", true},
+		{"12345678901234567890", "1100100000", true},
+		{"ÑÑ", "11001", false},
+		{"ÑÑÑÑ", "11001", false},
+		{"12/34*56", "11001", false},
+		{"123", "11001", false},
+		{"123456789012345678901", "11001", false},
+		{"1020304050", "BOGOTÁ", false},
+		{"1020304050", "11001000001", false},
+	}
+	for _, tc := range cases {
+		body := fmt.Sprintf(`{"plate":"ABC123","document":%q,"vehicleYear":2020,"vehicleType":"CAR","cityCode":%q}`, tc.document, tc.cityCode)
+		rec := post(newHandler(&fakeCreator{}), body, nil)
+		want := http.StatusBadRequest
+		if tc.valid {
+			want = http.StatusAccepted
+		}
+		if rec.Code != want {
+			t.Errorf("document=%q cityCode=%q: esperaba %d, dio %d", tc.document, tc.cityCode, want, rec.Code)
+		}
+	}
+}
+
 func TestRC10_CuerpoInvalidoDa400SinEcoDeLosDatos(t *testing.T) {
 	for name, body := range map[string]string{
-		"vacío":              ``,
-		"no es JSON":         `{{`,
-		"campo desconocido":  `{"plate":"ABC123","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001","x":1}`,
-		"tipo equivocado":    `{"plate":"ABC123","document":"1020304050","vehicleYear":"2020","vehicleType":"CAR","cityCode":"11001"}`,
-		"placa con símbolos": `{"plate":"<b>12","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`,
-		"placa con tilde":    `{"plate":"ÑAB123","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`,
-		"sin placa":          `{"plate":" - ","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`,
-		"documento corto":    `{"plate":"ABC123","document":"12","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`,
-		"año fuera de rango": `{"plate":"ABC123","document":"1020304050","vehicleYear":1900,"vehicleType":"CAR","cityCode":"11001"}`,
-		"año futuro":         `{"plate":"ABC123","document":"1020304050","vehicleYear":2030,"vehicleType":"CAR","cityCode":"11001"}`,
-		"tipo desconocido":   `{"plate":"ABC123","document":"1020304050","vehicleYear":2020,"vehicleType":"BOAT","cityCode":"11001"}`,
-		"sin ciudad":         `{"plate":"ABC123","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":""}`,
+		"vacío":                  ``,
+		"no es JSON":             `{{`,
+		"campo desconocido":      `{"plate":"ABC123","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001","x":1}`,
+		"tipo equivocado":        `{"plate":"ABC123","document":"1020304050","vehicleYear":"2020","vehicleType":"CAR","cityCode":"11001"}`,
+		"placa con símbolos":     `{"plate":"<b>12","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`,
+		"placa con tilde":        `{"plate":"ÑAB123","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`,
+		"sin placa":              `{"plate":" - ","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`,
+		"documento con tilde":    `{"plate":"ABC123","document":"ÑÑ","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`,
+		"documento con símbolos": `{"plate":"ABC123","document":"12/34*56","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`,
+		"ciudad con tilde":       `{"plate":"ABC123","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":"BOGOTÁ"}`,
+		"documento corto":        `{"plate":"ABC123","document":"12","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`,
+		"año fuera de rango":     `{"plate":"ABC123","document":"1020304050","vehicleYear":1900,"vehicleType":"CAR","cityCode":"11001"}`,
+		"año futuro":             `{"plate":"ABC123","document":"1020304050","vehicleYear":2030,"vehicleType":"CAR","cityCode":"11001"}`,
+		"tipo desconocido":       `{"plate":"ABC123","document":"1020304050","vehicleYear":2020,"vehicleType":"BOAT","cityCode":"11001"}`,
+		"sin ciudad":             `{"plate":"ABC123","document":"1020304050","vehicleYear":2020,"vehicleType":"CAR","cityCode":""}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := &fakeCreator{}

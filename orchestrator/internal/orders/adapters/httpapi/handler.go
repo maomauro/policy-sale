@@ -125,19 +125,31 @@ func (h *Handler) validate(b createRequest, plate, document string) string {
 	switch {
 	case plate == "" || len(plate) > 10 || !isAlphanumeric(plate):
 		return "plate es obligatoria, de hasta 10 letras o dígitos"
-	case len(document) < 4 || len(document) > 20:
-		return "document es obligatorio y tiene entre 4 y 20 caracteres"
+	case len(document) < 4 || len(document) > 20 || !isAlphanumeric(document):
+		return "document es obligatorio, de 4 a 20 letras o dígitos"
 	case b.VehicleYear < minVehicleYear || b.VehicleYear > h.now().Year()+1:
 		return "vehicleYear está fuera de rango"
 	case b.VehicleType != "CAR" && b.VehicleType != "MOTORCYCLE" && b.VehicleType != "TRUCK":
 		return "vehicleType debe ser CAR, MOTORCYCLE o TRUCK"
-	case b.CityCode == "" || len(b.CityCode) > 10:
-		return "cityCode es obligatorio y tiene hasta 10 caracteres"
+	case b.CityCode == "" || len(b.CityCode) > 10 || !isASCIIAlphanumeric(b.CityCode):
+		return "cityCode es obligatorio, de hasta 10 letras o dígitos"
 	}
 	return ""
 }
 
+// isASCIIAlphanumeric indica si s solo tiene letras ASCII (A-Z o a-z) y dígitos.
+// Con solo ASCII, len() cuenta lo mismo que los caracteres del servicio de emisión.
+func isASCIIAlphanumeric(s string) bool {
+	for _, r := range s {
+		if (r < 'A' || r > 'Z') && (r < 'a' || r > 'z') && (r < '0' || r > '9') {
+			return false
+		}
+	}
+	return true
+}
+
 // isAlphanumeric indica si s solo tiene letras A-Z (mayúsculas, ya normalizadas) y dígitos.
+// Al ser solo ASCII, len() cuenta lo mismo que los caracteres del servicio de emisión.
 func isAlphanumeric(s string) bool {
 	for _, r := range s {
 		if (r < 'A' || r > 'Z') && (r < '0' || r > '9') {

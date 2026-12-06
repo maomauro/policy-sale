@@ -21,6 +21,9 @@ public static partial class RequestValidator
     [GeneratedRegex("^[A-Z0-9]+$", RegexOptions.CultureInvariant)]
     private static partial Regex AlphanumericPattern();
 
+    [GeneratedRegex("^[A-Za-z0-9]+$", RegexOptions.CultureInvariant)]
+    private static partial Regex CityCodePattern();
+
     [GeneratedRegex("^[A-Z]{3}$", RegexOptions.CultureInvariant)]
     private static partial Regex CurrencyPattern();
 
@@ -43,9 +46,9 @@ public static partial class RequestValidator
             return "plate es obligatoria, de hasta 10 letras o dígitos";
         }
 
-        if (document.Length < 4 || document.Length > 20)
+        if (document.Length < 4 || document.Length > 20 || !AlphanumericPattern().IsMatch(document))
         {
-            return "document es obligatorio y tiene entre 4 y 20 caracteres";
+            return "document es obligatorio, de 4 a 20 letras o dígitos";
         }
 
         if (request.VehicleYear < MinVehicleYear || request.VehicleYear > currentYear + 1)
@@ -58,9 +61,9 @@ public static partial class RequestValidator
             return "vehicleType debe ser CAR, MOTORCYCLE o TRUCK";
         }
 
-        if (request.CityCode.Length == 0 || request.CityCode.Length > 10)
+        if (request.CityCode.Length == 0 || request.CityCode.Length > 10 || !CityCodePattern().IsMatch(request.CityCode))
         {
-            return "cityCode es obligatorio y tiene hasta 10 caracteres";
+            return "cityCode es obligatorio, de hasta 10 letras o dígitos";
         }
 
         if (!PremiumPattern().IsMatch(request.Premium)
