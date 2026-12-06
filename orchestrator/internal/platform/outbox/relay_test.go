@@ -35,14 +35,14 @@ func (s *fakeStore) Claim(_ context.Context, _ time.Time, lease time.Duration, l
 	return out, nil
 }
 
-func (s *fakeStore) Retry(_ context.Context, id string, at time.Time) error {
+func (s *fakeStore) Retry(_ context.Context, id string, _ int, at time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.retried = append(s.retried, requeue{id, at})
 	return nil
 }
 
-func (s *fakeStore) Defer(_ context.Context, id string, at time.Time) error {
+func (s *fakeStore) Defer(_ context.Context, id string, _ int, at time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.deferred = append(s.deferred, requeue{id, at})

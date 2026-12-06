@@ -4,6 +4,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -12,6 +13,9 @@ var (
 	ErrRejected = errors.New("quoting: el cotizador rechazó la solicitud")
 	// ErrUnavailable: el cotizador falló o respondió algo inválido. Se puede reintentar.
 	ErrUnavailable = errors.New("quoting: el cotizador no está disponible")
+	// ErrCircuitOpen: el circuit breaker del cotizador está abierto y no se hizo la llamada.
+	// También es un ErrUnavailable, pero reintentar en el momento no sirve.
+	ErrCircuitOpen = fmt.Errorf("quoting: circuit breaker del cotizador abierto: %w", ErrUnavailable)
 )
 
 // Request es lo que se le pide al cotizador. No lleva placa ni documento.

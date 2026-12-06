@@ -254,3 +254,57 @@ func TestRC10_ElServicioNoEscribeLaPlacaNiElDocumentoEnSusLogs(t *testing.T) {
 		t.Fatal("se esperaba algún log")
 	}
 }
+
+type funcIssuer func(ctx context.Context, req Request) Result
+
+func (f funcIssuer) Issue(ctx context.Context, req Request) Result { return f(ctx, req) }
+
+func TestRC07_UnDatoQueNoSeDescifraVaDirectoALaDLQ(t *testing.T) {
+	orders := &fakeOrders{prepared: Prepared{Action: ActionUnprocessable, Reason: "no se pudo descifrar la placa o el documento de la orden"}}
+	issuer := &fakeIssuer{results: []Result{{Outcome: OutcomeIssued}}}
+	res := newService(orders, issuer).Handle(context.Background(), msg(1))
+
+	if res.Kind != outbox.Settled || len(orders.burials) != 1 || len(issuer.calls) != 0 {
+		t.Fatalf("res=%+v entierros=%d llamadas=%d", res, len(orders.burials), len(issuer.calls))
+	}
+	if orders.burials[0].Attempts != 1 || !strings.Contains(orders.burials[0].Reason, "descifrar") {
+		t.Fatalf("%+v", orders.burials[0])
+	}
+}
+
+func TestRC12_ElEntierroLlevaElNumeroDeIntentoDelReclamo(t *testing.T) {
+	orders := toIssue()
+	issuer := &fakeIssuer{results: []Result{{Outcome: OutcomeBusinessError, Code: "SolicitudInválida"}}}
+	newService(orders, issuer).Handle(context.Background(), msg(3))
+	if len(orders.burials) != 1 || orders.burials[0].Attempts != 3 {
+		t.Fatalf("%+v", orders.burials)
+	}
+}
+
+func TestRC07_UnApagadoEnMitadDeLaLlamadaNoGastaElIntento(t *testing.T) {
+	orders := toIssue()
+	ctx, cancel := context.WithCancel(context.Background())
+	issuer := funcIssuer(func(context.Context, Request) Result {
+		cancel() // el orquestador se apaga mientras espera al emisor
+		return Result{Outcome: OutcomeUnknown, Cause: "context canceled"}
+	})
+	res := newService(orders, issuer).Handle(ctx, msg(2))
+
+	if res.Kind != outbox.Defer || len(orders.burials) != 0 || len(orders.completions) != 0 {
+		t.Fatalf("res=%+v", res)
+	}
+}
+
+func TestRC07_UnApagadoNoImpideGuardarUnaEmisionYaLograda(t *testing.T) {
+	orders := toIssue()
+	ctx, cancel := context.WithCancel(context.Background())
+	issuer := funcIssuer(func(context.Context, Request) Result {
+		cancel() // el emisor ya respondió cuando llegó el apagado
+		return Result{Outcome: OutcomeIssued, PolicyNumber: "POL-9"}
+	})
+	res := newService(orders, issuer).Handle(ctx, msg(1))
+
+	if res.Kind != outbox.Settled || len(orders.completions) != 1 || orders.completions[0].PolicyNumber != "POL-9" {
+		t.Fatalf("res=%+v completions=%+v", res, orders.completions)
+	}
+}

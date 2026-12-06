@@ -29,7 +29,7 @@ func server(t *testing.T, status int, body string) (*Client, *map[string]any) {
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(srv.Close)
-	return New(srv.URL, srv.Client()), &sent
+	return New(srv.URL, srv.Client(), 0), &sent
 }
 
 func TestCreatePayment_CaminoFeliz(t *testing.T) {
@@ -77,7 +77,7 @@ func TestCreatePayment_ConexionCortadaEsResultadoDesconocido(t *testing.T) {
 		_ = conn.Close()
 	}))
 	defer srv.Close()
-	_, err := New(srv.URL, srv.Client()).CreatePayment(context.Background(), request())
+	_, err := New(srv.URL, srv.Client(), 0).CreatePayment(context.Background(), request())
 	if !errors.Is(err, application.ErrUnknownOutcome) {
 		t.Fatalf("err = %v", err)
 	}
@@ -91,8 +91,32 @@ func TestCreatePayment_ElTopeDeTiempoSeReportaComoContexto(t *testing.T) {
 	defer srv.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
-	_, err := New(srv.URL, srv.Client()).CreatePayment(ctx, request())
+	_, err := New(srv.URL, srv.Client(), 0).CreatePayment(ctx, request())
 	if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, application.ErrUnknownOutcome) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRC20_UnaPasarelaLentaEsResultadoDesconocidoYNoUnTopeDeLaSolicitud(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	start := time.Now()
+	_, err := New(srv.URL, srv.Client(), 40*time.Millisecond).CreatePayment(ctx, request())
+	if !errors.Is(err, application.ErrUnknownOutcome) {
+		t.Fatalf("una pasarela lenta debe contar como resultado desconocido (falla del breaker): %v", err)
+	}
+	if ctx.Err() != nil || time.Since(start) > time.Second {
+		t.Fatalf("el plazo de la llamada debe cortar antes que el tope de la solicitud (%v)", time.Since(start))
+	}
+}
+
+func TestRC20_ElPlazoPorLlamadaPorDefectoDeLaPasarelaEsDeCincoSegundos(t *testing.T) {
+	if DefaultTimeout != 5*time.Second || New("http://x", nil, 0).timeout != DefaultTimeout {
+		t.Fatalf("plazo = %v", New("http://x", nil, 0).timeout)
 	}
 }

@@ -351,3 +351,27 @@ func newFlowSharing(t *testing.T, f *flow) *outbox.Relay {
 		Schedule: schedule, Now: f.clock.Now, Log: log, Batch: 3,
 	})
 }
+
+func TestRC07_UnDatoQueNoSeDescifraVaALaDLQSinLlamarAlEmisor(t *testing.T) {
+	f := newFlow(t)
+	order := paidOrder(t, f.repo, "k1")
+	if _, err := f.pool.Exec(context.Background(),
+		`UPDATE orders SET document_encrypted = decode('deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef', 'hex') WHERE id = $1`, order.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	f.tick(t)
+
+	if s := statusOf(t, f.repo, order.ID); s != domain.StatusRefundRequired {
+		t.Fatalf("estado = %s", s)
+	}
+	if messageStatus(t, f.pool, order.ID) != "DEAD" || count(t, f.pool, `SELECT count(*) FROM dead_letters WHERE reason LIKE '%descifrar%'`) != 1 {
+		t.Fatal("el mensaje debe quedar en la DLQ con su motivo")
+	}
+	if calls, _ := f.issuer.counts(); calls != 0 {
+		t.Fatalf("no hay datos que enviar: llamadas = %d", calls)
+	}
+	if n := f.tick(t); n != 0 {
+		t.Fatalf("no queda nada que reintentar: %d", n)
+	}
+}

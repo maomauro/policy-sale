@@ -49,7 +49,8 @@ Comportamiento (ADR-0006, ADR-0011):
 - La pasarela se llama una vez, con el `orderId` como referencia y sin ninguna transacción abierta sobre la orden mientras se espera. Si responde `4xx` o `5xx`, la orden pasa a `FAILED`. Si no se sabe el resultado (conexión cortada o tope agotado), la orden queda en `QUOTED`: crear el pago es idempotente por `orderId` y la reconciliación lo resuelve.
 - Lo que ya se sabe se guarda aunque el cliente corte la conexión: si la pasarela creó el pago, la orden pasa a `PAYMENT_PENDING` igual.
 - Una misma clave que llega mientras la primera solicitud sigue en curso recibe `202` con el estado actual de la orden, sin error.
-- Si un tercero está caído, o su circuit breaker está abierto, la orden pasa de inmediato a `FAILED` (sin esperar reintentos inútiles) y el cliente recibe `202` con `status` `FAILED`, porque la orden ya existe. El circuit breaker se agrega en P-10; hasta entonces solo aplican los reintentos del cotizador.
+- Si un tercero está caído, la orden pasa a `FAILED` tras los intentos descritos arriba y el cliente recibe `202` con `status` `FAILED`, porque la orden ya existe.
+- **Circuit breaker del cotizador y de la pasarela** (decidido el 6 dic 2026, ADR-0005): cada uno tiene el suyo. Mientras está abierto no se llama al tercero y la orden pasa de inmediato a `FAILED` (sin esperar reintentos inútiles; el cotizador no se reintenta). El motivo queda en el evento de la orden como `QUOTER_CIRCUIT_OPEN` o `PSP_CIRCUIT_OPEN`, sin llamadas contadas. Con la pasarela, el breaker abierto significa que no se llamó, así que se sabe que no hay pago y la orden no queda en `QUOTED`. Los rechazos `4xx` y los topes de tiempo de la solicitud no cuentan como fallas del tercero.
 
 ## 3. Orquestador: receptor de webhooks de pago
 `POST /webhooks/payments`. Valida la firma HMAC y el formato, deduplica y siempre responde.

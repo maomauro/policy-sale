@@ -467,3 +467,43 @@ func TestProcessPaymentEvent_UnPaymentIdDistintoSeAtiendeSinError(t *testing.T) 
 		t.Fatalf("resultado=%s err=%v", got, err)
 	}
 }
+
+func TestRC20_ConElBreakerDelCotizadorAbiertoLaOrdenFallaSinLlamarYSinReintentar(t *testing.T) {
+	f := newFixture(time.Second)
+	f.quoter.results = []error{quotingapp.ErrCircuitOpen}
+	order := f.create(t)
+	last := f.repo.changes[len(f.repo.changes)-1]
+	if order.Status != domain.StatusFailed || f.quoter.calls != 1 || f.psp.calls != 0 {
+		t.Fatalf("estado=%s cotizaciones=%d pagos=%d", order.Status, f.quoter.calls, f.psp.calls)
+	}
+	if string(last.ThirdPartyResponse) != `{"attempts":0,"code":"QUOTER_CIRCUIT_OPEN"}` {
+		t.Fatalf("motivo guardado: %s", last.ThirdPartyResponse)
+	}
+}
+
+func TestRC20_ElBreakerDelCotizadorSeAbreEnMitadDeLosReintentos(t *testing.T) {
+	f := newFixture(time.Second)
+	f.quoter.results = []error{quotingapp.ErrUnavailable, quotingapp.ErrCircuitOpen}
+	order := f.create(t)
+	last := f.repo.changes[len(f.repo.changes)-1]
+	if order.Status != domain.StatusFailed || f.quoter.calls != 2 {
+		t.Fatalf("estado=%s cotizaciones=%d", order.Status, f.quoter.calls)
+	}
+	// Solo una llamada llegó de verdad al cotizador.
+	if string(last.ThirdPartyResponse) != `{"attempts":1,"code":"QUOTER_CIRCUIT_OPEN"}` {
+		t.Fatalf("motivo guardado: %s", last.ThirdPartyResponse)
+	}
+}
+
+func TestRC20_ConElBreakerDeLaPasarelaAbiertaLaOrdenFallaYNoQuedaEnQuoted(t *testing.T) {
+	f := newFixture(time.Second)
+	f.psp.err = paymentsapp.ErrCircuitOpen
+	order := f.create(t)
+	last := f.repo.changes[len(f.repo.changes)-1]
+	if order.Status != domain.StatusFailed || f.psp.calls != 1 {
+		t.Fatalf("estado=%s pagos=%d", order.Status, f.psp.calls)
+	}
+	if string(last.ThirdPartyResponse) != `{"attempts":0,"code":"PSP_CIRCUIT_OPEN"}` {
+		t.Fatalf("motivo guardado: %s", last.ThirdPartyResponse)
+	}
+}

@@ -16,9 +16,11 @@ import (
 // Códigos con los que se registra por qué una orden pasó a FAILED.
 const (
 	CodeQuoterUnavailable = "QUOTER_UNAVAILABLE"
+	CodeQuoterCircuitOpen = "QUOTER_CIRCUIT_OPEN"
 	CodeQuoterRejected    = "QUOTER_REJECTED"
 	CodeQuoteExpired      = "QUOTE_EXPIRED"
 	CodePSPUnavailable    = "PSP_UNAVAILABLE"
+	CodePSPCircuitOpen    = "PSP_CIRCUIT_OPEN"
 	CodePSPRejected       = "PSP_REJECTED"
 )
 
@@ -69,7 +71,9 @@ func (s *Service) advance(ctx context.Context, order domain.Order) domain.Order 
 	// 1. Cotizar, con reintentos dentro del tope.
 	var quote quotingapp.Quote
 	attempts, err := s.retry.Do(limited,
-		func(err error) bool { return !errors.Is(err, quotingapp.ErrRejected) },
+		func(err error) bool {
+			return !errors.Is(err, quotingapp.ErrRejected) && !errors.Is(err, quotingapp.ErrCircuitOpen)
+		},
 		func(c context.Context) error {
 			var qerr error
 			quote, qerr = s.quoter.Quote(c, quotingapp.Request{
@@ -83,11 +87,15 @@ func (s *Service) advance(ctx context.Context, order domain.Order) domain.Order 
 			s.log.Warn("tope de tiempo agotado al cotizar", "orderId", order.ID, "attempts", attempts, "correlationId", corr)
 			return order
 		}
-		code := CodeQuoterUnavailable
-		if errors.Is(err, quotingapp.ErrRejected) {
+		code, made := CodeQuoterUnavailable, attempts
+		switch {
+		case errors.Is(err, quotingapp.ErrRejected):
 			code = CodeQuoterRejected
+		case errors.Is(err, quotingapp.ErrCircuitOpen):
+			// El breaker cortó la llamada: no hay nada que esperar ni reintentar.
+			code, made = CodeQuoterCircuitOpen, attempts-1
 		}
-		return s.fail(ctx, order, code, attempts, err)
+		return s.fail(ctx, order, code, made, err)
 	}
 	if !quote.ValidUntil.After(s.now()) {
 		return s.fail(ctx, order, CodeQuoteExpired, attempts, nil)
@@ -119,6 +127,9 @@ func (s *Service) advance(ctx context.Context, order domain.Order) domain.Order 
 			return quoted
 		case errors.Is(err, paymentsapp.ErrRejected):
 			return s.fail(ctx, quoted, CodePSPRejected, 1, err)
+		case errors.Is(err, paymentsapp.ErrCircuitOpen):
+			// No se llamó a la pasarela: se sabe que no hay pago, y no hay por qué esperar.
+			return s.fail(ctx, quoted, CodePSPCircuitOpen, 0, err)
 		default:
 			return s.fail(ctx, quoted, CodePSPUnavailable, 1, err)
 		}
@@ -157,7 +168,8 @@ func (s *Service) applyPending(ctx context.Context, order domain.Order) domain.O
 	return result.Order
 }
 
-// fail pasa la orden a FAILED y deja el motivo en el evento. Si no puede guardarlo,
+// fail pasa la orden a FAILED y deja el motivo en el evento; attempts son las llamadas
+// que de verdad se hicieron al tercero. Si no puede guardarlo,
 // devuelve la orden como estaba: la reconciliación la retoma.
 func (s *Service) fail(ctx context.Context, order domain.Order, code string, attempts int, cause error) domain.Order {
 	response, _ := json.Marshal(map[string]any{"code": code, "attempts": attempts})

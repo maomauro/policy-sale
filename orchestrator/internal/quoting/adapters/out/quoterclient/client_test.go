@@ -33,7 +33,7 @@ func server(t *testing.T, status int, body string) (*Client, *http.Request) {
 			t.Error("la solicitud al cotizador no debe llevar la placa")
 		}
 	})
-	return New(srv.URL+"/", srv.Client()), &got
+	return New(srv.URL+"/", srv.Client(), 0), &got
 }
 
 const okBody = `{"quoteId":"q-1","premium":"1200000.00","currency":"COP","validUntil":"2027-01-05T10:00:00Z"}`
@@ -84,7 +84,7 @@ func TestQuote_ElTopeDeTiempoSeReportaComoContexto(t *testing.T) {
 	defer srv.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 	defer cancel()
-	_, err := New(srv.URL, srv.Client()).Quote(ctx, request())
+	_, err := New(srv.URL, srv.Client(), 0).Quote(ctx, request())
 	if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, application.ErrUnavailable) {
 		t.Fatalf("err = %v", err)
 	}
@@ -94,7 +94,32 @@ func TestQuote_ServidorCaidoEsNoDisponible(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	url := srv.URL
 	srv.Close()
-	if _, err := New(url, http.DefaultClient).Quote(context.Background(), request()); !errors.Is(err, application.ErrUnavailable) {
+	if _, err := New(url, http.DefaultClient, 0).Quote(context.Background(), request()); !errors.Is(err, application.ErrUnavailable) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRC20_UnCotizadorLentoEsNoDisponibleYNoUnTopeDeLaSolicitud(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	// La solicitud tiene tiempo de sobra; el que vence es el plazo de la llamada.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	start := time.Now()
+	_, err := New(srv.URL, srv.Client(), 40*time.Millisecond).Quote(ctx, request())
+	if !errors.Is(err, application.ErrUnavailable) {
+		t.Fatalf("un cotizador lento debe contar como no disponible (reintentable y falla del breaker): %v", err)
+	}
+	if ctx.Err() != nil || time.Since(start) > time.Second {
+		t.Fatalf("el plazo de la llamada debe cortar antes que el tope de la solicitud (%v)", time.Since(start))
+	}
+}
+
+func TestRC20_ElPlazoPorLlamadaPorDefectoDelCotizadorEsDeDosSegundos(t *testing.T) {
+	if DefaultTimeout != 2*time.Second || New("http://x", nil, 0).timeout != DefaultTimeout {
+		t.Fatalf("plazo = %v", New("http://x", nil, 0).timeout)
 	}
 }
