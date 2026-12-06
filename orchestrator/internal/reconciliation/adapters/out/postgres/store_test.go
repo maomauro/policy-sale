@@ -3,13 +3,10 @@ package postgres
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
-	"os"
 	"sync"
 	"testing"
 	"time"
@@ -20,52 +17,9 @@ import (
 	"github.com/maomauro/policy-sale/orchestrator/internal/orders/domain"
 	paymentsapp "github.com/maomauro/policy-sale/orchestrator/internal/payments/application"
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/crypto"
-	"github.com/maomauro/policy-sale/orchestrator/internal/platform/database"
+	"github.com/maomauro/policy-sale/orchestrator/internal/platform/testdb"
 	"github.com/maomauro/policy-sale/orchestrator/internal/reconciliation/application"
-	"github.com/maomauro/policy-sale/orchestrator/migrations"
 )
-
-func newTestPool(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("TEST_DATABASE_URL no definida")
-	}
-	ctx := context.Background()
-
-	suffix := make([]byte, 4)
-	_, _ = rand.Read(suffix)
-	schema := "test_" + hex.EncodeToString(suffix)
-
-	admin, err := pgxpool.New(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = admin.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
-		admin.Close()
-	})
-
-	cfg, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
-
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	if _, err := database.Migrate(ctx, pool, migrations.FS, log); err != nil {
-		t.Fatal(err)
-	}
-	return pool
-}
 
 func orderID(n int) string { return fmt.Sprintf("00000000-0000-0000-0000-%012d", n) }
 
@@ -128,7 +82,7 @@ func ids(cs []application.Candidate) map[string]application.Candidate {
 }
 
 func TestRC13_ReclamaSoloLasOrdenesAtascadasDeLosEstadosPedidos(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	s := New(pool)
 	ctx := context.Background()
 	stuck := seed(t, pool, 1, "PAYMENT_PENDING", 40*time.Minute)
@@ -156,7 +110,7 @@ func TestRC13_ReclamaSoloLasOrdenesAtascadasDeLosEstadosPedidos(t *testing.T) {
 }
 
 func TestRC19_ElIntentoSeAnotaSeLiberaYSoloCuentanLosPosterioresALaEntradaAlEstado(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	s := New(pool)
 	ctx := context.Background()
 	id := seed(t, pool, 1, "PAYMENT_PENDING", 40*time.Minute)
@@ -203,7 +157,7 @@ func TestRC19_ElIntentoSeAnotaSeLiberaYSoloCuentanLosPosterioresALaEntradaAlEsta
 }
 
 func TestRC13_DosInstanciasNuncaReclamanLaMismaOrden(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	ctx := context.Background()
 	const orders = 40
 	for i := 1; i <= orders; i++ {
@@ -241,7 +195,7 @@ func TestRC13_DosInstanciasNuncaReclamanLaMismaOrden(t *testing.T) {
 }
 
 func TestRC13_ElLoteRespetaElLimite(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	for i := 1; i <= 5; i++ {
 		seed(t, pool, i, "ISSUING", time.Hour)
 	}
@@ -252,7 +206,7 @@ func TestRC13_ElLoteRespetaElLimite(t *testing.T) {
 }
 
 func TestEnsureIssueMessage_EncolaSoloSiNoHayUnoActivo(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	s := New(pool)
 	ctx := context.Background()
 	id := seed(t, pool, 1, "ISSUING", time.Hour)
@@ -318,7 +272,7 @@ func statusOf(t *testing.T, pool *pgxpool.Pool, id string) string {
 }
 
 func TestRC13_UnPagoAprobadoQueElWebhookNoTrajoPasaLaOrdenAPaidYEncolaLaEmision(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	ctx := context.Background()
 	id := seed(t, pool, 1, "PAYMENT_PENDING", time.Hour)
 	seedPayment(t, pool, id, "pay-1")
@@ -347,7 +301,7 @@ func TestRC13_UnPagoAprobadoQueElWebhookNoTrajoPasaLaOrdenAPaidYEncolaLaEmision(
 }
 
 func TestRC13_UnPagoRechazadoPasaLaOrdenAFailedSinEmision(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	id := seed(t, pool, 1, "PAYMENT_PENDING", time.Hour)
 	seedPayment(t, pool, id, "pay-1")
 	svc := newService(t, pool, &lookup{payment: paymentsapp.Payment{ProviderPaymentID: "pay-1", Status: "REJECTED"}})
@@ -360,7 +314,7 @@ func TestRC13_UnPagoRechazadoPasaLaOrdenAFailedSinEmision(t *testing.T) {
 }
 
 func TestRC21_TresIntentosSinResolverPasanLaOrdenAFailedYUnPagoAprobadoPosteriorPideDevolucion(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	ctx := context.Background()
 	id := seed(t, pool, 1, "PAYMENT_PENDING", time.Hour)
 	seedPayment(t, pool, id, "pay-1")
@@ -399,7 +353,7 @@ func TestRC21_TresIntentosSinResolverPasanLaOrdenAFailedYUnPagoAprobadoPosterior
 }
 
 func TestRC13_ElBreakerAbiertoNoGastaIntentos(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	id := seed(t, pool, 1, "PAYMENT_PENDING", time.Hour)
 	seedPayment(t, pool, id, "pay-1")
 	svc := newService(t, pool, &lookup{err: paymentsapp.ErrCircuitOpen})
@@ -417,7 +371,7 @@ func TestRC13_ElBreakerAbiertoNoGastaIntentos(t *testing.T) {
 }
 
 func TestRC13_UnaOrdenEnIssuingSinMensajeRecuperaSuEmisionYNuncaPasaAFailed(t *testing.T) {
-	pool := newTestPool(t)
+	pool := testdb.Pool(t)
 	ctx := context.Background()
 	id := seed(t, pool, 1, "ISSUING", time.Hour)
 	svc := newService(t, pool, &lookup{})
