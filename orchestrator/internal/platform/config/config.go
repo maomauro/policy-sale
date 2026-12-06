@@ -14,6 +14,8 @@ const (
 	defaultSimulatorURL   = "http://simulator:8081"
 	defaultIssuingURL     = "http://issuing-service:8082"
 	defaultRequestTimeout = 8 * time.Second
+	defaultSessionTTL     = time.Hour
+	minSessionSecretLen   = 32
 )
 
 // Config reúne la configuración del orquestador.
@@ -42,10 +44,22 @@ type Config struct {
 
 	// RequestTimeout es el tope total de POST /orders para cotizar y crear el pago.
 	RequestTimeout time.Duration
+
+	// ConsoleSessionSecret firma el token de sesión del operador (ADR-0008); ConsoleSessionTTL es
+	// lo que dura cada token.
+	ConsoleSessionSecret string
+	ConsoleSessionTTL    time.Duration
+
+	// SeedOperatorUsername y SeedOperatorPassword, si existen, siembran al arrancar el operador
+	// de la consola. Es solo para uso local: en producción no se siembra ninguno.
+	SeedOperatorUsername string
+	SeedOperatorPassword string
 }
 
 // Load lee las variables de entorno. Son obligatorias DATABASE_URL,
-// FIELD_ENCRYPTION_KEY, SEARCH_HASH_KEY, CHANNEL_API_KEY y WEBHOOK_SECRET_CURRENT. SIMULATOR_URL
+// FIELD_ENCRYPTION_KEY, SEARCH_HASH_KEY, CHANNEL_API_KEY, WEBHOOK_SECRET_CURRENT y
+// CONSOLE_SESSION_SECRET (al menos 32 caracteres). CONSOLE_SESSION_TTL (por defecto 1h) es lo que
+// dura la sesión; SEED_OPERATOR_USERNAME y SEED_OPERATOR_PASSWORD van juntas o ninguna. SIMULATOR_URL
 // (por defecto http://simulator:8081) es la dirección por defecto de QUOTER_URL y PSP_URL;
 // ISSUING_URL (por defecto http://issuing-service:8082) es la del servicio de emisión.
 func Load() (Config, error) {
@@ -57,6 +71,11 @@ func Load() (Config, error) {
 
 		WebhookSecretCurrent:  os.Getenv("WEBHOOK_SECRET_CURRENT"),
 		WebhookSecretPrevious: os.Getenv("WEBHOOK_SECRET_PREVIOUS"),
+
+		ConsoleSessionSecret: os.Getenv("CONSOLE_SESSION_SECRET"),
+		ConsoleSessionTTL:    defaultSessionTTL,
+		SeedOperatorUsername: os.Getenv("SEED_OPERATOR_USERNAME"),
+		SeedOperatorPassword: os.Getenv("SEED_OPERATOR_PASSWORD"),
 	}
 	if cfg.HTTPAddr == "" {
 		cfg.HTTPAddr = ":8080"
@@ -71,7 +90,19 @@ func Load() (Config, error) {
 		return Config{}, errors.New("config: WEBHOOK_SECRET_CURRENT es obligatoria")
 	}
 
+	if len(cfg.ConsoleSessionSecret) < minSessionSecretLen {
+		return Config{}, fmt.Errorf("config: CONSOLE_SESSION_SECRET es obligatoria y tiene al menos %d caracteres (openssl rand -base64 32)", minSessionSecretLen)
+	}
+	if (cfg.SeedOperatorUsername == "") != (cfg.SeedOperatorPassword == "") {
+		return Config{}, errors.New("config: SEED_OPERATOR_USERNAME y SEED_OPERATOR_PASSWORD van juntas o ninguna")
+	}
+
 	var err error
+	if raw := os.Getenv("CONSOLE_SESSION_TTL"); raw != "" {
+		if cfg.ConsoleSessionTTL, err = time.ParseDuration(raw); err != nil || cfg.ConsoleSessionTTL <= 0 {
+			return Config{}, errors.New("config: CONSOLE_SESSION_TTL debe ser una duración positiva, por ejemplo 1h")
+		}
+	}
 	if cfg.FieldEncryptionKey, err = key("FIELD_ENCRYPTION_KEY"); err != nil {
 		return Config{}, err
 	}

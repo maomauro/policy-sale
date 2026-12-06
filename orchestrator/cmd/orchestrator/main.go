@@ -13,6 +13,10 @@ import (
 
 	"github.com/maomauro/policy-sale/orchestrator/internal/issuing/adapters/out/issuingclient"
 	issuingapp "github.com/maomauro/policy-sale/orchestrator/internal/issuing/application"
+	operationsapi "github.com/maomauro/policy-sale/orchestrator/internal/operations/adapters/httpapi"
+	operationspg "github.com/maomauro/policy-sale/orchestrator/internal/operations/adapters/postgres"
+	operationsapp "github.com/maomauro/policy-sale/orchestrator/internal/operations/application"
+	operationsdomain "github.com/maomauro/policy-sale/orchestrator/internal/operations/domain"
 	"github.com/maomauro/policy-sale/orchestrator/internal/orders/adapters/httpapi"
 	orderspg "github.com/maomauro/policy-sale/orchestrator/internal/orders/adapters/postgres"
 	ordersapp "github.com/maomauro/policy-sale/orchestrator/internal/orders/application"
@@ -101,10 +105,24 @@ func run(log *slog.Logger) error {
 		<-relayDone // espera a los mensajes que ya estaban en curso
 	}()
 
+	// Sesión del operador de la consola (ADR-0008). Sin operador sembrado no hay con quién iniciar
+	// sesión; en local lo siembran SEED_OPERATOR_USERNAME y SEED_OPERATOR_PASSWORD.
+	signer, err := operationsdomain.NewTokenSigner(cfg.ConsoleSessionSecret)
+	if err != nil {
+		return err
+	}
+	auth := operationsapp.NewAuthService(operationspg.NewStore(pool), signer, cfg.ConsoleSessionTTL, log)
+	if cfg.SeedOperatorUsername != "" {
+		if err := auth.Seed(ctx, cfg.SeedOperatorUsername, cfg.SeedOperatorPassword); err != nil {
+			return err
+		}
+	}
+
 	mux := http.NewServeMux()
 	mux.Handle("GET /health", observability.HealthHandler(pool))
 	httpapi.New(orders, protector, cfg.ChannelAPIKey, log).Register(mux)
 	paymentsapi.New(orders, cfg.WebhookSecretCurrent, cfg.WebhookSecretPrevious, log).Register(mux)
+	operationsapi.New(auth, log).Register(mux)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,

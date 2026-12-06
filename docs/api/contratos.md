@@ -89,7 +89,17 @@ Cabecera de firma (decidido el 6 dic 2026): `X-Signature`, con el HMAC-SHA256 en
 - Cada acción se guarda en `OPS_ACTIONS` con el operador, la acción y el motivo.
 - `retry-issue` solo aplica desde REFUND_REQUIRED, el único estado que permite volver a ISSUING (diagrama de estados).
 - `mark-reversal` solo aplica desde REFUND_REQUIRED y lleva la orden a REFUNDED.
-- Los endpoints de inicio y cierre de sesión: por definir.
+- Inicio y cierre de sesión: ver 4.1.
+
+### 4.1 Sesión del operador (decidido el 6 dic 2026, ADR-0008)
+- `POST /auth/login`, cuerpo `{"username","password"}` (usuario ≤100 caracteres, contraseña ≤1024). Respuesta `200` con `{"token","expiresAt","operator"}`.
+  - `400 INVALID_REQUEST`: cuerpo inválido o con campos desconocidos.
+  - `401 INVALID_CREDENTIALS`: la misma respuesta para usuario desconocido y contraseña errónea.
+  - `429 TOO_MANY_ATTEMPTS` con `Retry-After`: 5 fallos seguidos bloquean al usuario 60 segundos.
+- `GET /auth/session` (con `Authorization: Bearer <token>`): `200` con `{"operator","expiresAt"}`; `401 INVALID_SESSION` si falta, es inválido o venció.
+- El token es sin estado (firmado con HMAC) y vence a la hora (`CONSOLE_SESSION_TTL`). La consola lo guarda en una cookie `httpOnly`.
+- No hay endpoint de cierre de sesión: la consola borra su cookie. El token no se puede revocar antes de vencer (ADR-0008).
+- Las contraseñas se guardan con PBKDF2-SHA256 (600 000 vueltas) y nunca en claro ni en logs.
 
 ## 5. Orquestador y servicio de emisión
 El orquestador envía el contrato limpio, con `externalRef` igual al `orderId`. El servicio de emisión responde un resultado tipado y consulta al emisor por `externalRef` antes de emitir. La consulta es siempre del servicio de emisión (decidido el 5 dic 2026): el orquestador no consulta al emisor tras un timeout, solo reintenta con la misma `externalRef`.
@@ -185,7 +195,7 @@ Valores por defecto:
 Acceso (decidido el 5 dic 2026): el simulador publica el puerto `8081` solo en la máquina local (`127.0.0.1:8081`), además de estar en la red interna. Así el evaluador llama a `POST /chaos` desde su equipo, y nadie más. El código no filtra por IP: lo garantiza la publicación del puerto en `docker-compose.yml`.
 
 ## 7. Pendiente
-- Rutas definitivas, incluidos el SSE y el inicio y cierre de sesión.
+- Rutas definitivas del SSE.
 - Autenticación entre el orquestador y el servicio de emisión: hoy solo los protege la red interna (sección 5.1).
 - Tiempo de conservación de las claves de idempotencia (ADR-0006).
 - Recalibrar el tope de 8 s y los reintentos del cotizador con las pruebas de caos (P-15).

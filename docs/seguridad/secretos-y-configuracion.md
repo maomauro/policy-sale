@@ -26,11 +26,12 @@ Cómo se manejan los secretos y la configuración de policy-sale, en local y en 
 | `FIELD_ENCRYPTION_KEY` | orquestador | Sí | `.env` | Llave de KMS, no variable | En uso (ADR-0007); 32 bytes en base64 |
 | `SEARCH_HASH_KEY` | orquestador | Sí | `.env` | Secrets Manager | En uso (ADR-0007); 32 bytes en base64, distinta de la llave de cifrado |
 | `CHANNEL_API_KEY` | orquestador | Sí | `.env` | Secrets Manager | En uso: clave de API del canal de venta, cabecera `X-Api-Key` (decidido el 6 dic 2026, [Contratos de API](../api/contratos.md)) |
-| `CONSOLE_SESSION_SECRET` | orquestador | Sí | `.env` | Secrets Manager | Propuesto (ADR-0008); clave con la que el orquestador firma el token de sesión |
-| `SEED_OPERATOR_USERNAME`, `SEED_OPERATOR_PASSWORD` | orquestador | Sí (la contraseña) | `.env`, solo local | No aplica: en AWS no se siembra operador | Propuesto (ADR-0008) |
+| `CONSOLE_SESSION_SECRET` | orquestador | Sí | `.env` | Secrets Manager | En uso (ADR-0008): obligatoria, mínimo 32 caracteres; con ella el orquestador firma el token de sesión |
+| `CONSOLE_SESSION_TTL` | orquestador | No | Opcional; por defecto `1h` | Configuración del servicio | En uso (decidido el 6 dic 2026): duración de la sesión |
+| `SEED_OPERATOR_USERNAME`, `SEED_OPERATOR_PASSWORD` | orquestador | Sí (la contraseña) | `.env`, solo local | No aplica: en AWS no se siembra operador | En uso (ADR-0008): ambas o ninguna; al arrancar se crea o actualiza el operador |
 
 Notas:
-- `FIELD_ENCRYPTION_KEY`, `SEARCH_HASH_KEY` y `CHANNEL_API_KEY` son obligatorias: el orquestador no arranca sin ellas, y compose tampoco (`:?`). Una clave de 32 bytes se genera con `openssl rand -base64 32`.
+- `FIELD_ENCRYPTION_KEY`, `SEARCH_HASH_KEY`, `CHANNEL_API_KEY`, `CONSOLE_SESSION_SECRET`, `SEED_OPERATOR_USERNAME` y `SEED_OPERATOR_PASSWORD` son obligatorias: el orquestador no arranca sin ellas, y compose tampoco (`:?`). Una clave de 32 bytes se genera con `openssl rand -base64 32`.
 - `SEARCH_HASH_KEY` es la clave del HMAC que produce `plate_hash` y `document_hash`. Es distinta de la llave de cifrado. También produce la huella de la solicitud (`request_hash`) con la que se detecta una `Idempotency-Key` repetida con otro cuerpo.
 - El cifrado autentica la columna de destino (`orders.plate_encrypted`, `orders.document_encrypted`): un valor cifrado para una columna no se puede descifrar como si fuera de otra.
 - La credencial del operador se guarda solo como `credential_hash`, nunca en claro (ADR-0008). La contraseña sembrada sirve únicamente para el primer ingreso en local.
@@ -48,6 +49,5 @@ Notas:
 Solo nombres de variables, con valor vacío o un valor no sensible. Los valores reales no se suben. Para generar uno aleatorio en local: `openssl rand -base64 32`.
 
 ## Pendiente
-- Conectar en `docker-compose.yml` las variables propuestas del ADR-0008 (`CONSOLE_SESSION_SECRET` y el operador sembrado) cuando exista código que las lea (P-12).
 - Implementar el procedimiento de recálculo de hashes de `SEARCH_HASH_KEY` antes de la primera rotación.
 - Definir el procedimiento de rotación de `FIELD_ENCRYPTION_KEY` y el de `CHANNEL_API_KEY`.
