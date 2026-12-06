@@ -21,7 +21,7 @@ La lista de columnas resume las columnas clave. Además, las tablas que cambian 
 | `IDEMPOTENCY_KEYS` | Claves de idempotencia | `key` (PK), `request_hash`, `order_id`, `created_at` (*nueva*) |
 | `OPERATORS` | Operadores de la consola | `username` (único), `credential_hash` |
 | `OPS_ACTIONS` | Acciones de los operadores | `order_id`, `operator_id`, `action` (`retry-issue` o `mark-reversal`), `reason` |
-| `DELETION_REQUESTS` | Solicitudes de supresión de datos personales (habeas data, CU-10; solo diseño, no se construye) | `id`, `document_hash`, `received_at`, `due_at`, `status` (RECEIVED, EXECUTED, REJECTED), `executed_at`, `reason` |
+| `DELETION_REQUESTS` | Solicitudes de supresión de datos personales (habeas data, CU-10; solo diseño: la tabla existe en la primera migración, pero no se construye endpoint ni pantalla) | `id`, `document_hash`, `received_at`, `due_at`, `status` (RECEIVED, EXECUTED, REJECTED), `executed_at`, `reason` |
 
 No hay tabla de sesiones: la sesión del operador es un token firmado sin estado (ver [ADR-0008](../adr/0008-autenticacion-de-la-consola.md)).
 
@@ -49,8 +49,10 @@ No hay tabla de sesiones: la sesión del operador es un token firmado sin estado
   - `PAYMENTS.status`: PENDING, APPROVED, REJECTED.
   - `OUTBOX_MESSAGES.status`: PENDING, IN_FLIGHT, DONE, DEAD.
   - `WEBHOOK_EVENTS.outcome`: APPLIED, PENDING, IGNORED.
+  - `WEBHOOK_EVENTS.status`: APPROVED, REJECTED (agregado el 6 dic 2026, según Contratos de API §3).
   - `OPS_ACTIONS.action`: `retry-issue`, `mark-reversal`.
   - `ORDER_EVENTS.type`: STATE_CHANGE, RECONCILIATION_ATTEMPT; se amplía solo si una historia lo necesita.
+- Restricciones adicionales de la primera migración (6 dic 2026): `ORDER_EVENTS.correlation_id` obligatorio; `DEAD_LETTERS.outbox_id` e `IDEMPOTENCY_KEYS.order_id` únicos; una orden `ISSUED` exige `policy_number`; `ORDERS.version` no negativo. Las columnas de placa y documento admiten nulo para poder borrarlas por habeas data sin eliminar la orden.
 - Índices previstos: `ORDERS` por (`status`, `updated_at`), por `plate_hash` y por `document_hash`; `ORDER_EVENTS` por (`order_id`, `type`, `created_at`); `OUTBOX_MESSAGES` por (`status`, `next_attempt_at`) y el único parcial por (`order_id`, `type`) descrito arriba; `WEBHOOK_EVENTS` parcial sobre los `PENDING` por `order_id`; y las restricciones únicas de `provider_payment_id` y `provider_event_id`.
 - Datos de prueba locales: un operador inicial sembrado desde variables de entorno (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)). Otros datos de prueba: por definir.
 
