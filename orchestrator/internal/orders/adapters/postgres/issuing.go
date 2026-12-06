@@ -43,7 +43,21 @@ func (r *Repository) PrepareIssue(ctx context.Context, orderID string) (issuinga
 		return skip("la orden está en %s y no se puede emitir", order.Status), nil
 	}
 	if plateEnc == nil || documentEnc == nil {
-		return skip("la orden ya no tiene la placa o el documento (supresión de datos personales)"), nil
+		// Se borraron los datos personales (supresión) de una orden ya pagada: no se puede
+		// emitir ni reintentar. La orden pasa a ISSUING para que BuryIssue la lleve a
+		// REFUND_REQUIRED y el operador devuelva el pago (ADR-0003, ADR-0005).
+		if order.Status == domain.StatusPaid {
+			if _, err := r.transitionTx(ctx, tx, order, application.Change{To: domain.StatusIssuing, CorrelationID: order.CorrelationID}); err != nil {
+				return issuingapp.Prepared{}, err
+			}
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return issuingapp.Prepared{}, fmt.Errorf("orders: confirmar el paso a ISSUING: %w", err)
+		}
+		return issuingapp.Prepared{
+			Action: issuingapp.ActionUnprocessable,
+			Reason: "la orden ya no tiene la placa o el documento (supresión de datos personales)",
+		}, nil
 	}
 
 	var premium, currency string

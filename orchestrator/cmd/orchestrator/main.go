@@ -63,7 +63,8 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	// Sin Timeout propio: el plazo de cada llamada lo fija el tope de la solicitud.
+	// Sin Timeout propio: cada cliente fija el plazo de su llamada (2 s cotizador, 5 s pasarela,
+	// 10 s emisor) y la solicitud tiene además su tope total.
 	client := &http.Client{}
 	// Reintentos del cotizador dentro de la solicitud: 3 intentos, esperas de
 	// 200 y 400 ms con ±20 % (valores iniciales, sin medir; ver ADR-0005).
@@ -72,8 +73,8 @@ func run(log *slog.Logger) error {
 	// Cada tercero tiene su propio circuit breaker, con los valores del ADR-0005 (se abre
 	// tras 5 fallos seguidos, prueba a los 30 s, se cierra tras 2 éxitos). Con el breaker
 	// abierto, POST /orders no llama al tercero y la orden pasa de inmediato a FAILED.
-	quoter := quotingapp.Guard(quoterclient.New(cfg.QuoterURL, client), resilience.NewBreaker(resilience.BreakerConfig{Name: "quoter", Log: log}))
-	psp := paymentsapp.Guard(pspclient.New(cfg.PSPURL, client), resilience.NewBreaker(resilience.BreakerConfig{Name: "psp", Log: log}))
+	quoter := quotingapp.Guard(quoterclient.New(cfg.QuoterURL, client, quoterclient.DefaultTimeout), resilience.NewBreaker(resilience.BreakerConfig{Name: "quoter", Log: log}))
+	psp := paymentsapp.Guard(pspclient.New(cfg.PSPURL, client, pspclient.DefaultTimeout), resilience.NewBreaker(resilience.BreakerConfig{Name: "psp", Log: log}))
 	orders := ordersapp.NewService(repo, quoter, psp, retry, cfg.RequestTimeout, log)
 
 	// Relay del outbox (ADR-0001): entrega el mensaje ISSUE_POLICY al servicio de emisión

@@ -7,22 +7,31 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/maomauro/policy-sale/orchestrator/internal/payments/application"
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/httpx"
 )
 
+// DefaultTimeout es la espera máxima por llamada a la pasarela (ADR-0005).
+const DefaultTimeout = 5 * time.Second
+
 // Client implementa application.Gateway.
 type Client struct {
 	baseURL string
 	hc      *http.Client
+	timeout time.Duration
 }
 
 var _ application.Gateway = (*Client)(nil)
 
-// New crea el cliente. Los plazos los fija el contexto de cada llamada.
-func New(baseURL string, hc *http.Client) *Client {
-	return &Client{baseURL: strings.TrimRight(baseURL, "/"), hc: hc}
+// New crea el cliente. timeout es la espera máxima por llamada; si no es positivo usa
+// DefaultTimeout. Además rige el tope de la solicitud que trae el contexto.
+func New(baseURL string, hc *http.Client, timeout time.Duration) *Client {
+	if timeout <= 0 {
+		timeout = DefaultTimeout
+	}
+	return &Client{baseURL: strings.TrimRight(baseURL, "/"), hc: hc, timeout: timeout}
 }
 
 type paymentRequest struct {
@@ -39,10 +48,14 @@ type paymentResponse struct {
 
 // CreatePayment implementa application.Gateway.
 func (c *Client) CreatePayment(ctx context.Context, req application.Request) (application.Payment, error) {
-	status, body, err := httpx.PostJSON(ctx, c.hc, c.baseURL+"/psp/payments", req.CorrelationID, paymentRequest{
+	callCtx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	status, body, err := httpx.PostJSON(callCtx, c.hc, c.baseURL+"/psp/payments", req.CorrelationID, paymentRequest{
 		OrderID: req.OrderID, Amount: req.Amount, Currency: req.Currency,
 	})
 	if err != nil {
+		// Si el tope de la solicitud sigue vivo, la pasarela fue lenta: resultado desconocido
+		// (cuenta para el breaker y la orden queda en QUOTED). Si el tope venció, no cuenta.
 		if ctx.Err() != nil {
 			return application.Payment{}, fmt.Errorf("payments: %w", err)
 		}

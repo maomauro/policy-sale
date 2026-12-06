@@ -113,7 +113,7 @@ func TestPrepareIssue_UnaOrdenYaEmitidaNoSeVuelveAEmitir(t *testing.T) {
 }
 
 func TestPrepareIssue_UnaOrdenQueNoSePuedeEmitirSeSaltaConSuMotivo(t *testing.T) {
-	repo, pool, _ := newTestRepo(t)
+	repo, _, _ := newTestRepo(t)
 	ctx := context.Background()
 
 	failed := quotedOrder(t, repo, "k-failed")
@@ -124,17 +124,28 @@ func TestPrepareIssue_UnaOrdenQueNoSePuedeEmitirSeSaltaConSuMotivo(t *testing.T)
 	if err != nil || got.Action != issuingapp.ActionSkip || got.Reason == "" {
 		t.Fatalf("una orden FAILED no se emite: %+v err=%v", got, err)
 	}
+}
 
+func TestRC07_PrepareIssue_UnaOrdenPagadaSinDatosPersonalesPideLaDevolucion(t *testing.T) {
+	repo, pool, _ := newTestRepo(t)
+	ctx := context.Background()
 	erased := paidOrder(t, repo, "k-erased")
+	msgID := claim(t, pool)
 	if _, err := pool.Exec(ctx, `UPDATE orders SET plate_encrypted = NULL, document_encrypted = NULL WHERE id = $1`, erased.ID); err != nil {
 		t.Fatal(err)
 	}
-	got, err = repo.PrepareIssue(ctx, erased.ID)
-	if err != nil || got.Action != issuingapp.ActionSkip || got.Reason == "" {
-		t.Fatalf("sin placa ni documento (habeas data) no se emite: %+v err=%v", got, err)
+	got, err := repo.PrepareIssue(ctx, erased.ID)
+	if err != nil || got.Action != issuingapp.ActionUnprocessable || got.Reason == "" {
+		t.Fatalf("sin placa ni documento (habeas data) no se puede emitir ni reintentar: %+v err=%v", got, err)
 	}
-	if s := statusOf(t, repo, erased.ID); s != domain.StatusPaid {
-		t.Fatalf("una orden que se salta no cambia de estado: %s", s)
+	if s := statusOf(t, repo, erased.ID); s != domain.StatusIssuing {
+		t.Fatalf("la orden pasa a ISSUING para poder pedir la devolución: %s", s)
+	}
+	if err := repo.BuryIssue(ctx, issuingapp.Burial{MessageID: msgID, Attempts: 1, OrderID: erased.ID, Reason: got.Reason}); err != nil {
+		t.Fatal(err)
+	}
+	if s := statusOf(t, repo, erased.ID); s != domain.StatusRefundRequired || messageStatus(t, pool, erased.ID) != "DEAD" {
+		t.Fatalf("orden=%s mensaje=%s", s, messageStatus(t, pool, erased.ID))
 	}
 }
 

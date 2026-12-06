@@ -17,17 +17,26 @@ import (
 
 var decimal = regexp.MustCompile(`^[0-9]{1,12}(\.[0-9]{1,2})?$`)
 
+// DefaultTimeout es la espera máxima por llamada al cotizador (ADR-0005). Con 3 intentos
+// y sus esperas cabe dentro del tope de 8 s de la solicitud.
+const DefaultTimeout = 2 * time.Second
+
 // Client implementa application.Quoter.
 type Client struct {
 	baseURL string
 	hc      *http.Client
+	timeout time.Duration
 }
 
 var _ application.Quoter = (*Client)(nil)
 
-// New crea el cliente. Los plazos los fija el contexto de cada llamada.
-func New(baseURL string, hc *http.Client) *Client {
-	return &Client{baseURL: strings.TrimRight(baseURL, "/"), hc: hc}
+// New crea el cliente. timeout es la espera máxima por llamada; si no es positivo usa
+// DefaultTimeout. Además rige el tope de la solicitud que trae el contexto.
+func New(baseURL string, hc *http.Client, timeout time.Duration) *Client {
+	if timeout <= 0 {
+		timeout = DefaultTimeout
+	}
+	return &Client{baseURL: strings.TrimRight(baseURL, "/"), hc: hc, timeout: timeout}
 }
 
 type quoteRequest struct {
@@ -46,10 +55,14 @@ type quoteResponse struct {
 
 // Quote implementa application.Quoter.
 func (c *Client) Quote(ctx context.Context, req application.Request) (application.Quote, error) {
-	status, body, err := httpx.PostJSON(ctx, c.hc, c.baseURL+"/quoter/quotes", req.CorrelationID, quoteRequest{
+	callCtx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	status, body, err := httpx.PostJSON(callCtx, c.hc, c.baseURL+"/quoter/quotes", req.CorrelationID, quoteRequest{
 		OrderID: req.OrderID, VehicleYear: req.VehicleYear, VehicleType: req.VehicleType, CityCode: req.CityCode,
 	})
 	if err != nil {
+		// Si el tope de la solicitud sigue vivo, el cotizador fue lento: es una falla suya
+		// (cuenta para el breaker y se reintenta). Si el tope venció, no dice nada de él.
 		if ctx.Err() != nil {
 			return application.Quote{}, fmt.Errorf("quoting: %w", err)
 		}
