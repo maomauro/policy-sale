@@ -3,20 +3,47 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"time"
+
+	"github.com/maomauro/policy-sale/orchestrator/internal/platform/crypto"
 )
 
-// Config reúne la configuración mínima para arrancar.
+const (
+	defaultSimulatorURL   = "http://simulator:8081"
+	defaultRequestTimeout = 8 * time.Second
+)
+
+// Config reúne la configuración del orquestador.
 type Config struct {
 	DatabaseURL string
 	HTTPAddr    string
+
+	// Claves de protección de placa y documento (ADR-0007), de 32 bytes cada una.
+	FieldEncryptionKey []byte
+	SearchHashKey      []byte
+
+	// ChannelAPIKey es la clave que debe presentar el canal de venta en POST /orders.
+	ChannelAPIKey string
+
+	// QuoterURL y PSPURL son las direcciones base del cotizador y de la pasarela.
+	QuoterURL string
+	PSPURL    string
+
+	// RequestTimeout es el tope total de POST /orders para cotizar y crear el pago.
+	RequestTimeout time.Duration
 }
 
-// Load lee las variables de entorno. DATABASE_URL es obligatoria.
+// Load lee las variables de entorno. Son obligatorias DATABASE_URL,
+// FIELD_ENCRYPTION_KEY, SEARCH_HASH_KEY y CHANNEL_API_KEY. SIMULATOR_URL
+// (por defecto http://simulator:8081) es la dirección por defecto de QUOTER_URL y PSP_URL.
 func Load() (Config, error) {
 	cfg := Config{
-		DatabaseURL: os.Getenv("DATABASE_URL"),
-		HTTPAddr:    os.Getenv("HTTP_ADDR"),
+		DatabaseURL:    os.Getenv("DATABASE_URL"),
+		HTTPAddr:       os.Getenv("HTTP_ADDR"),
+		ChannelAPIKey:  os.Getenv("CHANNEL_API_KEY"),
+		RequestTimeout: defaultRequestTimeout,
 	}
 	if cfg.HTTPAddr == "" {
 		cfg.HTTPAddr = ":8080"
@@ -24,5 +51,45 @@ func Load() (Config, error) {
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("config: DATABASE_URL es obligatoria")
 	}
+	if cfg.ChannelAPIKey == "" {
+		return Config{}, errors.New("config: CHANNEL_API_KEY es obligatoria")
+	}
+
+	var err error
+	if cfg.FieldEncryptionKey, err = key("FIELD_ENCRYPTION_KEY"); err != nil {
+		return Config{}, err
+	}
+	if cfg.SearchHashKey, err = key("SEARCH_HASH_KEY"); err != nil {
+		return Config{}, err
+	}
+
+	simulator := envOr("SIMULATOR_URL", defaultSimulatorURL)
+	cfg.QuoterURL = envOr("QUOTER_URL", simulator)
+	cfg.PSPURL = envOr("PSP_URL", simulator)
+
+	if raw := os.Getenv("REQUEST_TIMEOUT"); raw != "" {
+		if cfg.RequestTimeout, err = time.ParseDuration(raw); err != nil || cfg.RequestTimeout <= 0 {
+			return Config{}, fmt.Errorf("config: REQUEST_TIMEOUT debe ser una duración positiva, por ejemplo 8s")
+		}
+	}
 	return cfg, nil
+}
+
+func key(name string) ([]byte, error) {
+	raw := os.Getenv(name)
+	if raw == "" {
+		return nil, fmt.Errorf("config: %s es obligatoria (openssl rand -base64 32)", name)
+	}
+	k, err := crypto.ParseKey(raw)
+	if err != nil {
+		return nil, fmt.Errorf("config: %s: %w", name, err)
+	}
+	return k, nil
+}
+
+func envOr(name, fallback string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return fallback
 }

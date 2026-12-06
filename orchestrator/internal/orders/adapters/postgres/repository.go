@@ -155,6 +155,11 @@ func (r *Repository) Transition(ctx context.Context, current domain.Order, chang
 		return domain.Order{}, fmt.Errorf("%w: el mensaje de outbox necesita tipo y JSON válido", application.ErrInvalidChange)
 	}
 
+	if (change.Quote != nil && change.To != domain.StatusQuoted) ||
+		(change.Payment != nil && change.To != domain.StatusPaymentPending) {
+		return domain.Order{}, fmt.Errorf("%w: la cotización o el pago no corresponden al estado %s", application.ErrInvalidChange, change.To)
+	}
+
 	var (
 		next   domain.Order
 		err    error
@@ -200,6 +205,22 @@ func (r *Repository) Transition(ctx context.Context, current domain.Order, chang
 		 VALUES ($1, 'STATE_CHANGE', $2, $3, $4, $5)`,
 		current.ID, string(current.Status), string(next.Status), response, change.CorrelationID); err != nil {
 		return domain.Order{}, fmt.Errorf("orders: registrar el evento de estado: %w", err)
+	}
+	if change.Quote != nil {
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO quotes (order_id, provider_quote_id, premium, currency, valid_until)
+			 VALUES ($1, $2, $3::text::numeric, $4, $5)`,
+			current.ID, change.Quote.ProviderQuoteID, change.Quote.Premium, change.Quote.Currency, change.Quote.ValidUntil); err != nil {
+			return domain.Order{}, fmt.Errorf("orders: guardar la cotización: %w", err)
+		}
+	}
+	if change.Payment != nil {
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO payments (order_id, provider_payment_id, amount, currency)
+			 VALUES ($1, $2, $3::text::numeric, $4)`,
+			current.ID, change.Payment.ProviderPaymentID, change.Payment.Amount, change.Payment.Currency); err != nil {
+			return domain.Order{}, fmt.Errorf("orders: guardar el pago: %w", err)
+		}
 	}
 	if change.Outbox != nil {
 		if _, err := tx.Exec(ctx,

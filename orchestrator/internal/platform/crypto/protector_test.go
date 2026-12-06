@@ -141,3 +141,24 @@ func TestDecrypt_ExigeElMismoContexto(t *testing.T) {
 		t.Fatal("un valor cifrado para la placa no debe descifrarse como documento")
 	}
 }
+
+func TestFingerprint_DependeDeLasPartesYDeLaClave(t *testing.T) {
+	p := newTestProtector(t)
+	a := p.Fingerprint("ABC123", "1020304050", "2020")
+	if a != p.Fingerprint("ABC123", "1020304050", "2020") {
+		t.Fatal("la misma entrada debe dar la misma huella")
+	}
+	if a == p.Fingerprint("ABC123", "1020304050", "2021") {
+		t.Fatal("otra parte debe dar otra huella")
+	}
+	if p.Fingerprint("ab", "c") == p.Fingerprint("a", "bc") {
+		t.Fatal("los límites entre partes deben contar")
+	}
+	other, err := NewProtector(bytes.Repeat([]byte{1}, 32), bytes.Repeat([]byte{9}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a == other.Fingerprint("ABC123", "1020304050", "2020") {
+		t.Fatal("otra clave debe dar otra huella")
+	}
+}

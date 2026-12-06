@@ -1,0 +1,302 @@
+package application
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/maomauro/policy-sale/orchestrator/internal/orders/domain"
+	paymentsapp "github.com/maomauro/policy-sale/orchestrator/internal/payments/application"
+	"github.com/maomauro/policy-sale/orchestrator/internal/platform/resilience"
+	quotingapp "github.com/maomauro/policy-sale/orchestrator/internal/quoting/application"
+)
+
+// fakeRepo guarda las órdenes en memoria y aplica las mismas reglas de dominio.
+type fakeRepo struct {
+	mu          sync.Mutex
+	order       domain.Order
+	keys        map[string]string
+	changes     []Change
+	failOn      domain.Status // si no es "", Transition a ese estado devuelve error
+	transitions int
+}
+
+func newFakeRepo() *fakeRepo { return &fakeRepo{keys: map[string]string{}} }
+
+func (r *fakeRepo) CreateWithKey(_ context.Context, in NewOrder, key, requestHash string) (domain.Order, bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if hash, ok := r.keys[key]; ok {
+		if hash != requestHash {
+			return domain.Order{}, false, ErrIdempotencyKeyReused
+		}
+		return r.order, false, nil
+	}
+	r.keys[key] = requestHash
+	r.order = domain.Order{
+		ID: "order-1", Status: domain.StatusCreated, VehicleYear: in.VehicleYear,
+		VehicleType: in.VehicleType, CityCode: in.CityCode, CorrelationID: in.CorrelationID,
+	}
+	return r.order, true, nil
+}
+
+func (r *fakeRepo) Get(context.Context, string) (domain.Order, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.order, nil
+}
+
+func (r *fakeRepo) Transition(_ context.Context, current domain.Order, change Change) (domain.Order, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.failOn != "" && change.To == r.failOn {
+		return domain.Order{}, errors.New("base de datos caída")
+	}
+	next, err := current.TransitionTo(change.To)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	r.order = next
+	r.changes = append(r.changes, change)
+	r.transitions++
+	return next, nil
+}
+
+func (r *fakeRepo) status() domain.Status {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.order.Status
+}
+
+type fakeQuoter struct {
+	results []error // un resultado por llamada; nil = éxito; se repite el último
+	calls   int
+	quote   quotingapp.Quote
+	block   bool // espera a que el contexto termine
+}
+
+func (q *fakeQuoter) Quote(ctx context.Context, _ quotingapp.Request) (quotingapp.Quote, error) {
+	q.calls++
+	if q.block {
+		<-ctx.Done()
+		return quotingapp.Quote{}, ctx.Err()
+	}
+	i := min(q.calls-1, len(q.results)-1)
+	if i >= 0 && q.results[i] != nil {
+		return quotingapp.Quote{}, q.results[i]
+	}
+	return q.quote, nil
+}
+
+type fakePSP struct {
+	err        error
+	block      bool
+	calls      int
+	req        paymentsapp.Request
+	statusSeen domain.Status
+	repo       *fakeRepo
+}
+
+func (p *fakePSP) CreatePayment(ctx context.Context, req paymentsapp.Request) (paymentsapp.Payment, error) {
+	p.calls++
+	p.req = req
+	p.statusSeen = p.repo.status()
+	if p.block {
+		<-ctx.Done()
+		return paymentsapp.Payment{}, ctx.Err()
+	}
+	if p.err != nil {
+		return paymentsapp.Payment{}, p.err
+	}
+	return paymentsapp.Payment{ProviderPaymentID: "pay-1", Status: "PENDING", Raw: []byte(`{"paymentId":"pay-1"}`)}, nil
+}
+
+type fixture struct {
+	repo   *fakeRepo
+	quoter *fakeQuoter
+	psp    *fakePSP
+	svc    *Service
+	now    time.Time
+}
+
+func newFixture(timeout time.Duration) *fixture {
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	repo := newFakeRepo()
+	quoter := &fakeQuoter{quote: quotingapp.Quote{
+		ProviderQuoteID: "q-1", Premium: "1200000.00", Currency: "COP",
+		ValidUntil: now.Add(30 * 24 * time.Hour), Raw: []byte(`{"quoteId":"q-1"}`),
+	}}
+	psp := &fakePSP{repo: repo}
+	retry := resilience.Policy{
+		Attempts: 3, Base: 200 * time.Millisecond, Jitter: 0.2,
+		Sleep: func(context.Context, time.Duration) error { return nil },
+	}
+	svc := NewService(repo, quoter, psp, retry, timeout, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	svc.now = func() time.Time { return now }
+	return &fixture{repo: repo, quoter: quoter, psp: psp, svc: svc, now: now}
+}
+
+func (f *fixture) create(t *testing.T) domain.Order {
+	t.Helper()
+	order, err := f.svc.Create(context.Background(), NewOrder{
+		Plate: "ABC123", Document: "1020304050", VehicleYear: 2020, VehicleType: "CAR",
+		CityCode: "11001", CorrelationID: "corr-1",
+	}, "clave-1", "hash-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return order
+}
+
+func TestCreate_CaminoFelizTerminaEnPaymentPending(t *testing.T) {
+	f := newFixture(time.Second)
+	order := f.create(t)
+	if order.Status != domain.StatusPaymentPending || f.quoter.calls != 1 || f.psp.calls != 1 {
+		t.Fatalf("estado=%s cotizaciones=%d pagos=%d", order.Status, f.quoter.calls, f.psp.calls)
+	}
+	if f.psp.req.OrderID != "order-1" || f.psp.req.Amount != "1200000.00" || f.psp.req.Currency != "COP" || f.psp.req.CorrelationID != "corr-1" {
+		t.Fatalf("solicitud al PSP inesperada: %+v", f.psp.req)
+	}
+	if f.psp.statusSeen != domain.StatusQuoted {
+		t.Fatalf("la cotización debe estar guardada antes de llamar al PSP, estado visto: %s", f.psp.statusSeen)
+	}
+	if len(f.repo.changes) != 2 {
+		t.Fatalf("se esperaban 2 cambios, hay %d", len(f.repo.changes))
+	}
+	q, p := f.repo.changes[0], f.repo.changes[1]
+	if q.To != domain.StatusQuoted || q.Quote == nil || q.Quote.ProviderQuoteID != "q-1" || q.Quote.Premium != "1200000.00" || string(q.ThirdPartyResponse) != `{"quoteId":"q-1"}` {
+		t.Fatalf("cambio a QUOTED inesperado: %+v", q)
+	}
+	if p.To != domain.StatusPaymentPending || p.Payment == nil || p.Payment.ProviderPaymentID != "pay-1" || p.Payment.Amount != "1200000.00" {
+		t.Fatalf("cambio a PAYMENT_PENDING inesperado: %+v", p)
+	}
+}
+
+func TestCreate_ElCotizadorSeRecuperaDentroDeLaSolicitud(t *testing.T) {
+	f := newFixture(time.Second)
+	f.quoter.results = []error{quotingapp.ErrUnavailable, nil}
+	order := f.create(t)
+	if order.Status != domain.StatusPaymentPending || f.quoter.calls != 2 {
+		t.Fatalf("estado=%s cotizaciones=%d", order.Status, f.quoter.calls)
+	}
+}
+
+func TestCreate_ElCotizadorAgotaLosTresIntentos(t *testing.T) {
+	f := newFixture(time.Second)
+	f.quoter.results = []error{quotingapp.ErrUnavailable}
+	order := f.create(t)
+	if order.Status != domain.StatusFailed || f.quoter.calls != 3 || f.psp.calls != 0 {
+		t.Fatalf("estado=%s cotizaciones=%d pagos=%d", order.Status, f.quoter.calls, f.psp.calls)
+	}
+	last := f.repo.changes[len(f.repo.changes)-1]
+	if string(last.ThirdPartyResponse) != `{"attempts":3,"code":"QUOTER_UNAVAILABLE"}` {
+		t.Fatalf("motivo guardado: %s", last.ThirdPartyResponse)
+	}
+}
+
+func TestCreate_ElCotizadorRechazaYNoSeReintenta(t *testing.T) {
+	f := newFixture(time.Second)
+	f.quoter.results = []error{quotingapp.ErrRejected}
+	order := f.create(t)
+	last := f.repo.changes[len(f.repo.changes)-1]
+	if order.Status != domain.StatusFailed || f.quoter.calls != 1 || string(last.ThirdPartyResponse) != `{"attempts":1,"code":"QUOTER_REJECTED"}` {
+		t.Fatalf("estado=%s cotizaciones=%d motivo=%s", order.Status, f.quoter.calls, last.ThirdPartyResponse)
+	}
+}
+
+func TestCreate_CotizacionVencidaFallaSinLlamarAlPSP(t *testing.T) {
+	f := newFixture(time.Second)
+	f.quoter.quote.ValidUntil = f.now.Add(-time.Minute)
+	order := f.create(t)
+	last := f.repo.changes[len(f.repo.changes)-1]
+	if order.Status != domain.StatusFailed || f.psp.calls != 0 || string(last.ThirdPartyResponse) != `{"attempts":1,"code":"QUOTE_EXPIRED"}` {
+		t.Fatalf("estado=%s pagos=%d motivo=%s", order.Status, f.psp.calls, last.ThirdPartyResponse)
+	}
+}
+
+func TestCreate_TopeAgotadoCotizandoDejaLaOrdenEnCreated(t *testing.T) {
+	f := newFixture(30 * time.Millisecond)
+	f.quoter.block = true
+	order := f.create(t)
+	if order.Status != domain.StatusCreated || f.repo.transitions != 0 || f.psp.calls != 0 {
+		t.Fatalf("estado=%s cambios=%d pagos=%d", order.Status, f.repo.transitions, f.psp.calls)
+	}
+}
+
+func TestCreate_ElPSPFallaCon5xxYLaOrdenFalla(t *testing.T) {
+	f := newFixture(time.Second)
+	f.psp.err = paymentsapp.ErrUnavailable
+	order := f.create(t)
+	last := f.repo.changes[len(f.repo.changes)-1]
+	if order.Status != domain.StatusFailed || string(last.ThirdPartyResponse) != `{"attempts":1,"code":"PSP_UNAVAILABLE"}` {
+		t.Fatalf("estado=%s motivo=%s", order.Status, last.ThirdPartyResponse)
+	}
+}
+
+func TestCreate_ElPSPRechazaYLaOrdenFalla(t *testing.T) {
+	f := newFixture(time.Second)
+	f.psp.err = paymentsapp.ErrRejected
+	order := f.create(t)
+	last := f.repo.changes[len(f.repo.changes)-1]
+	if order.Status != domain.StatusFailed || string(last.ThirdPartyResponse) != `{"attempts":1,"code":"PSP_REJECTED"}` {
+		t.Fatalf("estado=%s motivo=%s", order.Status, last.ThirdPartyResponse)
+	}
+}
+
+func TestCreate_ResultadoDesconocidoDelPSPDejaLaOrdenEnQuoted(t *testing.T) {
+	f := newFixture(time.Second)
+	f.psp.err = paymentsapp.ErrUnknownOutcome
+	order := f.create(t)
+	if order.Status != domain.StatusQuoted || f.repo.status() != domain.StatusQuoted {
+		t.Fatalf("estado=%s", order.Status)
+	}
+}
+
+func TestCreate_TopeAgotadoEnElPSPDejaLaOrdenEnQuoted(t *testing.T) {
+	f := newFixture(30 * time.Millisecond)
+	f.psp.block = true
+	order := f.create(t)
+	if order.Status != domain.StatusQuoted || f.psp.calls != 1 {
+		t.Fatalf("estado=%s pagos=%d", order.Status, f.psp.calls)
+	}
+}
+
+func TestCreate_SiNoSePuedeGuardarLaCotizacionLaOrdenSigueEnCreated(t *testing.T) {
+	f := newFixture(time.Second)
+	f.repo.failOn = domain.StatusQuoted
+	order := f.create(t)
+	if order.Status != domain.StatusCreated || f.psp.calls != 0 {
+		t.Fatalf("estado=%s pagos=%d", order.Status, f.psp.calls)
+	}
+}
+
+func TestCreate_SiNoSePuedeGuardarElPagoLaOrdenSigueEnQuoted(t *testing.T) {
+	f := newFixture(time.Second)
+	f.repo.failOn = domain.StatusPaymentPending
+	order := f.create(t)
+	if order.Status != domain.StatusQuoted || f.psp.calls != 1 {
+		t.Fatalf("estado=%s pagos=%d", order.Status, f.psp.calls)
+	}
+}
+
+func TestCreate_LaMismaClaveNoLlamaANadie(t *testing.T) {
+	f := newFixture(time.Second)
+	first := f.create(t)
+	second := f.create(t)
+	if second.ID != first.ID || f.quoter.calls != 1 || f.psp.calls != 1 {
+		t.Fatalf("misma orden=%v cotizaciones=%d pagos=%d", second.ID == first.ID, f.quoter.calls, f.psp.calls)
+	}
+}
+
+func TestCreate_LaMismaClaveConOtroCuerpoSeRechaza(t *testing.T) {
+	f := newFixture(time.Second)
+	f.create(t)
+	_, err := f.svc.Create(context.Background(), NewOrder{CorrelationID: "c"}, "clave-1", "otro-hash")
+	if !errors.Is(err, ErrIdempotencyKeyReused) {
+		t.Fatalf("se esperaba ErrIdempotencyKeyReused, llegó %v", err)
+	}
+}

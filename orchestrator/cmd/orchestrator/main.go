@@ -11,9 +11,17 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/maomauro/policy-sale/orchestrator/internal/orders/adapters/httpapi"
+	orderspg "github.com/maomauro/policy-sale/orchestrator/internal/orders/adapters/postgres"
+	ordersapp "github.com/maomauro/policy-sale/orchestrator/internal/orders/application"
+	"github.com/maomauro/policy-sale/orchestrator/internal/payments/adapters/out/pspclient"
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/config"
+	"github.com/maomauro/policy-sale/orchestrator/internal/platform/crypto"
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/database"
+	"github.com/maomauro/policy-sale/orchestrator/internal/platform/httpx"
 	"github.com/maomauro/policy-sale/orchestrator/internal/platform/observability"
+	"github.com/maomauro/policy-sale/orchestrator/internal/platform/resilience"
+	"github.com/maomauro/policy-sale/orchestrator/internal/quoting/adapters/out/quoterclient"
 	"github.com/maomauro/policy-sale/orchestrator/migrations"
 )
 
@@ -44,13 +52,28 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	protector, err := crypto.NewProtector(cfg.FieldEncryptionKey, cfg.SearchHashKey)
+	if err != nil {
+		return err
+	}
+	// Sin Timeout propio: el plazo de cada llamada lo fija el tope de la solicitud.
+	client := &http.Client{}
+	// Reintentos del cotizador dentro de la solicitud: 3 intentos, esperas de
+	// 200 y 400 ms con ±20 % (valores iniciales, sin medir; ver ADR-0005).
+	retry := resilience.Policy{Attempts: 3, Base: 200 * time.Millisecond, Jitter: 0.2}
+	orders := ordersapp.NewService(orderspg.NewRepository(pool, protector),
+		quoterclient.New(cfg.QuoterURL, client), pspclient.New(cfg.PSPURL, client),
+		retry, cfg.RequestTimeout, log)
+
 	mux := http.NewServeMux()
 	mux.Handle("GET /health", observability.HealthHandler(pool))
+	httpapi.New(orders, protector, cfg.ChannelAPIKey, log).Register(mux)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           mux,
+		Handler:           httpx.Correlation(mux),
 		ReadHeaderTimeout: 5 * time.Second,
+		WriteTimeout:      cfg.RequestTimeout + 10*time.Second,
 	}
 
 	errc := make(chan error, 1)
