@@ -60,12 +60,13 @@ Otras carpetas: `review/` (informe de code review), `lead/` (liderazgo técnico)
 
 ## Comandos
 
-El orquestador ya tiene código (aplicador de migraciones y `/health`); los demás servicios son aún carpetas con `.gitkeep`. Los comandos son los que ejecuta `.github/workflows/ci.yml`; el CI salta cada servicio hasta que exista su `go.mod`, `*.csproj` o `package.json`.
+Los cuatro servicios tienen código: orquestador y simulador (Go), servicio de emisión (.NET) y consola (Next.js). Los comandos son los que ejecuta `.github/workflows/ci.yml`: lint y pruebas por servicio, más el job `e2e`, que levanta todo con `./start.sh -d` y corre `tests/e2e/smoke.sh`.
 
 - Entorno local: `./start.sh` (crea `.env` con secretos aleatorios si no existe y ejecuta `docker compose up --build`; sin el script, `cp .env.example .env`, completarlo y `docker compose up --build`). El orquestador aplica las migraciones de `orchestrator/migrations/` al arrancar.
 - Go (`orchestrator/` y `simulator/`, desde la carpeta del servicio): `go vet ./...` y `go test -race ./...`. Una prueba: `go test -race ./internal/orders/... -run 'TestNombre'`. Sin Go instalado: `docker run --rm -v "${PWD}:/app" -w /app golang:1.27 go test -race ./...`. La prueba de integración de migraciones corre solo si `TEST_DATABASE_URL` apunta a un PostgreSQL desechable.
 - .NET (`issuing-service/`): `dotnet restore`, `dotnet format --verify-no-changes --no-restore` y `dotnet test --no-restore`. Una prueba: `dotnet test --filter "FullyQualifiedName~Nombre"`.
 - Consola (`console/`): `npm ci`, `npm run lint`, `npm test` y `npm run build`.
+- Prueba de punta a punta (desde la raíz, con `.env` completo y Docker): `bash tests/e2e/smoke.sh`. Con `SKIP_UP=1` no levanta ni reconstruye nada.
 - Reglas críticas: cada regla RC-01…RC-20 de `docs/calidad/estrategia-de-pruebas.md` necesita al menos una prueba cuyo nombre incluya su identificador (p. ej. `TestRC01_...`). Así se filtran: `go test ./... -run RC05`.
 
 ## Commits y ramas
