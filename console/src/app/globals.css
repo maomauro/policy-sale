@@ -138,6 +138,23 @@ button.secondary {
   color: var(--primary);
 }
 
+/* Enlace con aspecto de botón (p. ej. «Volver a las órdenes»). */
+a.button-link {
+  display: inline-block;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  background: var(--primary);
+  color: var(--primary-text);
+  font: inherit;
+  text-decoration: none;
+}
+
+a.button-link.secondary {
+  background: var(--surface);
+  color: var(--primary);
+}
+
 button:disabled {
   opacity: 0.6;
   cursor: not-allowed;

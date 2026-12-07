@@ -25,7 +25,7 @@ export function OrderDetailView({ order, operator }: { order: OrderDetail; opera
   return (
     <article aria-labelledby="order-title">
       <p className="topline">
-        <Link href="/orders">← Volver a las órdenes</Link>
+        <Link href="/orders" className="button-link secondary">← Volver a las órdenes</Link>
         <LiveOrder orderId={order.id} />
       </p>
       <h1 id="order-title">
