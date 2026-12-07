@@ -46,8 +46,18 @@ func run(log *slog.Logger) error {
 	addr := getenv("HTTP_ADDR", ":8081")
 	webhookURL := getenv("WEBHOOK_URL", "http://orchestrator:8080/webhooks/payments")
 
-	store := chaos.NewStore()
+	// CHAOS_PROFILE=annex-b arranca con los fallos mínimos del Anexo B; vacío es el camino feliz.
+	// POST /chaos y /chaos/reset funcionan igual: reset vuelve al camino feliz, no al perfil.
+	profile := os.Getenv("CHAOS_PROFILE")
+	initial, err := chaos.Profile(profile)
+	if err != nil {
+		return err
+	}
+	store := chaos.NewStoreWith(initial)
 	store.SetLogger(log)
+	if profile != "" {
+		log.Info("perfil de caos activo", "profile", profile, "config", initial)
+	}
 	notifier := &psp.Notifier{
 		URL:     webhookURL,
 		Secret:  secret,

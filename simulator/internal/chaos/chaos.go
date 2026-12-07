@@ -4,6 +4,7 @@ package chaos
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math/rand/v2"
 	"sync"
@@ -36,6 +37,8 @@ type Quoter struct {
 	ErrorRate       float64 `json:"errorRate"`
 	LatencyMs       Latency `json:"latencyMs"`
 	ValiditySeconds int     `json:"validitySeconds"` // vigencia de la cotización; por defecto 30 días
+	// InvalidRate es la probabilidad (0 a 1) de responder 200 con un cuerpo corrupto.
+	InvalidRate float64 `json:"invalidRate"`
 }
 
 // PSP configura el comportamiento de la pasarela de pagos.
@@ -44,6 +47,9 @@ type PSP struct {
 	WebhookDelayMs        int     `json:"webhookDelayMs"`
 	DuplicateRate         float64 `json:"duplicateRate"`
 	WebhookBeforeResponse bool    `json:"webhookBeforeResponse"`
+	// InvalidRate es la probabilidad (0 a 1) de que el webhook salga con el cuerpo corrupto
+	// (firmado sobre esos mismos bytes, para que el rechazo sea por formato y no por firma).
+	InvalidRate float64 `json:"invalidRate"`
 }
 
 // Issuer configura el emisor legado. TimeoutMs es cuánto tarda en responder
@@ -69,6 +75,32 @@ func Default() Config {
 	}
 }
 
+// ProfileAnnexB es el nombre del perfil con los fallos mínimos del Anexo B del enunciado.
+const ProfileAnnexB = "annex-b"
+
+// AnnexB es el perfil opcional del Anexo B: cotizador con 500 en el 5 % y latencia de 100 ms a 3 s,
+// 10 % de webhooks duplicados y 5 % de webhooks con formato inválido. El emisor sigue en OK con
+// timeoutMs 30000: el orquestador espera 10 s (ADR-0005), así que un valor menor nunca daría timeout.
+// Para el timeout con póliza emitida, se activa a pedido con POST /chaos (issuer.mode TIMEOUT_BUT_ISSUED).
+func AnnexB() Config {
+	return Config{
+		Quoter: Quoter{ErrorRate: 0.05, LatencyMs: Latency{Min: 100, Max: 3000}, ValiditySeconds: 30 * 24 * 3600},
+		PSP:    PSP{Outcome: OutcomeApproved, WebhookDelayMs: 1000, DuplicateRate: 0.10, InvalidRate: 0.05},
+		Issuer: Issuer{Mode: ModeOK, TimeoutMs: 30000},
+	}
+}
+
+// Profile devuelve la configuración inicial del perfil; vacío es el camino feliz por defecto.
+func Profile(name string) (Config, error) {
+	switch name {
+	case "":
+		return Default(), nil
+	case ProfileAnnexB:
+		return AnnexB(), nil
+	}
+	return Config{}, fmt.Errorf("perfil de caos desconocido %q (usa %q o déjalo vacío)", name, ProfileAnnexB)
+}
+
 // Validate comprueba que los valores sean coherentes.
 func (c Config) Validate() error {
 	if c.Quoter.ErrorRate < 0 || c.Quoter.ErrorRate > 1 {
@@ -76,6 +108,9 @@ func (c Config) Validate() error {
 	}
 	if c.Quoter.LatencyMs.Min < 0 || c.Quoter.LatencyMs.Max < c.Quoter.LatencyMs.Min {
 		return errors.New("quoter.latencyMs: min no puede ser negativo ni mayor que max")
+	}
+	if c.Quoter.InvalidRate < 0 || c.Quoter.InvalidRate > 1 {
+		return errors.New("quoter.invalidRate debe estar entre 0 y 1")
 	}
 	if c.Quoter.ValiditySeconds < 0 {
 		return errors.New("quoter.validitySeconds no puede ser negativo")
@@ -88,6 +123,9 @@ func (c Config) Validate() error {
 	}
 	if c.PSP.DuplicateRate < 0 || c.PSP.DuplicateRate > 1 {
 		return errors.New("psp.duplicateRate debe estar entre 0 y 1")
+	}
+	if c.PSP.InvalidRate < 0 || c.PSP.InvalidRate > 1 {
+		return errors.New("psp.invalidRate debe estar entre 0 y 1")
 	}
 	switch c.Issuer.Mode {
 	case ModeOK, ModeBusinessError, ModeTechnicalError, ModeDown, ModeTimeoutButIssued:
@@ -118,6 +156,9 @@ func (s *Store) logChange(msg string, cfg Config) {
 
 // NewStore crea un almacén con la configuración por defecto.
 func NewStore() *Store { return &Store{cfg: Default()} }
+
+// NewStoreWith crea un almacén que arranca con cfg (p. ej. un perfil). Reset sigue volviendo al camino feliz.
+func NewStoreWith(cfg Config) *Store { return &Store{cfg: cfg} }
 
 // Get devuelve una copia de la configuración vigente.
 func (s *Store) Get() Config {

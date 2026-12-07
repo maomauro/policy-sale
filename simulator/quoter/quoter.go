@@ -71,6 +71,14 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if chaos.Hit(cfg.InvalidRate) {
+		// 200 con el cuerpo cortado a la mitad: el cliente del orquestador lo trata como respuesta ilegible.
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"quoteId":"` + httpx.StableID("q-", req.OrderID) + `","premium":`))
+		return
+	}
+
 	validUntil := time.Now().UTC().Add(time.Duration(cfg.ValiditySeconds) * time.Second)
 	httpx.WriteJSON(w, http.StatusOK, response{
 		QuoteID:    httpx.StableID("q-", req.OrderID),

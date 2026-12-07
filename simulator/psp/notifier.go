@@ -49,6 +49,38 @@ func (n *Notifier) Send(ctx context.Context, ev Event, correlationID string) err
 	if err != nil {
 		return err
 	}
+	return n.deliver(ctx, body, correlationID)
+}
+
+// SendInvalid entrega el evento con el cuerpo corrupto (psp.invalidRate), firmado sobre los bytes
+// que realmente se envían: el orquestador lo rechaza por formato y no por firma. La pasarela ya
+// decidió el pago, así que el orquestador lo recupera luego consultando GET /psp/payments.
+func (n *Notifier) SendInvalid(ctx context.Context, ev Event, correlationID string) error {
+	body, err := CorruptBody(ev, chaos.Hit(0.5))
+	if err != nil {
+		return err
+	}
+	return n.deliver(ctx, body, correlationID)
+}
+
+// CorruptBody devuelve un cuerpo que no cumple el esquema del webhook: con truncate, un JSON cortado
+// a la mitad; si no, un JSON válido con un campo de tipo equivocado (status numérico).
+func CorruptBody(ev Event, truncate bool) ([]byte, error) {
+	body, err := json.Marshal(ev)
+	if err != nil {
+		return nil, err
+	}
+	if truncate {
+		return body[:len(body)/2], nil
+	}
+	return json.Marshal(map[string]any{
+		"eventId": ev.EventID, "paymentId": ev.PaymentID, "orderId": ev.OrderID,
+		"status": 1, "occurredAt": ev.OccurredAt,
+	})
+}
+
+// deliver envía el cuerpo ya armado, con su firma, y reintenta solo ante red caída o 5xx.
+func (n *Notifier) deliver(ctx context.Context, body []byte, correlationID string) error {
 	var last error
 	for attempt := 0; attempt <= n.Retries; attempt++ {
 		if attempt > 0 {
