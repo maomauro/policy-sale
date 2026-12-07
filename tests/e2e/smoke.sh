@@ -4,7 +4,7 @@
 # Uso (desde la raíz del repositorio, con .env completo):
 #   bash tests/e2e/smoke.sh
 #
-# Levanta postgres, simulador, servicio de emisión y orquestador (no la consola) y recorre tres casos:
+# Levanta postgres, simulador, servicio de emisión y orquestador (no la consola) y recorre nueve casos:
 #   1. Camino feliz: la orden termina en ISSUED con número de póliza.
 #   2. El emisor emite pero responde tarde (TIMEOUT_BUT_ISSUED): el servicio responde 504, el relay
 #      reintenta, la consulta por externalRef encuentra la póliza y no se emite otra (RC-05).
@@ -15,6 +15,9 @@
 #      rechazo de acciones que no corresponden al estado.
 #   6. Flujo en vivo (ADR-0010): GET /events exige sesión y entrega los cambios de estado de una
 #      orden mientras avanza, sin datos personales.
+#   7. Webhook de pago duplicado (mismo eventId): se aplica una sola vez.
+#   8. Webhook que llega antes de la respuesta del pago (fuera de orden): la orden igual se emite.
+#   9. Datos personales: ningún dato sensible de los casos anteriores aparece en los logs.
 # Además comprueba que el correlation-id llega al servicio de emisión y que la placa y el documento
 # no aparecen en claro en los logs del orquestador ni del servicio de emisión (RC-10).
 #
@@ -196,6 +199,29 @@ else
 fi
 if printf '%s' "$SSE_TEXT" | grep -qE 'ZXC654|4443332221'; then fail "el flujo en vivo trae la placa o el documento"; else pass "el flujo en vivo no trae datos personales"; fi
 
+# --- Caso 7: webhook de pago duplicado -----------------------------------------------
+step "Caso 7: webhook duplicado con el mismo eventId (esperado: ISSUED y un solo evento registrado)"
+chaos '{"psp":{"outcome":"APPROVED","duplicateRate":1,"webhookDelayMs":0,"webhookBeforeResponse":false},"issuer":{"mode":"OK"}}'
+ID7=$(create_order ASD123 1112223334 "smoke-duplicado-$RANDOM")
+S7=$(wait_status "$ID7" "ISSUED REFUND_REQUIRED FAILED" 60) || true
+sleep 3 # que llegue también la segunda copia del webhook
+if [[ "$S7" = "ISSUED" ]]; then pass "orden $ID7 emitida"; else fail "orden $ID7 quedó en '$S7'"; fi
+EV7=$(psql_q "select count(*) from webhook_events where order_id = '$ID7'")
+[[ "$EV7" = "1" ]] && pass "el webhook duplicado se registró una sola vez" || fail "eventos de webhook registrados: $EV7"
+PAY7=$(psql_q "select count(*) from payments where order_id = '$ID7'")
+[[ "$PAY7" = "1" ]] && pass "un solo pago para la orden" || fail "pagos de la orden: $PAY7"
+
+# --- Caso 8: webhook fuera de orden --------------------------------------------------
+step "Caso 8: el webhook llega antes de la respuesta del pago (esperado: ISSUED, sin perder el aviso)"
+chaos '{"psp":{"outcome":"APPROVED","duplicateRate":0,"webhookDelayMs":0,"webhookBeforeResponse":true},"issuer":{"mode":"OK"}}'
+ID8=$(create_order FGH456 2223334445 "smoke-fuera-de-orden-$RANDOM")
+S8=$(wait_status "$ID8" "ISSUED REFUND_REQUIRED FAILED" 60) || true
+if [[ "$S8" = "ISSUED" ]]; then pass "orden $ID8 emitida aunque el aviso llegó primero"; else fail "orden $ID8 quedó en '$S8'"; fi
+EV8=$(psql_q "select count(*) from webhook_events where order_id = '$ID8'")
+[[ "$EV8" = "1" ]] && pass "el aviso quedó registrado una sola vez" || fail "eventos de webhook registrados: $EV8"
+
+chaos '{"psp":{"outcome":"APPROVED","duplicateRate":0,"webhookDelayMs":0,"webhookBeforeResponse":false},"issuer":{"mode":"OK"}}'
+
 # --- Trazabilidad y datos personales ---------------------------------------------------
 step "Trazabilidad y datos personales en los logs"
 ISS_LOGS=$(docker compose logs --no-color issuing-service 2>&1)
@@ -204,7 +230,7 @@ ORCH_LOGS=$(docker compose logs --no-color orchestrator 2>&1)
 # (pasa cuando los logs son grandes); por eso se usa una cadena aquí.
 if grep -qF -- "$CORR1" <<< "$ISS_LOGS"; then pass "el correlation-id $CORR1 llegó al servicio de emisión"; else fail "el correlation-id $CORR1 no aparece en los logs del servicio de emisión"; fi
 LEAKS=0
-for secret in QWE789 RTY456 UIO321 ZXC654 9876543210 1234567890 5555555555 4443332221 "$SEED_OPERATOR_PASSWORD" "$TOKEN"; do
+for secret in QWE789 RTY456 UIO321 ZXC654 ASD123 FGH456 9876543210 1234567890 5555555555 4443332221 1112223334 2223334445 "$SEED_OPERATOR_PASSWORD" "$TOKEN"; do
   [[ -n "$secret" ]] || continue
   n=$(printf '%s\n%s' "$ISS_LOGS" "$ORCH_LOGS" | grep -cF -- "$secret" || true)
   if [[ "$n" != "0" ]]; then fail "'$secret' aparece $n veces en los logs"; LEAKS=1; fi
