@@ -2,7 +2,7 @@
 
 Plataforma de venta de pólizas de seguro de vehículos: cotización, pago y emisión, con orquestación resiliente. Una orden no se pierde ni se duplica aunque los terceros fallen.
 
-> Estado: **en construcción**. Las secciones pendientes están marcadas.
+> Estado: los cuatro servicios (orquestador, emisión, simulador y consola) están en `main`, con el CI en verde y una prueba de punta a punta. Siguen pendientes, y marcados como tales: el video (§2), la arquitectura móvil (§5) y los entregables de `review/`, `lead/` y `mobile/`.
 
 ## 1. Cómo levantar todo en un comando
 
@@ -117,7 +117,7 @@ La lección común: la IA da por verificado lo que solo comprobó por texto. Por
 
 ### 6.4 IA aplicada al code review
 
-Hoy no hay código de servicios, así que la IA se aplicó a revisar la documentación y el repositorio. De ese uso sale el método que se seguirá con el código.
+Hasta el 4 dic no había código de servicios, así que la IA se aplicó primero a revisar la documentación y el repositorio. De ese uso sale el método que se sigue con el código. El 6 dic se hizo una auditoría técnica de todo el repositorio ya con código: [`docs/calidad/auditoria-tecnica-2026-12-06.md`](docs/calidad/auditoria-tecnica-2026-12-06.md).
 
 **Lo que se hizo (4 dic).** Cuatro auditorías, cada una con un prompt de rol propio:
 
@@ -127,7 +127,7 @@ Hoy no hay código de servicios, así que la IA se aplicó a revisar la document
 - **Con hallazgos útiles.** Entre otros, detectó que el ADR-0009 conservaba el texto de una decisión ya cerrada (P-25), en la wiki y en `docs/`. Se corrigió.
 - **Como propuestas.** Los hallazgos no se aplican solos: Edgar los acepta, cambia o descarta. Cada auditoría se aplicó en su propia rama y pull request, con merge commit y CI en verde.
 
-**Cómo se aplicará al código.** Definido, sin código todavía que revisar:
+**Cómo se aplica al código:**
 
 1. Autorrevisión con la checklist de la plantilla de pull request.
 2. Antes de abrir el pull request, la IA revisa el diff y reporta hallazgos con archivo y línea. No modifica el código por su cuenta.
