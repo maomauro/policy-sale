@@ -207,3 +207,70 @@ func TestCrear_RechazaSolicitudInvalida(t *testing.T) {
 		}
 	}
 }
+
+// capturing levanta un "orquestador" que rechaza con 400 y guarda cada cuerpo y firma recibidos.
+func capturing(t *testing.T) (*httptest.Server, chan received) {
+	t.Helper()
+	got := make(chan received, 10)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		got <- received{sig: r.Header.Get("X-Signature"), body: body}
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	t.Cleanup(srv.Close)
+	return srv, got
+}
+
+func TestPago_ConInvalidRateUnoElCuerpoEsInvalidoPeroLaFirmaCoincideConEsosBytes(t *testing.T) {
+	for range 20 { // las dos variantes de corrupción salen al azar
+		orch, got := capturing(t)
+		store := chaos.NewStore()
+		cfg := store.Get()
+		cfg.PSP = chaos.PSP{Outcome: chaos.OutcomeApproved, InvalidRate: 1, DuplicateRate: 1}
+		store.Set(cfg)
+		n := &Notifier{URL: orch.URL, Secret: secret, Client: orch.Client(),
+			Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Retries: 3, Backoff: time.Millisecond}
+		mux := http.NewServeMux()
+		New(store, n).Register(mux)
+		srv := httptest.NewServer(mux)
+		t.Cleanup(srv.Close)
+		(&harness{pspSrv: srv}).create(t, "ord-x")
+
+		r := <-got
+		var ev Event
+		if json.Unmarshal(r.body, &ev) == nil {
+			t.Fatalf("el cuerpo debía ser inválido: %s", r.body)
+		}
+		if r.sig != Sign(secret, r.body) {
+			t.Fatal("la firma debe corresponder a los bytes enviados, para que el rechazo sea por formato")
+		}
+		select {
+		case extra := <-got:
+			t.Fatalf("un webhook corrupto es un solo intento, sin duplicado ni reintento: %s", extra.body)
+		case <-time.After(60 * time.Millisecond):
+		}
+	}
+}
+
+func TestPago_ConInvalidRateCeroElCuerpoEsValido(t *testing.T) {
+	h := newHarness(t, func(c *chaos.PSP) { c.InvalidRate = 0 }, nil)
+	h.create(t, "ord-ok")
+	r := h.next(t)
+	if r.event.OrderID != "ord-ok" || r.event.Status != "APPROVED" || r.sig != Sign(secret, r.body) {
+		t.Fatalf("webhook válido esperado: %+v", r.event)
+	}
+}
+
+func TestCorruptBody_AmbasVariantesNoCumplenElEsquema(t *testing.T) {
+	ev := Event{EventID: "e1", PaymentID: "p1", OrderID: "o1", Status: "APPROVED", OccurredAt: "2026-12-07T00:00:00Z"}
+	for _, truncate := range []bool{true, false} {
+		body, err := CorruptBody(ev, truncate)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out Event
+		if json.Unmarshal(body, &out) == nil {
+			t.Fatalf("truncate=%v: debía ser inválido: %s", truncate, body)
+		}
+	}
+}

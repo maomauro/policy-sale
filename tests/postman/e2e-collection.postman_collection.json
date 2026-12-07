@@ -1,0 +1,1277 @@
+{
+  "info": {
+    "name": "policy-sale · e2e (flujo, resiliencia e idempotencia)",
+    "description": "Pruebas locales contra el orquestador (:8080) y el simulador (:8081). Variables secretas vacías: pásalas con --env-var api_key=... webhook_secret=... operator_username=... operator_password=... No usa el perfil annex-b.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Happy Path",
+      "description": "Orden, aviso de pago firmado y estado final ISSUED. Se corre sola: prepara su propio simulador y su Idempotency-Key.",
+      "item": [
+        {
+          "name": "1.1 Preparar simulador (camino feliz; la pasarela espera 30 s para que el aviso manual llegue primero)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"idempotency_key\", \"pm-feliz-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "pm.environment.set(\"poll_n\", \"0\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"simulador acepta la configuración (200)\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"cotizador sin fallos\", () => pm.expect(pm.response.json().quoter.errorRate).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{simulator_url}}/chaos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"quoter\":{\"errorRate\":0},\"psp\":{\"outcome\":\"APPROVED\",\"webhookDelayMs\":30000,\"duplicateRate\":0,\"invalidRate\":0,\"webhookBeforeResponse\":false},\"issuer\":{\"mode\":\"OK\",\"timeoutMs\":30000}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.2 Login del operador (para consultar la orden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"login del operador (200)\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"devuelve token de sesión\", () => pm.expect(j.token).to.be.a(\"string\").and.not.empty);",
+                  "pm.environment.set(\"token\", j.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"{{operator_username}}\",\"password\":\"{{operator_password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.3 Crear orden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"POST /orders acepta la orden (202)\", () => pm.response.to.have.status(202));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"devuelve orderId y estado\", () => {",
+                  "  pm.expect(j.orderId).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect([\"CREATED\",\"QUOTED\",\"PAYMENT_PENDING\",\"PAID\"]).to.include(j.status);",
+                  "});",
+                  "pm.environment.set(\"order_id\", j.orderId);",
+                  "pm.environment.set(\"poll_n\", \"0\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{api_key}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "url": "{{base_url}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"plate\":\"QWE789\",\"document\":\"9876543210\",\"vehicleYear\":2020,\"vehicleType\":\"CAR\",\"cityCode\":\"11001\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.4 Esperar PAYMENT_PENDING y tomar el paymentId",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = parseInt(pm.environment.get(\"poll_n\") || \"0\", 10);",
+                  "if (n > 0) { setTimeout(function () {}, 2000); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /orders/{id} responde 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "const esperado = [\"PAYMENT_PENDING\",\"FAILED\"];",
+                  "const n = parseInt(pm.environment.get(\"poll_n\") || \"0\", 10);",
+                  "const MAX = 10;",
+                  "if (!esperado.includes(j.status) && n < MAX - 1) {",
+                  "  pm.environment.set(\"poll_n\", String(n + 1));",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.environment.set(\"poll_n\", \"0\");",
+                  "  pm.test(\"estado alcanzado en \" + (n + 1) + \" de \" + MAX + \" intentos: \" + j.status, () => pm.expect(esperado).to.include(j.status));",
+                  "  pm.test(\"la orden espera el pago\", () => pm.expect(j.status).to.eql(\"PAYMENT_PENDING\"));",
+                  "}",
+                  "",
+                  "const pend = (j.events || []).find((e) => e.toStatus === \"PAYMENT_PENDING\" && e.thirdPartyResponse && e.thirdPartyResponse.paymentId);",
+                  "if (j.status === \"PAYMENT_PENDING\" && pend) {",
+                  "  pm.environment.set(\"payment_id\", pend.thirdPartyResponse.paymentId);",
+                  "  pm.test(\"el paymentId quedó en el detalle de la orden\", () => pm.expect(pend.thirdPartyResponse.paymentId).to.be.a(\"string\").and.not.empty);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "1.5 Webhook de pago APPROVED firmado (HMAC-SHA256, X-Signature)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"event_id\", \"evt-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "pm.environment.set(\"event_at\", new Date().toISOString());",
+                  "const body = JSON.stringify({",
+                  "  eventId: pm.environment.get(\"event_id\"),",
+                  "  paymentId: pm.environment.get(\"payment_id\"),",
+                  "  orderId: pm.environment.get(\"order_id\"),",
+                  "  status: \"APPROVED\",",
+                  "  occurredAt: pm.environment.get(\"event_at\"),",
+                  "});",
+                  "const CJS = require(\"crypto-js\");",
+                  "const secret = pm.environment.get(\"webhook_secret\") || \"\";",
+                  "const firma = CJS.HmacSHA256(body, secret).toString(CJS.enc.Hex);",
+                  "pm.variables.set(\"webhook_body\", body);",
+                  "pm.variables.set(\"webhook_signature\", firma);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"webhook aceptado (200)\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"aviso registrado\", () => pm.expect(pm.response.json().result).to.eql(\"REGISTERED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Signature",
+                "value": "{{webhook_signature}}"
+              }
+            ],
+            "url": "{{base_url}}/webhooks/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{webhook_body}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1.6 Estado final (máximo 10 consultas)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = parseInt(pm.environment.get(\"poll_n\") || \"0\", 10);",
+                  "if (n > 0) { setTimeout(function () {}, 2000); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /orders/{id} responde 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "const esperado = [\"ISSUED\",\"FAILED\",\"REFUND_REQUIRED\",\"REFUNDED\"];",
+                  "const n = parseInt(pm.environment.get(\"poll_n\") || \"0\", 10);",
+                  "const MAX = 10;",
+                  "if (!esperado.includes(j.status) && n < MAX - 1) {",
+                  "  pm.environment.set(\"poll_n\", String(n + 1));",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.environment.set(\"poll_n\", \"0\");",
+                  "  pm.test(\"estado alcanzado en \" + (n + 1) + \" de \" + MAX + \" intentos: \" + j.status, () => pm.expect(esperado).to.include(j.status));",
+                  "  ",
+                  "pm.test(\"la orden termina en ISSUED\", () => pm.expect(j.status).to.eql(\"ISSUED\"));",
+                  "pm.test(\"tiene número de póliza\", () => pm.expect(j.policyNumber).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"la placa sale enmascarada\", () => pm.expect(j.plateMasked).to.match(/^\\*+[A-Z0-9]{3}$/));",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Caos y Resiliencia",
+      "description": "Activa fallas en el simulador, crea órdenes durante la falla y comprueba que no se pierden. 2.9 restaura el simulador; 2.1 también parte de un reset, por si una corrida anterior se cortó.",
+      "item": [
+        {
+          "name": "2.0 Partir de un simulador limpio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"reset del simulador (200)\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"simulador en su estado normal (emisor OK, pasarela APPROVED)\", () => {",
+                  "  const c = pm.response.json();",
+                  "  pm.expect(c.issuer.mode).to.eql(\"OK\");",
+                  "  pm.expect(c.psp.outcome).to.eql(\"APPROVED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{simulator_url}}/chaos/reset"
+          }
+        },
+        {
+          "name": "2.1 Activar caos: emisor caído (DOWN)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"idempotency_key\", \"pm-caos-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "pm.environment.set(\"poll_n\", \"0\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"simulador acepta la configuración (200)\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"emisor en DOWN\", () => pm.expect(pm.response.json().issuer.mode).to.eql(\"DOWN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{simulator_url}}/chaos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"quoter\":{\"errorRate\":0},\"psp\":{\"outcome\":\"APPROVED\",\"webhookDelayMs\":0,\"duplicateRate\":0,\"invalidRate\":0,\"webhookBeforeResponse\":false},\"issuer\":{\"mode\":\"DOWN\"}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.2 Login del operador",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"login del operador (200)\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"devuelve token de sesión\", () => pm.expect(j.token).to.be.a(\"string\").and.not.empty);",
+                  "pm.environment.set(\"token\", j.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"{{operator_username}}\",\"password\":\"{{operator_password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.3 Crear orden con el emisor caído",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"POST /orders acepta la orden (202)\", () => pm.response.to.have.status(202));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"devuelve orderId y estado\", () => {",
+                  "  pm.expect(j.orderId).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect([\"CREATED\",\"QUOTED\",\"PAYMENT_PENDING\",\"PAID\"]).to.include(j.status);",
+                  "});",
+                  "pm.environment.set(\"order_id\", j.orderId);",
+                  "pm.environment.set(\"poll_n\", \"0\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{api_key}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "url": "{{base_url}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"plate\":\"RTY456\",\"document\":\"1234567890\",\"vehicleYear\":2020,\"vehicleType\":\"CAR\",\"cityCode\":\"11001\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.4 La orden no se pierde: queda en ISSUING, en cola de reintentos",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = parseInt(pm.environment.get(\"poll_n\") || \"0\", 10);",
+                  "if (n > 0) { setTimeout(function () {}, 2000); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /orders/{id} responde 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "const esperado = [\"ISSUING\",\"ISSUED\",\"FAILED\",\"REFUND_REQUIRED\"];",
+                  "const n = parseInt(pm.environment.get(\"poll_n\") || \"0\", 10);",
+                  "const MAX = 10;",
+                  "if (!esperado.includes(j.status) && n < MAX - 1) {",
+                  "  pm.environment.set(\"poll_n\", String(n + 1));",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.environment.set(\"poll_n\", \"0\");",
+                  "  pm.test(\"estado alcanzado en \" + (n + 1) + \" de \" + MAX + \" intentos: \" + j.status, () => pm.expect(esperado).to.include(j.status));",
+                  "  pm.test(\"la orden espera al emisor (ISSUING), no se perdió ni se dio por fallida\", () => pm.expect(j.status).to.eql(\"ISSUING\"));",
+                  "pm.test(\"la orden conserva su historial\", () => pm.expect(j.events.length).to.be.at.least(3));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "2.5 Activar caos: cotizador caído (errorRate 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"simulador acepta la configuración (200)\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"cotizador con errorRate 1\", () => pm.expect(pm.response.json().quoter.errorRate).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{simulator_url}}/chaos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"quoter\":{\"errorRate\":1}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.6 Crear orden con el cotizador caído",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"POST /orders acepta la orden (202)\", () => pm.response.to.have.status(202));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"devuelve orderId y estado\", () => {",
+                  "  pm.expect(j.orderId).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect([\"FAILED\"]).to.include(j.status);",
+                  "});",
+                  "pm.environment.set(\"failed_order_id\", j.orderId);",
+                  "pm.environment.set(\"poll_n\", \"0\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{api_key}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}-cotizador"
+              }
+            ],
+            "url": "{{base_url}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"plate\":\"UIO321\",\"document\":\"5555555555\",\"vehicleYear\":2020,\"vehicleType\":\"CAR\",\"cityCode\":\"11001\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2.7 La orden fallida existe y quedó registrada (no se pierde)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"la orden se puede consultar (200)\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"quedó en FAILED\", () => pm.expect(j.status).to.eql(\"FAILED\"));",
+                  "pm.test(\"tiene historial de estados\", () => pm.expect(j.events.length).to.be.at.least(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders/{{failed_order_id}}"
+          }
+        },
+        {
+          "name": "2.8 Restaurar el simulador (POST /chaos/reset)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"reset del simulador (200)\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"simulador en su estado normal (emisor OK, pasarela APPROVED)\", () => {",
+                  "  const c = pm.response.json();",
+                  "  pm.expect(c.issuer.mode).to.eql(\"OK\");",
+                  "  pm.expect(c.psp.outcome).to.eql(\"APPROVED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{simulator_url}}/chaos/reset"
+          }
+        },
+        {
+          "name": "2.9 Con el emisor restaurado, la orden en cola se emite sola (máximo 10 consultas)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = parseInt(pm.environment.get(\"poll_n\") || \"0\", 10);",
+                  "if (n > 0) { setTimeout(function () {}, 3000); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /orders/{id} responde 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "const esperado = [\"ISSUED\",\"FAILED\",\"REFUND_REQUIRED\",\"REFUNDED\"];",
+                  "const n = parseInt(pm.environment.get(\"poll_n\") || \"0\", 10);",
+                  "const MAX = 10;",
+                  "if (!esperado.includes(j.status) && n < MAX - 1) {",
+                  "  pm.environment.set(\"poll_n\", String(n + 1));",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.environment.set(\"poll_n\", \"0\");",
+                  "  pm.test(\"estado alcanzado en \" + (n + 1) + \" de \" + MAX + \" intentos: \" + j.status, () => pm.expect(esperado).to.include(j.status));",
+                  "  pm.test(\"la orden en cola termina en ISSUED\", () => pm.expect(j.status).to.eql(\"ISSUED\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Reglas de Negocio e Idempotencia",
+      "description": "Misma Idempotency-Key dos veces, webhook duplicado y firma inválida.",
+      "item": [
+        {
+          "name": "3.1 Preparar simulador (camino feliz; la pasarela espera 30 s)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"idempotency_key\", \"pm-reglas-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "pm.environment.set(\"poll_n\", \"0\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"simulador acepta la configuración (200)\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{simulator_url}}/chaos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"quoter\":{\"errorRate\":0},\"psp\":{\"outcome\":\"APPROVED\",\"webhookDelayMs\":30000,\"duplicateRate\":0,\"invalidRate\":0,\"webhookBeforeResponse\":false},\"issuer\":{\"mode\":\"OK\",\"timeoutMs\":30000}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.2 Login del operador",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"login del operador (200)\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"devuelve token de sesión\", () => pm.expect(j.token).to.be.a(\"string\").and.not.empty);",
+                  "pm.environment.set(\"token\", j.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"{{operator_username}}\",\"password\":\"{{operator_password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.3 Crear orden con la Idempotency-Key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"POST /orders acepta la orden (202)\", () => pm.response.to.have.status(202));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"devuelve orderId y estado\", () => {",
+                  "  pm.expect(j.orderId).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect([\"CREATED\",\"QUOTED\",\"PAYMENT_PENDING\",\"PAID\"]).to.include(j.status);",
+                  "});",
+                  "pm.environment.set(\"order_id\", j.orderId);",
+                  "pm.environment.set(\"poll_n\", \"0\");",
+                  "pm.environment.set(\"primer_order_id\", j.orderId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{api_key}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "url": "{{base_url}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"plate\":\"QWE789\",\"document\":\"9876543210\",\"vehicleYear\":2020,\"vehicleType\":\"CAR\",\"cityCode\":\"11001\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.4 Misma Idempotency-Key y mismo cuerpo: devuelve la misma orden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"repetición aceptada (202)\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"devuelve el mismo orderId, no crea otra orden\", () => pm.expect(pm.response.json().orderId).to.eql(pm.environment.get(\"primer_order_id\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{api_key}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "url": "{{base_url}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"plate\":\"QWE789\",\"document\":\"9876543210\",\"vehicleYear\":2020,\"vehicleType\":\"CAR\",\"cityCode\":\"11001\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.5 Misma Idempotency-Key con otro cuerpo: se rechaza",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"clave reutilizada con otra solicitud (422)\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"código IDEMPOTENCY_KEY_REUSED\", () => pm.expect(pm.response.json().code).to.eql(\"IDEMPOTENCY_KEY_REUSED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{api_key}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotency_key}}"
+              }
+            ],
+            "url": "{{base_url}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"plate\":\"BBB222\",\"document\":\"9876543210\",\"vehicleYear\":2020,\"vehicleType\":\"CAR\",\"cityCode\":\"11001\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.6 Sin Idempotency-Key: se rechaza",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"falta la clave (400)\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"código IDEMPOTENCY_KEY_REQUIRED\", () => pm.expect(pm.response.json().code).to.eql(\"IDEMPOTENCY_KEY_REQUIRED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Api-Key",
+                "value": "{{api_key}}"
+              }
+            ],
+            "url": "{{base_url}}/orders",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"plate\":\"QWE789\",\"document\":\"9876543210\",\"vehicleYear\":2020,\"vehicleType\":\"CAR\",\"cityCode\":\"11001\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.7 Esperar PAYMENT_PENDING y tomar el paymentId",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = parseInt(pm.environment.get(\"poll_n\") || \"0\", 10);",
+                  "if (n > 0) { setTimeout(function () {}, 2000); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /orders/{id} responde 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "const esperado = [\"PAYMENT_PENDING\",\"FAILED\"];",
+                  "const n = parseInt(pm.environment.get(\"poll_n\") || \"0\", 10);",
+                  "const MAX = 10;",
+                  "if (!esperado.includes(j.status) && n < MAX - 1) {",
+                  "  pm.environment.set(\"poll_n\", String(n + 1));",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.environment.set(\"poll_n\", \"0\");",
+                  "  pm.test(\"estado alcanzado en \" + (n + 1) + \" de \" + MAX + \" intentos: \" + j.status, () => pm.expect(esperado).to.include(j.status));",
+                  "  pm.test(\"la orden espera el pago\", () => pm.expect(j.status).to.eql(\"PAYMENT_PENDING\"));",
+                  "}",
+                  "",
+                  "const pend = (j.events || []).find((e) => e.toStatus === \"PAYMENT_PENDING\" && e.thirdPartyResponse && e.thirdPartyResponse.paymentId);",
+                  "if (j.status === \"PAYMENT_PENDING\" && pend) {",
+                  "  pm.environment.set(\"payment_id\", pend.thirdPartyResponse.paymentId);",
+                  "  pm.test(\"el paymentId quedó en el detalle de la orden\", () => pm.expect(pend.thirdPartyResponse.paymentId).to.be.a(\"string\").and.not.empty);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "3.8 Webhook con firma inválida: se rechaza",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"event_id\", \"evt-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "pm.environment.set(\"event_at\", new Date().toISOString());",
+                  "const body = JSON.stringify({",
+                  "  eventId: pm.environment.get(\"event_id\"),",
+                  "  paymentId: pm.environment.get(\"payment_id\"),",
+                  "  orderId: pm.environment.get(\"order_id\"),",
+                  "  status: \"APPROVED\",",
+                  "  occurredAt: pm.environment.get(\"event_at\"),",
+                  "});",
+                  "const CJS = require(\"crypto-js\");",
+                  "const secret = (pm.environment.get(\"webhook_secret\") || \"\") + \"-incorrecto\";",
+                  "const firma = CJS.HmacSHA256(body, secret).toString(CJS.enc.Hex);",
+                  "pm.variables.set(\"webhook_body\", body);",
+                  "pm.variables.set(\"webhook_signature\", firma);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"firma inválida (401)\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"código INVALID_SIGNATURE\", () => pm.expect(pm.response.json().code).to.eql(\"INVALID_SIGNATURE\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Signature",
+                "value": "{{webhook_signature}}"
+              }
+            ],
+            "url": "{{base_url}}/webhooks/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{webhook_body}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.9 El aviso rechazado no cambió la orden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"consulta (200)\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"sigue en PAYMENT_PENDING\", () => pm.expect(pm.response.json().status).to.eql(\"PAYMENT_PENDING\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "3.10 Webhook válido (nuevo eventId)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"event_id\", \"evt-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "pm.environment.set(\"event_at\", new Date().toISOString());",
+                  "const body = JSON.stringify({",
+                  "  eventId: pm.environment.get(\"event_id\"),",
+                  "  paymentId: pm.environment.get(\"payment_id\"),",
+                  "  orderId: pm.environment.get(\"order_id\"),",
+                  "  status: \"APPROVED\",",
+                  "  occurredAt: pm.environment.get(\"event_at\"),",
+                  "});",
+                  "const CJS = require(\"crypto-js\");",
+                  "const secret = pm.environment.get(\"webhook_secret\") || \"\";",
+                  "const firma = CJS.HmacSHA256(body, secret).toString(CJS.enc.Hex);",
+                  "pm.variables.set(\"webhook_body\", body);",
+                  "pm.variables.set(\"webhook_signature\", firma);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"webhook aceptado (200)\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"aviso registrado\", () => pm.expect(pm.response.json().result).to.eql(\"REGISTERED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Signature",
+                "value": "{{webhook_signature}}"
+              }
+            ],
+            "url": "{{base_url}}/webhooks/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{webhook_body}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.11 Webhook duplicado (mismo eventId y mismos bytes)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// reenvío: mismo eventId y mismos bytes que el aviso anterior",
+                  "const body = JSON.stringify({",
+                  "  eventId: pm.environment.get(\"event_id\"),",
+                  "  paymentId: pm.environment.get(\"payment_id\"),",
+                  "  orderId: pm.environment.get(\"order_id\"),",
+                  "  status: \"APPROVED\",",
+                  "  occurredAt: pm.environment.get(\"event_at\"),",
+                  "});",
+                  "const CJS = require(\"crypto-js\");",
+                  "const secret = pm.environment.get(\"webhook_secret\") || \"\";",
+                  "const firma = CJS.HmacSHA256(body, secret).toString(CJS.enc.Hex);",
+                  "pm.variables.set(\"webhook_body\", body);",
+                  "pm.variables.set(\"webhook_signature\", firma);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"duplicado aceptado sin error (200)\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"se reconoce como DUPLICATE\", () => pm.expect(pm.response.json().result).to.eql(\"DUPLICATE\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Signature",
+                "value": "{{webhook_signature}}"
+              }
+            ],
+            "url": "{{base_url}}/webhooks/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{{webhook_body}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3.12 Estado final: una sola emisión (máximo 10 consultas)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const n = parseInt(pm.environment.get(\"poll_n\") || \"0\", 10);",
+                  "if (n > 0) { setTimeout(function () {}, 2000); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /orders/{id} responde 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "const esperado = [\"ISSUED\",\"FAILED\",\"REFUND_REQUIRED\",\"REFUNDED\"];",
+                  "const n = parseInt(pm.environment.get(\"poll_n\") || \"0\", 10);",
+                  "const MAX = 10;",
+                  "if (!esperado.includes(j.status) && n < MAX - 1) {",
+                  "  pm.environment.set(\"poll_n\", String(n + 1));",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.environment.set(\"poll_n\", \"0\");",
+                  "  pm.test(\"estado alcanzado en \" + (n + 1) + \" de \" + MAX + \" intentos: \" + j.status, () => pm.expect(esperado).to.include(j.status));",
+                  "  ",
+                  "pm.test(\"la orden termina en ISSUED\", () => pm.expect(j.status).to.eql(\"ISSUED\"));",
+                  "const aPagada = j.events.filter((e) => e.toStatus === \"PAID\").length;",
+                  "const aEmitida = j.events.filter((e) => e.toStatus === \"ISSUED\").length;",
+                  "pm.test(\"pasó una sola vez por PAID pese al duplicado\", () => pm.expect(aPagada).to.eql(1));",
+                  "pm.test(\"pasó una sola vez por ISSUED\", () => pm.expect(aEmitida).to.eql(1));",
+                  "",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/orders/{{order_id}}"
+          }
+        },
+        {
+          "name": "3.13 Restaurar el simulador",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"reset del simulador (200)\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"simulador en su estado normal (emisor OK, pasarela APPROVED)\", () => {",
+                  "  const c = pm.response.json();",
+                  "  pm.expect(c.issuer.mode).to.eql(\"OK\");",
+                  "  pm.expect(c.psp.outcome).to.eql(\"APPROVED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{simulator_url}}/chaos/reset"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -71,7 +71,7 @@ Los cuatro servicios tienen código: orquestador y simulador (Go), servicio de e
 
 ## Commits y ramas
 
-Reglas completas en la wiki (fuente única): [Convención de commits y ramas](https://dev.azure.com/maomauroc/policy-sale/_wiki/wikis/policy-sale.wiki?pagePath=/Proceso/Convencion%20de%20commits). Aquí solo el resumen operativo.
+Reglas completas en la wiki (fuente única): [Convención de commits y ramas](docs/proceso/convencion-de-commits.md). Aquí solo el resumen operativo.
 
 - Historial real, descriptivo e incremental: un cambio lógico por commit. Nunca un único "initial commit" ni commits gigantes.
 - Todo commit generado con Claude debe tener estructura y claridad.

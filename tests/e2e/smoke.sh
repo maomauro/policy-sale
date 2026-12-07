@@ -164,10 +164,10 @@ else
   fail "GET /orders/{id} dio $DETAIL_CODE o mostró datos personales"
 fi
 BAD_ACTION_CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$ORCH/orders/$ID1/actions" -H "$AUTH_HEADER" -H 'Content-Type: application/json' \
-  -d '{"action":"retry-issue","reason":"la orden ya está emitida"}')
+  -d '{"action":"retry-issue","reason":"la orden ya est\u00e1 emitida"}')
 [[ "$BAD_ACTION_CODE" = "409" ]] && pass "una orden ISSUED rechaza la acción (409)" || fail "acción sobre una orden ISSUED dio $BAD_ACTION_CODE"
 ACTION_RESP=$(curl -sS -w '\n%{http_code}' -X POST "$ORCH/orders/$ID3/actions" -H "$AUTH_HEADER" -H 'Content-Type: application/json' \
-  -d '{"action":"mark-reversal","reason":"devolución hecha en la pasarela"}')
+  -d '{"action":"mark-reversal","reason":"devoluci\u00f3n hecha en la pasarela"}')
 ACTION_CODE=$(printf '%s' "$ACTION_RESP" | tail -n1)
 if [[ "$ACTION_CODE" = "200" ]] && [[ "$(psql_q "select status from orders where id = '$ID3'")" = "REFUNDED" ]]; then pass "mark-reversal lleva la orden a REFUNDED"; else fail "mark-reversal dio $ACTION_CODE"; fi
 AUDIT=$(psql_q "select count(*) from ops_actions a join operators o on o.id = a.operator_id where a.order_id = '$ID3' and a.action = 'mark-reversal' and o.username = '$SEED_OPERATOR_USERNAME'")

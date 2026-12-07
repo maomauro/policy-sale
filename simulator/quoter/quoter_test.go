@@ -107,3 +107,17 @@ func itoa(n int) string {
 	b, _ := json.Marshal(n)
 	return string(b)
 }
+
+func TestCotiza_ConInvalidRateUnoResponde200ConCuerpoIlegible(t *testing.T) {
+	store := chaos.NewStore()
+	cfg := store.Get()
+	cfg.Quoter = chaos.Quoter{InvalidRate: 1}
+	store.Set(cfg)
+	mux := http.NewServeMux()
+	(&Handler{Chaos: store}).Register(mux)
+	rec := post(mux, `{"orderId":"o-1","vehicleYear":2020,"vehicleType":"CAR","cityCode":"11001"}`)
+	var out map[string]any
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) == nil {
+		t.Fatalf("se esperaba 200 con JSON inválido, llegó %d: %s", rec.Code, rec.Body)
+	}
+}

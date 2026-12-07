@@ -107,7 +107,12 @@
           "e_ref"
         ]
       }
-    ]
+    ],
+    "repository": {
+      "url": "https://github.com/maomauro/policy-sale",
+      "revision": "8cc782ead32a259adf162debdfa41f6f7cbf583f",
+      "link_mode": "local-only"
+    }
   },
   "lanes": [
     {
@@ -174,7 +179,21 @@
       "label": "1 · POST /orders",
       "sublabel": "Idempotency-Key + clave de API · CREATED",
       "explanation": "Página 8a y ADR-0006: clave y orden CREATED en una transacción. ⚠ sin verificar: nombre de la cabecera de la clave de API (Contratos §1).",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/adapters/httpapi/handler.go",
+          "line": 73,
+          "label": "POST /orders: clave, validación, 202",
+          "end_line": 118
+        },
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/repository.go",
+          "line": 69,
+          "label": "Idempotencia: orden y clave en una transacción",
+          "end_line": 120
+        }
+      ]
     },
     {
       "id": "a_quote",
@@ -184,7 +203,21 @@
       "label": "2 · Cotizar",
       "sublabel": "QUOTED · valida valid_until",
       "explanation": "Página 8a: 200 quoteId, premium, validUntil. Contratos §6 y §7 no fijan las rutas del simulador.",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/application/service.go",
+          "line": 91,
+          "label": "Cotizar y cobrar (run)",
+          "end_line": 152
+        },
+        {
+          "path": "orchestrator/internal/quoting/adapters/out/quoterclient/client.go",
+          "line": 57,
+          "label": "Cliente del cotizador",
+          "end_line": 90
+        }
+      ]
     },
     {
       "id": "a_pay",
@@ -194,7 +227,21 @@
       "label": "3 · Crear pago",
       "sublabel": "ref = orderId · 202 PENDING",
       "explanation": "Página 8a: la orden pasa a PAYMENT_PENDING y el cliente recibe 202 con orderId y status (Contratos §2).",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/application/service.go",
+          "line": 175,
+          "label": "Crear el pago (pay)",
+          "end_line": 219
+        },
+        {
+          "path": "orchestrator/internal/payments/adapters/out/pspclient/client.go",
+          "line": 54,
+          "label": "Cliente de la pasarela: crear pago",
+          "end_line": 81
+        }
+      ]
     },
     {
       "id": "a_wh",
@@ -204,7 +251,21 @@
       "label": "4 · Webhook APPROVED",
       "sublabel": "PAID + outbox, 1 transacción",
       "explanation": "Página 8a: firma; eventId, orderId (Contratos §3).",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/payments/adapters/httpapi/handler.go",
+          "line": 71,
+          "label": "Recibir el webhook: firma, formato, 200",
+          "end_line": 103
+        },
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/webhook.go",
+          "line": 84,
+          "label": "Registrar aviso: duplicado, estado, PAID",
+          "end_line": 143
+        }
+      ]
     },
     {
       "id": "a_relay",
@@ -213,7 +274,21 @@
       "type": "backend",
       "label": "5 · Relay publica",
       "sublabel": "ISSUING",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/platform/outbox/relay.go",
+          "line": 90,
+          "label": "Relay: reclamar pendientes",
+          "end_line": 108
+        },
+        {
+          "path": "orchestrator/internal/platform/outbox/relay.go",
+          "line": 110,
+          "label": "Relay: procesar y reprogramar",
+          "end_line": 137
+        }
+      ]
     },
     {
       "id": "a_issue",
@@ -223,7 +298,27 @@
       "label": "6 · Consulta y emite",
       "sublabel": "consulta por externalRef y emite",
       "explanation": "Página 8a y Contratos §5: el servicio de emisión consulta antes de emitir; responde Emitida {policyNumber}.",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/issuing/application/service.go",
+          "line": 36,
+          "label": "Procesar el mensaje de emisión",
+          "end_line": 94
+        },
+        {
+          "path": "orchestrator/internal/issuing/adapters/out/issuingclient/client.go",
+          "line": 67,
+          "label": "Llamada al servicio de emisión",
+          "end_line": 110
+        },
+        {
+          "path": "issuing-service/src/Emission/Application/IssuePolicyService.cs",
+          "line": 36,
+          "label": "Consulta por externalRef y emite",
+          "end_line": 73
+        }
+      ]
     },
     {
       "id": "a_done",
@@ -232,7 +327,21 @@
       "type": "database",
       "label": "7 · ISSUED + evento",
       "sublabel": "cliente: GET /orders/{id}",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/issuing.go",
+          "line": 112,
+          "label": "Emitida: ISSUED + evento",
+          "end_line": 146
+        },
+        {
+          "path": "orchestrator/internal/orders/domain/order.go",
+          "line": 57,
+          "label": "Cerrar la orden como ISSUED",
+          "end_line": 68
+        }
+      ]
     },
     {
       "id": "a_sse",
@@ -242,7 +351,27 @@
       "label": "Consola",
       "sublabel": "mismos cambios por SSE",
       "explanation": "ADR-0010. ⚠ sin verificar: ruta y formato del evento SSE (Contratos §2).",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/migrations/0003_aviso_cambios_orden.sql",
+          "line": 1,
+          "label": "Disparador pg_notify (ADR-0010)",
+          "end_line": 28
+        },
+        {
+          "path": "orchestrator/internal/operations/application/hub.go",
+          "line": 84,
+          "label": "Repartir avisos a las pantallas",
+          "end_line": 94
+        },
+        {
+          "path": "console/src/features/orders/use-order-stream.ts",
+          "line": 20,
+          "label": "Actualización en vivo (SSE)",
+          "end_line": 78
+        }
+      ]
     },
     {
       "id": "a_cap",
@@ -252,7 +381,21 @@
       "label": "Tope agotado",
       "sublabel": "202 con el estado actual · sigue la reconciliación",
       "explanation": "Página 8a y Contratos §2. Tope de tiempo total: 8 s (valor inicial, sin medir).",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/platform/outbox/outbox.go",
+          "line": 67,
+          "label": "Reintentos con tope (Schedule)",
+          "end_line": 73
+        },
+        {
+          "path": "orchestrator/internal/issuing/application/service.go",
+          "line": 106,
+          "label": "Enterrar el mensaje (DLQ)",
+          "end_line": 113
+        }
+      ]
     },
     {
       "id": "b_in",
@@ -262,7 +405,15 @@
       "label": "1 · Webhook",
       "sublabel": "firma · eventId · orderId",
       "explanation": "⚠ sin verificar: nombre de la cabecera de firma (Contratos §3).",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/payments/adapters/httpapi/handler.go",
+          "line": 71,
+          "label": "Recibir el webhook: firma, formato, 200",
+          "end_line": 103
+        }
+      ]
     },
     {
       "id": "b_sig",
@@ -270,7 +421,21 @@
       "col": 1,
       "type": "messagebus",
       "label": "2 · ¿Firma HMAC y formato?",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/payments/adapters/httpapi/handler.go",
+          "line": 116,
+          "label": "Firma HMAC con doble secreto",
+          "end_line": 131
+        },
+        {
+          "path": "orchestrator/internal/payments/adapters/httpapi/handler.go",
+          "line": 135,
+          "label": "Validar el formato del aviso",
+          "end_line": 151
+        }
+      ]
     },
     {
       "id": "b_dup",
@@ -279,7 +444,15 @@
       "type": "messagebus",
       "label": "3 · ¿Duplicado?",
       "sublabel": "mismo eventId",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/webhook.go",
+          "line": 84,
+          "label": "Registrar aviso: duplicado, estado, PAID",
+          "end_line": 143
+        }
+      ]
     },
     {
       "id": "b_ord",
@@ -288,7 +461,15 @@
       "type": "messagebus",
       "label": "4 · ¿Estado de la orden?",
       "sublabel": "liga por orderId",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/domain/payment_event.go",
+          "line": 44,
+          "label": "Qué hace la orden ante un aviso de pago",
+          "end_line": 59
+        }
+      ]
     },
     {
       "id": "b_apply",
@@ -297,7 +478,21 @@
       "type": "backend",
       "label": "5 · PAID + outbox",
       "sublabel": "1 transacción",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/webhook.go",
+          "line": 84,
+          "label": "Registrar aviso: duplicado, estado, PAID",
+          "end_line": 143
+        },
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/repository.go",
+          "line": 190,
+          "label": "Transición con evento y outbox",
+          "end_line": 284
+        }
+      ]
     },
     {
       "id": "b_200",
@@ -306,7 +501,15 @@
       "type": "backend",
       "label": "6 · 200 registrado",
       "sublabel": "siempre hay respuesta",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/payments/adapters/httpapi/handler.go",
+          "line": 71,
+          "label": "Recibir el webhook: firma, formato, 200",
+          "end_line": 103
+        }
+      ]
     },
     {
       "id": "b_ign",
@@ -315,7 +518,15 @@
       "type": "backend",
       "label": "Ya procesado",
       "sublabel": "200 duplicado, sin cambios",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/domain/payment_event.go",
+          "line": 44,
+          "label": "Qué hace la orden ante un aviso de pago",
+          "end_line": 59
+        }
+      ]
     },
     {
       "id": "b_none",
@@ -324,7 +535,15 @@
       "type": "backend",
       "label": "orderId inexistente",
       "sublabel": "se registra · 200",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/application/webhook.go",
+          "line": 14,
+          "label": "Procesar el aviso de pago",
+          "end_line": 33
+        }
+      ]
     },
     {
       "id": "b_final",
@@ -333,7 +552,15 @@
       "type": "security",
       "label": "PAID, ISSUING o estado final",
       "sublabel": "sin cambio · aprobado sobre FAILED: REFUND_REQUIRED",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/domain/payment_event.go",
+          "line": 44,
+          "label": "Qué hace la orden ante un aviso de pago",
+          "end_line": 59
+        }
+      ]
     },
     {
       "id": "b_pend",
@@ -342,7 +569,21 @@
       "type": "backend",
       "label": "Guardar pendiente",
       "sublabel": "QUOTED · 200 registrado, pendiente",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/webhook.go",
+          "line": 154,
+          "label": "Reaplicar avisos guardados",
+          "end_line": 230
+        },
+        {
+          "path": "orchestrator/internal/orders/domain/payment_event.go",
+          "line": 44,
+          "label": "Qué hace la orden ante un aviso de pago",
+          "end_line": 59
+        }
+      ]
     },
     {
       "id": "b_rej",
@@ -351,7 +592,21 @@
       "type": "security",
       "label": "401 / 400",
       "sublabel": "no cambia la orden",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/payments/adapters/httpapi/handler.go",
+          "line": 71,
+          "label": "Recibir el webhook: firma, formato, 200",
+          "end_line": 103
+        },
+        {
+          "path": "orchestrator/internal/payments/adapters/httpapi/handler.go",
+          "line": 135,
+          "label": "Validar el formato del aviso",
+          "end_line": 151
+        }
+      ]
     },
     {
       "id": "c_iss",
@@ -360,7 +615,15 @@
       "type": "backend",
       "label": "1 · Emitir",
       "sublabel": "orden en ISSUING",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/issuing/application/service.go",
+          "line": 36,
+          "label": "Procesar el mensaje de emisión",
+          "end_line": 94
+        }
+      ]
     },
     {
       "id": "c_call",
@@ -369,7 +632,21 @@
       "type": "backend",
       "label": "2 · Consulta y emite",
       "sublabel": "emite · externalRef = orderId",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/issuing/adapters/out/issuingclient/client.go",
+          "line": 67,
+          "label": "Llamada al servicio de emisión",
+          "end_line": 110
+        },
+        {
+          "path": "issuing-service/src/Emission/Adapters/In/IssuingEndpoint.cs",
+          "line": 83,
+          "label": "POST /issuing/policies",
+          "end_line": 146
+        }
+      ]
     },
     {
       "id": "c_to",
@@ -379,7 +656,21 @@
       "label": "3 · Emite pero no responde en 10 s",
       "sublabel": "ResultadoDesconocido · sigue ISSUING",
       "explanation": "ADR-0005: espera máxima 10 s por llamada. Contratos §5: reintentable con la misma externalRef.",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/issuing/adapters/out/issuingclient/client.go",
+          "line": 112,
+          "label": "Resultado desconocido tras el timeout",
+          "end_line": 114
+        },
+        {
+          "path": "issuing-service/src/Emission/Application/IssuePolicyService.cs",
+          "line": 36,
+          "label": "Consulta por externalRef y emite",
+          "end_line": 73
+        }
+      ]
     },
     {
       "id": "c_retry",
@@ -388,7 +679,21 @@
       "type": "backend",
       "label": "4 · Reintento: consulta previa",
       "sublabel": "misma externalRef",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "issuing-service/src/Emission/Application/IssuePolicyService.cs",
+          "line": 36,
+          "label": "Consulta por externalRef y emite",
+          "end_line": 73
+        },
+        {
+          "path": "issuing-service/src/Emission/Adapters/Out/LegacyIssuerClient.cs",
+          "line": 25,
+          "label": "Consultar póliza por externalRef",
+          "end_line": 47
+        }
+      ]
     },
     {
       "id": "c_exists",
@@ -397,7 +702,15 @@
       "type": "database",
       "label": "5 · Póliza existe",
       "sublabel": "Emitida · no reemite",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "issuing-service/src/Emission/Application/IssuePolicyService.cs",
+          "line": 36,
+          "label": "Consulta por externalRef y emite",
+          "end_line": 73
+        }
+      ]
     },
     {
       "id": "c_done",
@@ -405,7 +718,15 @@
       "col": 5,
       "type": "database",
       "label": "6 · ISSUED + evento",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/issuing.go",
+          "line": 112,
+          "label": "Emitida: ISSUED + evento",
+          "end_line": 146
+        }
+      ]
     },
     {
       "id": "c_recon",
@@ -415,7 +736,21 @@
       "label": "Reconciliación",
       "sublabel": "ISSUING +30 min · reencola, no consulta",
       "explanation": "ADR-0005 (Reconciliación por estado): asegura un mensaje pendiente en el outbox; el servicio de emisión consulta antes de emitir.",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/reconciliation/application/service.go",
+          "line": 156,
+          "label": "Reanudar ISSUING",
+          "end_line": 166
+        },
+        {
+          "path": "orchestrator/internal/payments/adapters/out/pspclient/client.go",
+          "line": 84,
+          "label": "Consultar el pago por orderId",
+          "end_line": 109
+        }
+      ]
     },
     {
       "id": "d_relay",
@@ -424,7 +759,15 @@
       "type": "backend",
       "label": "1 · Relay toma pendientes",
       "sublabel": "los marca IN_FLIGHT",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/platform/outbox/relay.go",
+          "line": 90,
+          "label": "Relay: reclamar pendientes",
+          "end_line": 108
+        }
+      ]
     },
     {
       "id": "d_call",
@@ -433,7 +776,15 @@
       "type": "backend",
       "label": "2 · Consulta y emite",
       "sublabel": "consulta por externalRef y emite",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/issuing/adapters/out/issuingclient/client.go",
+          "line": 67,
+          "label": "Llamada al servicio de emisión",
+          "end_line": 110
+        }
+      ]
     },
     {
       "id": "d_down",
@@ -442,7 +793,21 @@
       "type": "security",
       "label": "3 · Técnico: 5xx o red",
       "sublabel": "caída total del emisor",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/issuing/application/guard.go",
+          "line": 27,
+          "label": "Emisión protegida por el breaker",
+          "end_line": 51
+        },
+        {
+          "path": "orchestrator/internal/issuing/adapters/out/issuingclient/client.go",
+          "line": 112,
+          "label": "Resultado desconocido tras el timeout",
+          "end_line": 114
+        }
+      ]
     },
     {
       "id": "d_open",
@@ -452,7 +817,21 @@
       "label": "4 · Breaker ABIERTO",
       "sublabel": "5 fallos · en cola sin gastar reintentos",
       "explanation": "ADR-0005 (Breaker abierto y reintentos): la orden sigue en ISSUING, observable; solo cuentan las llamadas hechas.",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/platform/resilience/breaker.go",
+          "line": 83,
+          "label": "Breaker: permitir o abrir",
+          "end_line": 101
+        },
+        {
+          "path": "orchestrator/internal/platform/resilience/breaker.go",
+          "line": 130,
+          "label": "Breaker: contar fallas",
+          "end_line": 142
+        }
+      ]
     },
     {
       "id": "d_half",
@@ -461,7 +840,15 @@
       "type": "messagebus",
       "label": "5 · Semiabierto",
       "sublabel": "llamada de prueba a los 30 s",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/platform/resilience/breaker.go",
+          "line": 83,
+          "label": "Breaker: permitir o abrir",
+          "end_line": 101
+        }
+      ]
     },
     {
       "id": "d_ok",
@@ -470,7 +857,15 @@
       "type": "database",
       "label": "6 · Emitida · ISSUED",
       "sublabel": "2 éxitos: breaker CERRADO",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/issuing.go",
+          "line": 112,
+          "label": "Emitida: ISSUED + evento",
+          "end_line": 146
+        }
+      ]
     },
     {
       "id": "d_dlq",
@@ -479,7 +874,21 @@
       "type": "security",
       "label": "DLQ y REFUND_REQUIRED",
       "sublabel": "5 reintentos agotados",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/issuing.go",
+          "line": 152,
+          "label": "DLQ y REFUND_REQUIRED",
+          "end_line": 189
+        },
+        {
+          "path": "orchestrator/internal/issuing/application/service.go",
+          "line": 106,
+          "label": "Enterrar el mensaje (DLQ)",
+          "end_line": 113
+        }
+      ]
     },
     {
       "id": "e_list",
@@ -488,7 +897,21 @@
       "type": "frontend",
       "label": "1 · Lista REFUND_REQUIRED",
       "sublabel": "GET /orders?status=",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/operations/adapters/httpapi/console.go",
+          "line": 73,
+          "label": "GET /orders: lista filtrada",
+          "end_line": 95
+        },
+        {
+          "path": "console/src/features/orders/orders-list.tsx",
+          "line": 28,
+          "label": "Lista de órdenes",
+          "end_line": 255
+        }
+      ]
     },
     {
       "id": "e_det",
@@ -497,7 +920,21 @@
       "type": "frontend",
       "label": "2 · Detalle y línea de tiempo",
       "sublabel": "GET /orders/{id}",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/operations/adapters/httpapi/console.go",
+          "line": 188,
+          "label": "GET /orders/{id}: detalle",
+          "end_line": 213
+        },
+        {
+          "path": "console/src/features/orders/order-detail.tsx",
+          "line": 22,
+          "label": "Detalle de la orden",
+          "end_line": 123
+        }
+      ]
     },
     {
       "id": "e_conf",
@@ -506,7 +943,15 @@
       "type": "messagebus",
       "label": "3 · Confirmación",
       "sublabel": "sesión autenticada",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "console/src/features/orders/order-actions.tsx",
+          "line": 34,
+          "label": "Acciones con confirmación y motivo",
+          "end_line": 174
+        }
+      ]
     },
     {
       "id": "e_retry",
@@ -516,7 +961,21 @@
       "label": "4 · retry-issue",
       "sublabel": "POST /orders/{id}/actions",
       "explanation": "Contratos §4. POST /orders/{id}/actions (retry-issue o mark-reversal).",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/operations/application/console.go",
+          "line": 152,
+          "label": "Acción del operador y auditoría",
+          "end_line": 172
+        },
+        {
+          "path": "orchestrator/internal/operations/adapters/httpapi/console.go",
+          "line": 220,
+          "label": "POST /orders/{id}/actions",
+          "end_line": 268
+        }
+      ]
     },
     {
       "id": "e_iss",
@@ -524,7 +983,15 @@
       "col": 4,
       "type": "backend",
       "label": "5 · OPS_ACTIONS + ISSUING",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/operations/application/console.go",
+          "line": 152,
+          "label": "Acción del operador y auditoría",
+          "end_line": 172
+        }
+      ]
     },
     {
       "id": "e_sse",
@@ -534,7 +1001,21 @@
       "label": "6 · Pantalla actualizada",
       "sublabel": "SSE, sin recargar",
       "explanation": "ADR-0010. ⚠ sin verificar: ruta y formato del evento SSE.",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/operations/adapters/httpapi/events.go",
+          "line": 47,
+          "label": "GET /events (SSE)",
+          "end_line": 114
+        },
+        {
+          "path": "console/src/features/orders/use-order-stream.ts",
+          "line": 20,
+          "label": "Actualización en vivo (SSE)",
+          "end_line": 78
+        }
+      ]
     },
     {
       "id": "e_manual",
@@ -543,7 +1024,15 @@
       "type": "external",
       "label": "Reverso manual",
       "sublabel": "operaciones, a mano",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/operations/application/console.go",
+          "line": 152,
+          "label": "Acción del operador y auditoría",
+          "end_line": 172
+        }
+      ]
     },
     {
       "id": "e_mark",
@@ -552,7 +1041,21 @@
       "type": "frontend",
       "label": "mark-reversal",
       "sublabel": "confirmación · sesión autenticada",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/operations/application/console.go",
+          "line": 152,
+          "label": "Acción del operador y auditoría",
+          "end_line": 172
+        },
+        {
+          "path": "orchestrator/internal/operations/adapters/httpapi/console.go",
+          "line": 220,
+          "label": "POST /orders/{id}/actions",
+          "end_line": 268
+        }
+      ]
     },
     {
       "id": "e_ref",
@@ -561,7 +1064,15 @@
       "type": "external",
       "label": "OPS_ACTIONS + REFUNDED",
       "sublabel": "+ evento",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/operations/application/console.go",
+          "line": 152,
+          "label": "Acción del operador y auditoría",
+          "end_line": 172
+        }
+      ]
     }
   ],
   "edges": [

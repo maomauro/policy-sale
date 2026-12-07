@@ -18198,5 +18198,41 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
     });
   </script>
+
+
+
+
+
+<!--policy-sale-pasaporte-->
+<style>
+.container{max-width:min(1500px, calc(100vw - 2rem))!important}
+.diagram-container{height:auto!important;min-height:0!important;display:block!important;overflow:visible}
+.diagram-container>svg{width:100%!important;height:auto!important;max-width:100%!important;display:block}
+.focus-chip{transform:scale(1.4);transform-origin:left center;max-height:calc((100% - 2rem) / 1.4);overflow-x:hidden;overflow-y:auto}
+/* Más ancho (no más alto): las rutas de la fuente verificada caben en una línea sin recortes. */
+.focus-chip{width:min(32rem,calc((100% - 3rem) / 1.4))}
+@media (max-width:720px){.focus-chip{transform:none;max-height:none}}
+</style>
+<script>
+(function () {
+  var chip = document.getElementById('focus-chip');
+  if (!chip) return;
+  var dy = 0;
+  function fit() {
+    if (chip.hidden || !chip.offsetParent) return;
+    var c = chip.offsetParent.getBoundingClientRect();
+    var r = chip.getBoundingClientRect();
+    var top = r.top - dy, bottom = r.bottom - dy, n = 0, m = 8;
+    if (top < c.top + m) n = c.top + m - top;
+    else if (bottom > c.bottom - m) n = c.bottom - m - bottom;
+    n = Math.round(n);
+    if (n !== dy) { dy = n; chip.style.translate = '0 ' + n + 'px'; }
+  }
+  new MutationObserver(fit).observe(chip, { attributes: true, childList: true, subtree: true });
+  window.addEventListener('resize', fit);
+  fit();
+})();
+</script>
+<!--/policy-sale-pasaporte-->
 </body>
 </html>

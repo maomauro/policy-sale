@@ -138,6 +138,18 @@ func (h *Handler) settleAndNotify(ctx context.Context, orderID string, cfg chaos
 
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
+	if chaos.Hit(cfg.InvalidRate) {
+		// Un solo intento, sin duplicado: el pago ya quedó decidido aquí y el orquestador lo
+		// recupera con la reconciliación.
+		if err := h.notifier.SendInvalid(ctx, ev, corr); err != nil {
+			h.notifier.Log.Warn("webhook con formato inválido rechazado por el orquestador (esperado)",
+				"orderId", orderID, "eventId", ev.EventID, "correlationId", corr, "error", err)
+			return
+		}
+		h.notifier.Log.Info("webhook con formato inválido entregado",
+			"orderId", orderID, "eventId", ev.EventID, "correlationId", corr)
+		return
+	}
 	times := 1
 	if chaos.Hit(cfg.DuplicateRate) {
 		times = 2

@@ -32,6 +32,11 @@
           "label": "Cierre manual"
         }
       }
+    },
+    "repository": {
+      "url": "https://github.com/maomauro/policy-sale",
+      "revision": "8cc782ead32a259adf162debdfa41f6f7cbf583f",
+      "link_mode": "local-only"
     }
   },
   "lanes": [
@@ -87,7 +92,27 @@
       "type": "frontend",
       "label": "POST /orders",
       "sublabel": "Idempotency-Key",
-      "tag": "400 · 401 · 422 · 202"
+      "tag": "400 · 401 · 422 · 202",
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/adapters/httpapi/handler.go",
+          "line": 73,
+          "label": "POST /orders: clave, validación, 202",
+          "end_line": 118
+        },
+        {
+          "path": "orchestrator/internal/orders/application/service.go",
+          "line": 51,
+          "label": "Crear orden y avanzar el flujo",
+          "end_line": 60
+        },
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/repository.go",
+          "line": 69,
+          "label": "Idempotencia: orden y clave en una transacción",
+          "end_line": 120
+        }
+      ]
     },
     {
       "id": "webhook",
@@ -97,7 +122,27 @@
       "type": "messagebus",
       "label": "Webhook de pago",
       "sublabel": "orderId · eventId",
-      "tag": "200 · 400 · 401 · 5xx"
+      "tag": "200 · 400 · 401 · 5xx",
+      "sources": [
+        {
+          "path": "orchestrator/internal/payments/adapters/httpapi/handler.go",
+          "line": 71,
+          "label": "Recibir el webhook: firma, formato, 200",
+          "end_line": 103
+        },
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/webhook.go",
+          "line": 84,
+          "label": "Registrar aviso: duplicado, estado, PAID",
+          "end_line": 143
+        },
+        {
+          "path": "orchestrator/internal/orders/domain/payment_event.go",
+          "line": 44,
+          "label": "Qué hace la orden ante un aviso de pago",
+          "end_line": 59
+        }
+      ]
     },
     {
       "id": "recon",
@@ -105,7 +150,27 @@
       "col": 5,
       "type": "cloud",
       "label": "Reconciliación",
-      "sublabel": "cada 5 min"
+      "sublabel": "cada 5 min",
+      "sources": [
+        {
+          "path": "orchestrator/internal/reconciliation/application/service.go",
+          "line": 82,
+          "label": "Reconciliación: una pasada",
+          "end_line": 107
+        },
+        {
+          "path": "orchestrator/internal/reconciliation/application/service.go",
+          "line": 169,
+          "label": "Recuperar PAYMENT_PENDING",
+          "end_line": 227
+        },
+        {
+          "path": "orchestrator/internal/reconciliation/application/service.go",
+          "line": 156,
+          "label": "Reanudar ISSUING",
+          "end_line": 166
+        }
+      ]
     },
     {
       "id": "created",
@@ -113,7 +178,21 @@
       "col": 0,
       "type": "backend",
       "label": "CREATED",
-      "sublabel": "clave + orden, 1 tx"
+      "sublabel": "clave + orden, 1 tx",
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/domain/status.go",
+          "line": 28,
+          "label": "Transiciones permitidas entre estados",
+          "end_line": 36
+        },
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/repository.go",
+          "line": 69,
+          "label": "Idempotencia: orden y clave en una transacción",
+          "end_line": 120
+        }
+      ]
     },
     {
       "id": "quoted",
@@ -121,7 +200,21 @@
       "col": 1,
       "type": "backend",
       "label": "QUOTED",
-      "sublabel": "valid_until"
+      "sublabel": "valid_until",
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/application/service.go",
+          "line": 91,
+          "label": "Cotizar y cobrar (run)",
+          "end_line": 152
+        },
+        {
+          "path": "orchestrator/internal/quoting/adapters/out/quoterclient/client.go",
+          "line": 57,
+          "label": "Cliente del cotizador",
+          "end_line": 90
+        }
+      ]
     },
     {
       "id": "payment_pending",
@@ -130,7 +223,21 @@
       "width": 120,
       "type": "backend",
       "label": "PAYMENT_PENDING",
-      "sublabel": "no vence"
+      "sublabel": "no vence",
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/application/service.go",
+          "line": 175,
+          "label": "Crear el pago (pay)",
+          "end_line": 219
+        },
+        {
+          "path": "orchestrator/internal/payments/adapters/out/pspclient/client.go",
+          "line": 54,
+          "label": "Cliente de la pasarela: crear pago",
+          "end_line": 81
+        }
+      ]
     },
     {
       "id": "paid",
@@ -138,7 +245,21 @@
       "col": 3,
       "type": "backend",
       "label": "PAID",
-      "sublabel": "+ outbox, 1 tx"
+      "sublabel": "+ outbox, 1 tx",
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/domain/payment_event.go",
+          "line": 44,
+          "label": "Qué hace la orden ante un aviso de pago",
+          "end_line": 59
+        },
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/webhook.go",
+          "line": 84,
+          "label": "Registrar aviso: duplicado, estado, PAID",
+          "end_line": 143
+        }
+      ]
     },
     {
       "id": "issuing",
@@ -146,14 +267,48 @@
       "col": 4,
       "type": "backend",
       "label": "ISSUING",
-      "sublabel": "breaker · 5 reintentos"
+      "sublabel": "breaker · 5 reintentos",
+      "sources": [
+        {
+          "path": "orchestrator/internal/issuing/application/service.go",
+          "line": 36,
+          "label": "Procesar el mensaje de emisión",
+          "end_line": 94
+        },
+        {
+          "path": "orchestrator/internal/platform/outbox/relay.go",
+          "line": 110,
+          "label": "Relay: procesar y reprogramar",
+          "end_line": 137
+        },
+        {
+          "path": "orchestrator/internal/issuing/adapters/out/issuingclient/client.go",
+          "line": 67,
+          "label": "Llamada al servicio de emisión",
+          "end_line": 110
+        }
+      ]
     },
     {
       "id": "issued",
       "lane": "orden",
       "col": 5,
       "type": "database",
-      "label": "ISSUED"
+      "label": "ISSUED",
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/issuing.go",
+          "line": 112,
+          "label": "Emitida: ISSUED + evento",
+          "end_line": 146
+        },
+        {
+          "path": "orchestrator/internal/orders/domain/order.go",
+          "line": 57,
+          "label": "Cerrar la orden como ISSUED",
+          "end_line": 68
+        }
+      ]
     },
     {
       "id": "failed",
@@ -161,7 +316,21 @@
       "col": 1,
       "type": "security",
       "label": "FAILED",
-      "sublabel": "202 con FAILED"
+      "sublabel": "202 con FAILED",
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/application/service.go",
+          "line": 240,
+          "label": "Pasar la orden a FAILED",
+          "end_line": 253
+        },
+        {
+          "path": "orchestrator/internal/orders/domain/payment_event.go",
+          "line": 44,
+          "label": "Qué hace la orden ante un aviso de pago",
+          "end_line": 59
+        }
+      ]
     },
     {
       "id": "refund_required",
@@ -170,7 +339,27 @@
       "width": 120,
       "type": "security",
       "label": "REFUND_REQUIRED",
-      "sublabel": "decide un operador"
+      "sublabel": "decide un operador",
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/issuing.go",
+          "line": 152,
+          "label": "DLQ y REFUND_REQUIRED",
+          "end_line": 189
+        },
+        {
+          "path": "orchestrator/internal/orders/domain/payment_event.go",
+          "line": 44,
+          "label": "Qué hace la orden ante un aviso de pago",
+          "end_line": 59
+        },
+        {
+          "path": "orchestrator/internal/issuing/application/service.go",
+          "line": 106,
+          "label": "Enterrar el mensaje (DLQ)",
+          "end_line": 113
+        }
+      ]
     },
     {
       "id": "refunded",
@@ -178,7 +367,21 @@
       "col": 5,
       "type": "external",
       "label": "REFUNDED",
-      "sublabel": "reverso manual"
+      "sublabel": "reverso manual",
+      "sources": [
+        {
+          "path": "orchestrator/internal/operations/application/console.go",
+          "line": 152,
+          "label": "Acción del operador y auditoría",
+          "end_line": 172
+        },
+        {
+          "path": "orchestrator/internal/operations/adapters/httpapi/console.go",
+          "line": 220,
+          "label": "POST /orders/{id}/actions",
+          "end_line": 268
+        }
+      ]
     }
   ],
   "edges": [

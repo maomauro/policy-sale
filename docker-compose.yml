@@ -26,6 +26,7 @@ services:
     environment:
       WEBHOOK_URL: http://orchestrator:8080/webhooks/payments
       WEBHOOK_SECRET_CURRENT: ${WEBHOOK_SECRET_CURRENT:?Define WEBHOOK_SECRET_CURRENT en .env}
+      CHAOS_PROFILE: ${CHAOS_PROFILE:-}  # vacío = camino feliz; annex-b = fallos mínimos del Anexo B
     ports:
       - "127.0.0.1:8081:8081"  # solo tu máquina: el evaluador llama POST /chaos
     healthcheck:

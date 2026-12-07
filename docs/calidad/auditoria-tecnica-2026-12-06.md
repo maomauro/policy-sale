@@ -124,7 +124,7 @@ No se encontraron ficheros `.log`, `.tmp`, `.DS_Store`, claves, `*.tfvars` ni `n
 - [x] Autenticar al orquestador ante el servicio de emisión (`5cbfa0c`, `f78bea3`, `818959c`)
 - [x] Subir la cobertura de `httpx` y `database` (`320aba6`)
 - [x] Declarar las dependencias entre dominios (ADR-0012, `90f885d`, `b55a52f`)
-- [ ] Entregar o declarar `review/`, `lead/`, `mobile/`, el video y la arquitectura móvil
+- [~] Entregar o declarar `review/`, `lead/`, `mobile/`, el video y la arquitectura móvil: `review/`, `lead/`, `mobile/` y la arquitectura móvil quedaron declarados como no entregados el 7 dic 2026 (README §7 y cada carpeta); el video sigue pendiente
 - [x] Verificar los diagramas contra el código: se revisaron los textos de 1b, 8e, 9e y CU-10, se regeneraron los circuitos 8e y 9e y se re-exportaron a la wiki los SVG de 8e, 9c y 9e (`215e9bb` en la wiki). Los otros 21 SVG de la wiki no se re-exportaron porque no se encontró el conversor que los generó
 - [x] Verificar la ejecución real del CI en Node 26: en el PR #53 el job `console` pasó en Node 26, y `main` también salió en verde tras fusionarlo (CI #120)
 - [x] Ejecutar `terraform validate`: pasa con Terraform 1.9 y el proveedor AWS v6.75.0 (7 dic 2026, con Docker en el equipo del autor). No se ejecutó `plan` ni `apply`
