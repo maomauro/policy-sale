@@ -1,6 +1,6 @@
 # Arquitectura
 
-> Fuente: wiki del proyecto, páginas bajo `/Arquitectura/Diagramas`. Sincronizado el 2026-12-03. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, páginas bajo `/Arquitectura/Diagramas`. Sincronizado el 2026-12-06. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Colección de los diagramas de policy-sale. La arquitectura sigue el modelo C4: contexto, contenedores, componentes y código. El detalle por sección está en [`arc42/arc42.md`](arc42/arc42.md).
 

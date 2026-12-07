@@ -84,23 +84,23 @@ No se encontraron ficheros `.log`, `.tmp`, `.DS_Store`, claves, `*.tfvars` ni `n
 2. Actualizar README §6.4, CLAUDE.md «Comandos» y el CHANGELOG para que describan el estado real.
 3. Agregar `HEALTHCHECK` (o `healthcheck` en compose) a los cuatro servicios y usar `condition: service_healthy` en las dependencias.
 4. Etiquetar la prueba de RC-11 con su identificador, por ejemplo `TestRC11_...`.
-5. Llenar `tests/chaos` y `tests/contract`, o quitarlas del README. Ampliar el smoke con webhook duplicado, webhook fuera de orden y reconciliación.
+5. Llenar `tests/chaos` y `tests/contract`, o quitarlas del README. Ampliar el smoke con webhook duplicado, webhook fuera de orden y reconciliación. **Atendido:** `tests/contract` tiene los casos compartidos (`d777416`); el smoke suma el webhook duplicado y el fuera de orden (`da76dec`); `tests/chaos/README.md` declara que la reconciliación no entra al smoke porque corre cada 5 minutos y la cubren las pruebas de integración.
 
 **Media**
 6. Mover las reglas de validación de `orders` al dominio y definirlas en un único documento común con el servicio C#.
 7. Unificar el layout de adaptadores con lo que dice CLAUDE.md (o actualizar CLAUDE.md) y eliminar las carpetas `in/` y `out/` que quedaron vacías.
-8. Agregar al CI análisis estático (`staticcheck` o `golangci-lint`), un umbral de cobertura y escaneo de vulnerabilidades (`govulncheck`; `npm audit` y `dotnet list package --vulnerable` ya salieron limpios en esta corrida).
-9. Quitar `--if-present` de los pasos de consola en el CI: si alguien renombra un script, hoy se omite en silencio. Quitar también el job `detect`, cuyo comentario («mientras la estructura base aún está vacía») ya no aplica.
+8. Agregar al CI análisis estático (`staticcheck` o `golangci-lint`), un umbral de cobertura y escaneo de vulnerabilidades (`govulncheck`; `npm audit` y `dotnet list package --vulnerable` ya salieron limpios en esta corrida). **Atendido** en `8347d46`: `staticcheck`, `govulncheck`, umbral de cobertura (60 % orquestador, 65 % simulador; medidas el 6 dic en 61,0 % y 68,0 %) y los pasos de vulnerabilidades de .NET y consola.
+9. Quitar `--if-present` de los pasos de consola en el CI: si alguien renombra un script, hoy se omite en silencio. Quitar también el job `detect`, cuyo comentario («mientras la estructura base aún está vacía») ya no aplica. **Atendido** en `8347d46`.
 10. Cambiar `"8080:8080"` por `"127.0.0.1:8080:8080"`.
-11. Pasar `engines` de la consola a Node 26 (hoy `>=22.12`), para igualar la versión base de CLAUDE.md.
-12. Añadir `.github/dependabot.yml` y un `SECURITY.md`. Hoy `.github/` solo tiene la plantilla de PR y el workflow.
+11. Pasar `engines` de la consola a Node 26 (hoy `>=22.12`), para igualar la versión base de CLAUDE.md. **Atendido** en `71ab472` (`>=26`).
+12. Añadir `.github/dependabot.yml` y un `SECURITY.md`. Hoy `.github/` solo tiene la plantilla de PR y el workflow. **Atendido** en `71ab472`.
 
 **Baja**
 13. Decidir qué hacer con los 11 HTML de circuitos (8,9 MB en total).
 14. Eliminar `fakeQuoter.set`, el único código muerto.
-15. Corregir el comentario de `tests/e2e/smoke.sh`: dice «tres casos» y enumera seis.
-16. Actualizar la fecha de sincronización de `docs/architecture.md`.
-17. Marcar §4 de Contratos como implementada y quitar «(borrador)» de `docs/README.md`.
+15. Corregir el comentario de `tests/e2e/smoke.sh`: dice «tres casos» y enumera seis. **Atendido** en `da76dec` (ahora son nueve casos).
+16. Actualizar la fecha de sincronización de `docs/architecture.md`. **Atendido:** 2026-12-06.
+17. Marcar §4 de Contratos como implementada y quitar «(borrador)» de `docs/README.md`. **Atendido** (el commit de sincronización de Contratos §4).
 18. Borrar las 37 ramas locales fusionadas.
 
 ## 6. Checklist de Entrega (Acciones a tomar)
@@ -112,15 +112,17 @@ No se encontraron ficheros `.log`, `.tmp`, `.DS_Store`, claves, `*.tfvars` ni `n
 - [x] Eliminar `fakeQuoter.set` en `resume_test.go` (`ec6e861`)
 - [x] Reescribir README §6.4, el estado «en construcción» y la fila de `infra/` en la tabla de componentes (fila de `infra/` en `e435ac2`)
 - [x] Actualizar CLAUDE.md «Comandos» y el CHANGELOG
-- [ ] Marcar §4 de `contratos.md` como implementada; actualizar la fecha de `docs/architecture.md` (en la wiki primero)
+- [x] Marcar §4 de `contratos.md` como implementada; actualizar la fecha de `docs/architecture.md`
 - [x] Renombrar la prueba de RC-11 con su identificador (`210fdc7`)
 - [x] Agregar `HEALTHCHECK` y `service_healthy` en compose (`e7908a0`)
 - [x] Publicar `8080` solo en `127.0.0.1` (`b10221a`)
-- [ ] Ampliar `tests/e2e/smoke.sh` con webhook duplicado, fuera de orden y reconciliación, o vaciar el README de `tests/chaos` y `tests/contract`
-- [ ] Agregar `staticcheck`/`golangci-lint`, umbral de cobertura y `govulncheck` al CI; quitar `--if-present` y el job `detect`
+- [x] Ampliar `tests/e2e/smoke.sh` con webhook duplicado y fuera de orden; la reconciliación queda declarada fuera del smoke en `tests/chaos/README.md` (`da76dec`)
+- [x] Agregar `staticcheck`, umbral de cobertura y `govulncheck` al CI; quitar `--if-present` y el job `detect` (`8347d46`)
+- [x] Agregar Dependabot, `SECURITY.md` y `engines` de la consola a Node 26 (`71ab472`)
+- [x] Actualizar la estrategia de pruebas (`7be6896`) y los textos de los diagramas 8e y 9e (`c9b00f4`)
 - [x] Mover las reglas de validación al dominio o documentar la duplicación con el servicio C# (`ed128e5`, `d777416`)
 - [x] Autenticar al orquestador ante el servicio de emisión (`5cbfa0c`, `f78bea3`, `818959c`)
 - [x] Subir la cobertura de `httpx` y `database` (`320aba6`)
 - [x] Declarar las dependencias entre dominios (ADR-0012, `90f885d`, `b55a52f`)
 - [ ] Entregar o declarar `review/`, `lead/`, `mobile/`, el video y la arquitectura móvil
-- [ ] Verificar a mano lo no verificable: diagramas renderizados contra el código, wiki, tablero, ejecución real del CI en Node 26 y `terraform validate`
+- [ ] Verificar a mano lo no verificable: ejecución real del CI en Node 26 (se verá en el PR) y `terraform validate`. Diagramas: se revisaron los textos de 1b, 8e, 9e y CU-10 contra el código y se re-exportaron a la wiki los SVG de 8e, 9c y 9e (`215e9bb` en la wiki); los otros 21 SVG de la wiki no se re-exportaron porque el conversor que los generó ya no existe.
