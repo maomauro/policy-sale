@@ -1,6 +1,8 @@
 # Informe de Auditoría Técnica - policy-sale
 **Fecha:** 2026-12-06 | **Auditor:** Claude AI
 
+> Seguimiento (6 dic 2026, noche). Los hallazgos de las secciones 2 y 3 y los de documentación del README, CLAUDE.md y CHANGELOG se atendieron en el PR de la rama `fix/auditoria-hallazgos`; cada uno lleva su commit. Lo que sigue abierto aparece sin marcar en el §6. Las secciones 1 a 5 describen el estado de `fd84fec` y no se reescriben.
+
 > Alcance y límites. Se ejecutaron en contenedores las pruebas y el análisis estático de los cuatro servicios sobre `main` (commit `fd84fec`). Lo que no se pudo comprobar con los archivos actuales figura como «No verificable»: los resultados del CI en GitHub, la wiki y el tablero de Azure, el aspecto visual de los diagramas y el `terraform validate`. La consola se probó con Node 24 y no con Node 26, que es la versión del CI.
 >
 > Las pruebas, la cobertura, `npm audit` y la búsqueda de secretos se ejecutaron en contenedores Docker y no quedó un registro adjunto, así que quien lea este informe debe repetirlas. Con Docker, desde la raíz: `docker run --rm -v "${PWD}/orchestrator:/app" -w /app golang:1.27 go test -race -cover ./...` (las pruebas de PostgreSQL necesitan `TEST_DATABASE_URL`), `dotnet test` en `issuing-service/`, `npm ci && npm test && npm audit --omit=dev` en `console/`, y `git log --all --oneline -- .env '*.tfvars' '*.pem' '*.key'` para el historial de secretos (debe salir vacío).
@@ -48,16 +50,16 @@ No se encontraron ficheros `.log`, `.tmp`, `.DS_Store`, claves, `*.tfvars` ni `n
   - **Datos personales y cacheo.** La placa y el documento no aparecen en los logs. No hay Redis ni caché en el código, como exige CLAUDE.md.
   - **Historial.** 140 commits: 89 de trabajo y 51 merges de pull request. Los 89 de trabajo llevan `Co-Authored-By`; los 51 merges, generados por GitHub, no. Los tipos de los 89 siguen Conventional Commits salvo uno.
 - **Desviaciones**
-  1. **Layout de adaptadores inconsistente con CLAUDE.md.** CLAUDE.md fija `adapters/in/` y `adapters/out/`, pero `orders`, `operations` y `payments` usan `adapters/httpapi` y `adapters/postgres` sin `in/out`, mientras que `quoting`, `payments` e `issuing` usan `adapters/out/<cliente>`. Las carpetas `in/` y `out/` vacías son el resto del esqueleto original.
-  2. **Reglas de negocio en el adaptador HTTP.** El rango de `vehicleYear`, los tipos `CAR`/`MOTORCYCLE`/`TRUCK` y los largos de placa, documento y ciudad se validan en `orders/adapters/httpapi/handler.go` (líneas 124 a 135), no en `orders/domain`. El servicio C# las repite en `RequestValidator.cs`. Hay dos copias de las mismas reglas y un cambio en una puede dejar la otra atrás.
-  3. **Dominios sin `domain/`.** `quoting`, `payments` e `issuing` tienen la carpeta `domain/` vacía. Tiene sentido porque son clientes de terceros, pero la estructura prometida no se nota.
-  4. **Acoplamiento entre `application`.** `orders/application` importa `payments/application` y `quoting/application`; `reconciliation` importa `orders` y `payments`, y `operations` importa `orders`. `issuing` se acopla solo por `orders/adapters`, que implementa su puerto. Son puertos y no adaptadores, así que es aceptable; lo declara el [ADR-0012](../adr/0012-dependencias-entre-dominios.md).
+  1. **Layout de adaptadores inconsistente con CLAUDE.md.** CLAUDE.md fija `adapters/in/` y `adapters/out/`, pero `orders`, `operations` y `payments` usan `adapters/httpapi` y `adapters/postgres` sin `in/out`, mientras que `quoting`, `payments` e `issuing` usan `adapters/out/<cliente>`. Las carpetas `in/` y `out/` vacías son el resto del esqueleto original. **Atendido:** el esqueleto vacío se quitó y CLAUDE.md describe el layout real (`e435ac2`).
+  2. **Reglas de negocio en el adaptador HTTP.** El rango de `vehicleYear`, los tipos `CAR`/`MOTORCYCLE`/`TRUCK` y los largos de placa, documento y ciudad se validan en `orders/adapters/httpapi/handler.go` (líneas 124 a 135), no en `orders/domain`. El servicio C# las repite en `RequestValidator.cs`. Hay dos copias de las mismas reglas y un cambio en una puede dejar la otra atrás. **Atendido:** las reglas pasaron a `orders/domain` y los dos servicios prueban los mismos casos de `tests/contract/validation-cases.json` (`ed128e5`, `d777416`).
+  3. **Dominios sin `domain/`.** `quoting`, `payments` e `issuing` tienen la carpeta `domain/` vacía. Tiene sentido porque son clientes de terceros, pero la estructura prometida no se nota. **Atendido:** se quitaron las carpetas vacías y CLAUDE.md dice que `domain/` existe solo donde hay reglas propias (`e435ac2`).
+  4. **Acoplamiento entre `application`.** `orders/application` importa `payments/application` y `quoting/application`; `reconciliation` importa `orders` y `payments`, y `operations` importa `orders`. `issuing` se acopla solo por `orders/adapters`, que implementa su puerto. Son puertos y no adaptadores, así que es aceptable (atendido con el ADR-0012, `90f885d`); lo declara el [ADR-0012](../adr/0012-dependencias-entre-dominios.md).
 - **Riesgos críticos**
-  1. **Regla RC-11 sin etiqueta.** Está cubierta por `TestRequire_ElOperadorSaleDelTokenYNoDeLaCabeceraXOperator` y `TestAcciones_AplicaConElOperadorDeLaSesionYNoDeLaCabecera`, pero ningún nombre lleva `RC11`, así que `go test -run RC11` no ejecuta nada. Las otras 19 reglas (RC-01 a RC-20) sí tienen pruebas con su identificador.
-  2. **Sin `HEALTHCHECK`.** Ningún Dockerfile ni servicio de compose lo define, salvo `postgres`. El orquestador depende de `simulator` e `issuing-service` con `service_started`, y la consola depende del orquestador sin comprobar que esté sano. El relay tolera el arranque tardío, pero un evaluador verá errores transitorios.
-  3. **Cobertura baja en puntos concretos.** `cmd/orchestrator/main.go` tiene 0 % (lo cubre el e2e), `platform/httpx` 22 % y `platform/database` 61 %.
-  4. **Puerto del orquestador abierto a toda la red.** `"8080:8080"` publica en todas las interfaces, mientras que el simulador usa `127.0.0.1:8081`. Para el entorno local conviene igualarlos.
-  5. **Autenticación entre orquestador y emisión.** Solo la protege la red interna; ya figura como pendiente en Contratos §7.
+  1. **Regla RC-11 sin etiqueta.** Está cubierta por `TestRequire_ElOperadorSaleDelTokenYNoDeLaCabeceraXOperator` y `TestAcciones_AplicaConElOperadorDeLaSesionYNoDeLaCabecera`, pero ningún nombre lleva `RC11`, así que `go test -run RC11` no ejecuta nada. Las otras 19 reglas (RC-01 a RC-20) sí tienen pruebas con su identificador. **Atendido:** las pruebas de RC-11 ahora llevan `RC11` (`210fdc7`).
+  2. **Sin `HEALTHCHECK`.** Ningún Dockerfile ni servicio de compose lo define, salvo `postgres`. El orquestador depende de `simulator` e `issuing-service` con `service_started`, y la consola depende del orquestador sin comprobar que esté sano. El relay tolera el arranque tardío, pero un evaluador verá errores transitorios. **Atendido:** los cuatro servicios tienen `HEALTHCHECK` y las dependencias esperan `service_healthy` (`e7908a0`).
+  3. **Cobertura baja en puntos concretos.** `cmd/orchestrator/main.go` tiene 0 % (lo cubre el e2e), `platform/httpx` 22 % y `platform/database` 61 %. **Atendido:** `httpx` sube a 95,9 % y `database` tiene pruebas de sus errores de conexión (`320aba6`).
+  4. **Puerto del orquestador abierto a toda la red.** `"8080:8080"` publica en todas las interfaces, mientras que el simulador usa `127.0.0.1:8081`. Para el entorno local conviene igualarlos. **Atendido:** ahora es `127.0.0.1:8080:8080` (`b10221a`).
+  5. **Autenticación entre orquestador y emisión.** Solo la protege la red interna; ya figura como pendiente en Contratos §7. **Atendido:** el orquestador envía `X-Api-Key` con `ISSUING_API_KEY` y el servicio de emisión responde `401` sin ella (`5cbfa0c`, `f78bea3`, `818959c`).
 
 ## 4. Validación de Documentación y Diagramas
 
@@ -103,19 +105,22 @@ No se encontraron ficheros `.log`, `.tmp`, `.DS_Store`, claves, `*.tfvars` ni `n
 
 ## 6. Checklist de Entrega (Acciones a tomar)
 
-- [ ] `git rm` de los 33 `.gitkeep` que ya conviven con archivos reales
-- [ ] Decidir y borrar las carpetas vacías del esqueleto (`adapters/in`, `adapters/out`, `*/domain` sin uso, `infra/compose`, `infra/docker`)
-- [ ] Borrar las 37 ramas locales fusionadas
-- [ ] Añadir `*.log`, `*.tmp` y `**/node_modules/` al `.gitignore`
-- [ ] Eliminar `fakeQuoter.set` en `resume_test.go`
-- [ ] Reescribir README §6.4, el estado «en construcción» y la fila de `infra/` en la tabla de componentes
-- [ ] Actualizar CLAUDE.md «Comandos» y el CHANGELOG
+- [x] `git rm` de los 33 `.gitkeep` que ya conviven con archivos reales (`7b718e4`)
+- [x] Decidir y borrar las carpetas vacías del esqueleto (`adapters/in`, `adapters/out`, `*/domain` sin uso, `infra/compose`, `infra/docker`) (`e435ac2`)
+- [x] Borrar las 37 ramas locales fusionadas (hecho en local, no deja commit)
+- [x] Añadir `*.log`, `*.tmp` y `**/node_modules/` al `.gitignore` (`34e27b4`)
+- [x] Eliminar `fakeQuoter.set` en `resume_test.go` (`ec6e861`)
+- [x] Reescribir README §6.4, el estado «en construcción» y la fila de `infra/` en la tabla de componentes (fila de `infra/` en `e435ac2`)
+- [x] Actualizar CLAUDE.md «Comandos» y el CHANGELOG
 - [ ] Marcar §4 de `contratos.md` como implementada; actualizar la fecha de `docs/architecture.md` (en la wiki primero)
-- [ ] Renombrar la prueba de RC-11 con su identificador
-- [ ] Agregar `HEALTHCHECK` y `service_healthy` en compose
-- [ ] Publicar `8080` solo en `127.0.0.1`
+- [x] Renombrar la prueba de RC-11 con su identificador (`210fdc7`)
+- [x] Agregar `HEALTHCHECK` y `service_healthy` en compose (`e7908a0`)
+- [x] Publicar `8080` solo en `127.0.0.1` (`b10221a`)
 - [ ] Ampliar `tests/e2e/smoke.sh` con webhook duplicado, fuera de orden y reconciliación, o vaciar el README de `tests/chaos` y `tests/contract`
 - [ ] Agregar `staticcheck`/`golangci-lint`, umbral de cobertura y `govulncheck` al CI; quitar `--if-present` y el job `detect`
-- [ ] Mover las reglas de validación al dominio o documentar la duplicación con el servicio C#
+- [x] Mover las reglas de validación al dominio o documentar la duplicación con el servicio C# (`ed128e5`, `d777416`)
+- [x] Autenticar al orquestador ante el servicio de emisión (`5cbfa0c`, `f78bea3`, `818959c`)
+- [x] Subir la cobertura de `httpx` y `database` (`320aba6`)
+- [x] Declarar las dependencias entre dominios (ADR-0012, `90f885d`, `b55a52f`)
 - [ ] Entregar o declarar `review/`, `lead/`, `mobile/`, el video y la arquitectura móvil
 - [ ] Verificar a mano lo no verificable: diagramas renderizados contra el código, wiki, tablero, ejecución real del CI en Node 26 y `terraform validate`
