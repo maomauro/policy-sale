@@ -39,7 +39,7 @@ Pasada del 7 dic, 02:15: de 20 ítems que se habían marcado como hechos, 10 que
 
 ## B. Bloque 2: code review (25 %), no se entrega
 
-**No se entrega** (decisión del 7 dic 2026, 09:57). Declarado en «Decisiones y renuncias», README §7 y la carpeta. Los ítems siguientes quedan sin hacer a propósito: no son pendientes. Carpeta: `/review/README.md`.
+**No se entrega** (decisión del 7 dic 2026, 09:57). Declarado en «Decisiones y renuncias», README §7 y la carpeta. Los ítems siguientes quedan sin hacer a propósito: no son pendientes. Carpeta: `/review/README.md`. En Azure Boards figuran en estado Removed con la etiqueta `no-se-entrega` (consulta compartida «No se entrega (foco 2)» y mosaicos del dashboard).
 
 - [ ] Fork de los 3 repos y SHA exacto de cada uno (`git rev-parse HEAD`)
 - [ ] Informe: tabla por repo con la plantilla del Anexo C (ID, severidad, repo y SHA, archivo y línea, evidencia, impacto en negocio, recomendación, esfuerzo)
@@ -99,7 +99,7 @@ El enunciado pide que esté **en el README** con diagrama. Hecho el 7 dic: READM
 - [x] 6.3 La alucinación: 6 casos (los 3 anteriores y PR #53 con cuerpo de ejemplo, "hotspot" de SonarCloud inexistente, `docker run` con el entrypoint equivocado)
 - [ ] 6.4 IA aplicada al code review: pasada de IA sobre un repo del Bloque 2 y comparación (qué vio la IA y tú no, al revés, y qué reportó mal). **No se hace**: depende del Bloque 2, que no se entrega; la sección 6.4 del README lo declara al inicio
 - [x] 6.5 Política de uso de IA: unas 250 palabras, cabe en una página. Reserva: la regla 8 dice que la entrada que no se puede explicar se borra; hoy hay 13 en estudio (ver abajo)
-- [~] Wiki "Registro de IA": 31 entradas. "Qué se pidió" de las entradas 22 a 27: no se conserva (Edgar no lo recuerda; está declarado en la página y no se rellenó de memoria); la 28 ya tiene su prompt. "¿Puedo explicarlo?" respondido el 7 dic: 18 en Sí y 13 **En estudio** (14 a 20 y 22 a 27, de las cuales 24 a 27 son el código). Pendiente: repasarlas con Claude y pasarlas a Sí antes de la entrega; las que no se puedan explicar se borran. El repo no tiene copia del registro
+- [~] Wiki "Registro de IA": 32 entradas. "Qué se pidió" de las entradas 22 a 27: no se conserva (Edgar no lo recuerda; está declarado en la página y no se rellenó de memoria); la 28 ya tiene su prompt. "¿Puedo explicarlo?" respondido el 7 dic: 19 en Sí y 13 **En estudio** (14 a 20 y 22 a 27, de las cuales 24 a 27 son el código). Pendiente: repasarlas con Claude y pasarlas a Sí antes de la entrega; las que no se puedan explicar se borran. El repo no tiene copia del registro
 
 ## G. Decisiones y renuncias (README §7, wiki, `docs/adr/decisiones-y-renuncias.md`)
 
@@ -124,10 +124,12 @@ El enunciado pide que esté **en el README** con diagrama. Hecho el 7 dic: READM
 - [ ] Cerrar el historial de commits y reconfirmar el CI en verde tras el último merge
 - [~] CI: los tests de Go que usan PostgreSQL no corrían (faltaba `TEST_DATABASE_URL`). Verificado el 7 dic con PostgreSQL 17 local: 372 pruebas pasan, 0 fallan, 0 omitidas, cobertura del orquestador 82,8 % con base de datos y 61,1 % sin ella. Decidido el 7 dic: se agregó el servicio al job de Go (`ci.yml`, commit `a5b6519`, ya en la rama); **falta ver la primera ejecución en verde en el PR**, y la estrategia de pruebas ya lo refleja
 - [~] Correr `./start.sh` en limpio en tu equipo antes de grabar el video. El smoke e2e ya se ejecutó el 7 dic (26 comprobaciones en verde, sin `CHAOS_PROFILE`); `annex-b` no se debe usar con el smoke
+- [~] Colección Postman (`tests/postman/e2e-collection.postman_collection.json` y `local.postman_environment.json`): generada por VS Code el 7 dic, 3 carpetas y 33 requests. Edgar reporta que con el sistema levantado newman pasa 75 aserciones sin fallos (carpetas por separado: 18, 26 y 31). Revisados los archivos: las variables `api_key`, `webhook_secret`, `operator_username` y `operator_password` van vacías. Reserva: la ejecución no la vi yo; falta revisar el contenido contra el código y versionarla (aún no tiene commit)
 - [ ] README en el orden exigido: levantar, video, diagrama, decisiones técnicas, móvil, reporte de IA, decisiones y renuncias
 - [x] `CHANGELOG.md` revisado contra el 6 y 7 dic: corregido el conteo del smoke y agregadas las entradas del 7 dic (7 dic)
 - [x] P-24 (README maestro y ADR) en Azure Boards: se dejó en Committed con un comentario que corrige el del 4 dic y lista lo pendiente (7 dic, opción A)
-- [~] Cerrar épicas E1 a E3 y features F1 a F9: hechos E1, E2 y F1 a F8 (Done, 7 dic). Siguen abiertos E3 y F9 porque P-24 está en Committed hasta que el README quede completo
+- [~] Cerrar épicas E1 a E3 y features F1 a F9: hechos E1, E2 y F1 a F8 (Done, 7 dic). Siguen abiertos E3 y F9 porque P-24 está en Committed hasta que el README quede completo. F13 y A-19 (Reporte de IA) pasaron a E3 con la etiqueta foco-1
+- [x] Azure Boards refleja el foco 2 como no entregado (7 dic, 10:28): E4, F10, F11, F12 y 17 PBIs en Removed con la etiqueta `no-se-entrega` y un comentario de la decisión (A-14 queda en Done); consulta compartida «No se entrega (foco 2)» (21 elementos) y dos mosaicos en el dashboard «policy-sale · Avance y backlog»
 - [x] Informe de auditoría técnica: última línea actualizada (`review/`, `lead/`, `mobile/` y arquitectura móvil declarados como no entregados; el video sigue pendiente)
 - [ ] Revisión final contra los descalificadores: código que no puedas explicar, PR contra un repo de terceros, hallazgos inventados, entrega sin video
 - [ ] `main` actualizado en GitHub y en Azure; no publicar el enunciado
@@ -158,3 +160,4 @@ El enunciado pide que esté **en el README** con diagrama. Hecho el 7 dic: READM
 - 7 dic 2026, mañana: bloque F cerrado salvo 6.4: 5 prompts literales, 6 casos de alucinación, herramientas actualizadas y Registro de IA con "¿Puedo explicarlo?" respondido (18 Sí y 13 En estudio) y "Qué se pidió" de 22 a 27 declarado como no conservado.
 - 7 dic 2026, mañana: bloque D cerrado salvo la vista del diagrama en GitHub. Wiki primero (Operación en AWS y Costo anual en AWS), luego el espejo en `docs/operacion/` y README §4.1. Cuentas verificadas con código: las 13 líneas del costo suman 4.045,75; el mes da 337,15; las cuatro partidas a 10 veces suman +1.851,12 (total 5.896,87). Datos externos contrastados con la fuente oficial: EKS USD 0,10 por clúster-hora y tiempo de inactividad del ALB de 60 s. Hallazgo: una orden en REFUND_REQUIRED no tiene aviso y depende de que alguien mire la consola; queda declarado.
 - 7 dic 2026, 09:57: Edgar decide no entregar el foco 2 (Bloques 2, 3 y 5 y la parte 6.4). Se declara en la wiki (Decisiones y renuncias), en el README (§5, §6.4, §7 y tabla de componentes) y en `review/`, `lead/` y `mobile/`. Boards: E1, E2 y F1 a F8 en Done; P-24 en Committed con comentario. Corrección de paso: la nota de cobertura en renuncias decía que se medía sin base de datos y ya no es así.
+- 7 dic 2026, 10:28: Registro de IA con 32 entradas (la 32, "¿Puedo explicarlo?", respondida: 19 Sí y 13 En estudio). Boards declara el foco 2 como no entregado (Removed, etiqueta `no-se-entrega`, comentarios, consulta y mosaicos del dashboard); F13 y A-19 (Reporte de IA) pasan a foco-1. VS Code genera la colección Postman (75 aserciones en verde según su reporte, sin commit).
