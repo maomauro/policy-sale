@@ -238,14 +238,15 @@ func TestRC11_AccionesAplicaConElOperadorDeLaSesionYNoDeLaCabecera(t *testing.T)
 
 func TestAcciones_CuerpoInvalidoDa400SinLlamarAlServicio(t *testing.T) {
 	for name, body := range map[string]string{
-		"vacío":              ``,
-		"no es JSON":         `{{`,
-		"acción desconocida": `{"action":"borrar","reason":"x"}`,
-		"sin acción":         `{"reason":"x"}`,
-		"sin motivo":         `{"action":"retry-issue"}`,
-		"motivo en blanco":   `{"action":"retry-issue","reason":"   "}`,
-		"motivo muy largo":   `{"action":"retry-issue","reason":"` + strings.Repeat("a", 501) + `"}`,
-		"campo desconocido":  `{"action":"retry-issue","reason":"x","operator":"otro"}`,
+		"vacío":                  ``,
+		"no es JSON":             `{{`,
+		"acción desconocida":     `{"action":"borrar","reason":"x"}`,
+		"sin acción":             `{"reason":"x"}`,
+		"sin motivo":             `{"action":"retry-issue"}`,
+		"motivo en blanco":       `{"action":"retry-issue","reason":"   "}`,
+		"motivo muy largo":       `{"action":"retry-issue","reason":"` + strings.Repeat("a", 501) + `"}`,
+		"campo desconocido":      `{"action":"retry-issue","reason":"x","operator":"otro"}`,
+		"bytes que no son UTF-8": "{\"action\":\"retry-issue\",\"reason\":\"devoluci\xf3n\"}",
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := &fakeConsole{}

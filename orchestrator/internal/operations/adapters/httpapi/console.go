@@ -1,9 +1,11 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -217,7 +219,14 @@ type actionRequest struct {
 
 func (h *ConsoleHandler) act(w http.ResponseWriter, r *http.Request) {
 	var body actionRequest
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxActionBody))
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxActionBody))
+	// encoding/json cambia en silencio los bytes que no son UTF-8 por U+FFFD (�): se rechaza el
+	// cuerpo antes de que el motivo se guarde ya dañado (p. ej. un cliente que envía Windows-1252).
+	if err != nil || !utf8.Valid(raw) {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "INVALID_REQUEST", "el cuerpo debe ser JSON en UTF-8")
+		return
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "INVALID_REQUEST", "el cuerpo no es un JSON válido con los campos esperados")
