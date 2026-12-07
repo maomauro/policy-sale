@@ -165,6 +165,7 @@ Si falta tiempo se recorta alcance funcional, no calidad. El registro completo e
 | Despliegue en AWS | Nada está desplegado. Se entrega el diseño, el costo anual y el Terraform de RDS y KMS, validado con `terraform validate` y no aplicado ([operación en AWS](docs/operacion/operacion-en-aws.md)) |
 | Pruebas de carga y de caos sostenido | No se hicieron. Hay pruebas de caos puntuales con el simulador y el smoke de punta a punta; por eso los parámetros de resiliencia siguen sin medición |
 | Anexo B del simulador por defecto | El simulador arranca en camino feliz. Los fallos mínimos del Anexo B (10 % de webhooks duplicados, 5 % con formato inválido, cotizador de 100 ms a 3 s) están en el perfil opcional `CHAOS_PROFILE=annex-b`, para que el smoke sea predecible. Detalle en [contratos §6.5](docs/api/contratos.md) |
+| Diagramas SVG de la wiki sin re-exportar | Se re-exportaron los de 8e, 9c y 9e tras la auditoría; los otros 21 no, porque no se encontró el conversor que los generó. La fuente editable es [`policy-sale-diagramas.drawio`](docs/diagramas/policy-sale-diagramas.drawio) |
 | Protección de la rama `main` en GitHub | GitHub no la aplica en repositorios privados de cuentas gratuitas; la disciplina de rama y pull request con CI en verde la reemplaza |
 
 ### Qué se haría con más tiempo
