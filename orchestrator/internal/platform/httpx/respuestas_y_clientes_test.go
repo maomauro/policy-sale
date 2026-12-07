@@ -113,6 +113,22 @@ func TestPostJSON_EnviaJSONConElCorrelationIdYDevuelveEstadoYCuerpo(t *testing.T
 	}
 }
 
+func TestPostJSONWithHeaders_EnviaLasCabecerasAdicionales(t *testing.T) {
+	var key, ct string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key, ct = r.Header.Get("X-Api-Key"), r.Header.Get("Content-Type")
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+
+	if _, _, err := PostJSONWithHeaders(context.Background(), srv.Client(), srv.URL, "", map[string]string{"X-Api-Key": "clave"}, map[string]int{}); err != nil {
+		t.Fatal(err)
+	}
+	if key != "clave" || ct != "application/json" {
+		t.Fatalf("X-Api-Key = %q, Content-Type = %q", key, ct)
+	}
+}
+
 func TestPostJSON_SinCorrelationIdNoMandaLaCabecera(t *testing.T) {
 	srv, ch := servidor(t, http.StatusOK, nil)
 

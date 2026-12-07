@@ -103,7 +103,7 @@ func run(log *slog.Logger) error {
 	// con reintentos de 1, 2, 4, 8 y 16 s, DLQ y un circuit breaker propio del emisor
 	// (5 fallos seguidos, prueba a los 30 s, se cierra tras 2 éxitos; ADR-0005).
 	schedule := outbox.DefaultSchedule()
-	issuer := issuingapp.Guard(issuingclient.New(cfg.IssuingURL, client, issuingclient.DefaultTimeout),
+	issuer := issuingapp.Guard(issuingclient.New(cfg.IssuingURL, cfg.IssuingAPIKey, client, issuingclient.DefaultTimeout),
 		resilience.NewBreaker(resilience.BreakerConfig{Name: "issuer", Log: log}))
 	issuing := issuingapp.NewService(repo, issuer, schedule.MaxAttempts(), log)
 	relay := outbox.New(outbox.Config{

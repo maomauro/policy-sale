@@ -22,18 +22,23 @@ const maxText = 200
 // Client implementa application.Issuer.
 type Client struct {
 	baseURL string
+	apiKey  string
 	hc      *http.Client
 	timeout time.Duration
 }
 
 var _ application.Issuer = (*Client)(nil)
 
-// New crea el cliente. timeout es la espera máxima por llamada; si no es positivo usa DefaultTimeout.
-func New(baseURL string, hc *http.Client, timeout time.Duration) *Client {
+// APIKeyHeader es la cabecera con la que el servicio de emisión reconoce al orquestador.
+const APIKeyHeader = "X-Api-Key"
+
+// New crea el cliente. apiKey es la clave que se envía en X-Api-Key; timeout es la espera máxima
+// por llamada y, si no es positivo, usa DefaultTimeout.
+func New(baseURL, apiKey string, hc *http.Client, timeout time.Duration) *Client {
 	if timeout <= 0 {
 		timeout = DefaultTimeout
 	}
-	return &Client{baseURL: strings.TrimRight(baseURL, "/"), hc: hc, timeout: timeout}
+	return &Client{baseURL: strings.TrimRight(baseURL, "/"), apiKey: apiKey, hc: hc, timeout: timeout}
 }
 
 type issueRequest struct {
@@ -63,7 +68,7 @@ func (c *Client) Issue(ctx context.Context, req application.Request) application
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	status, body, err := httpx.PostJSON(ctx, c.hc, c.baseURL+"/issuing/policies", req.CorrelationID, issueRequest{
+	status, body, err := httpx.PostJSONWithHeaders(ctx, c.hc, c.baseURL+"/issuing/policies", req.CorrelationID, map[string]string{APIKeyHeader: c.apiKey}, issueRequest{
 		ExternalRef: req.ExternalRef, Plate: req.Plate, Document: req.Document,
 		VehicleYear: req.VehicleYear, VehicleType: req.VehicleType, CityCode: req.CityCode,
 		Premium: req.Premium, Currency: req.Currency,
@@ -87,6 +92,11 @@ func (c *Client) Issue(ctx context.Context, req application.Request) application
 	case http.StatusUnprocessableEntity:
 		p := problem(body)
 		return application.Result{Outcome: application.OutcomeBusinessError, Code: p.Code, Message: truncate(p.Detail)}
+
+	case http.StatusUnauthorized:
+		// El servicio rechazó la clave antes de leer la solicitud: la póliza no se emitió.
+		// Es un error de configuración, no un resultado desconocido.
+		return application.Result{Outcome: application.OutcomeTechnicalError, Cause: "el servicio de emisión rechazó la clave de API (HTTP 401)"}
 
 	case http.StatusServiceUnavailable:
 		return application.Result{Outcome: application.OutcomeTechnicalError, Cause: truncate(problem(body).Detail)}

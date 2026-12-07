@@ -18,6 +18,7 @@ func setValid(t *testing.T) {
 	t.Setenv("FIELD_ENCRYPTION_KEY", b64(1))
 	t.Setenv("SEARCH_HASH_KEY", b64(2))
 	t.Setenv("CHANNEL_API_KEY", "canal-secreto")
+	t.Setenv("ISSUING_API_KEY", "emision-secreta")
 	t.Setenv("WEBHOOK_SECRET_CURRENT", "secreto-actual")
 	t.Setenv("WEBHOOK_SECRET_PREVIOUS", "")
 	t.Setenv("SIMULATOR_URL", "")
@@ -76,6 +77,7 @@ func TestLoad_RechazaLoObligatorioOInvalido(t *testing.T) {
 	for name, env := range map[string][2]string{
 		"sin DATABASE_URL":            {"DATABASE_URL", ""},
 		"sin CHANNEL_API_KEY":         {"CHANNEL_API_KEY", ""},
+		"sin ISSUING_API_KEY":         {"ISSUING_API_KEY", ""},
 		"sin WEBHOOK_SECRET_CURRENT":  {"WEBHOOK_SECRET_CURRENT", ""},
 		"sin FIELD_ENCRYPTION":        {"FIELD_ENCRYPTION_KEY", ""},
 		"sin SEARCH_HASH_KEY":         {"SEARCH_HASH_KEY", ""},

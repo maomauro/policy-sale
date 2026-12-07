@@ -133,7 +133,7 @@ func newFlow(t *testing.T) *flow {
 	breaker := resilience.NewBreaker(resilience.BreakerConfig{
 		FailureThreshold: 5, OpenFor: 30 * time.Second, SuccessThreshold: 2, Now: clock.Now,
 	})
-	client := issuingclient.New(issuer.srv.URL, issuer.srv.Client(), 100*time.Millisecond)
+	client := issuingclient.New(issuer.srv.URL, "emision-secreta", issuer.srv.Client(), 100*time.Millisecond)
 	service := issuingapp.NewService(repo, issuingapp.Guard(client, breaker), schedule.MaxAttempts(), log)
 
 	relay := outbox.New(outbox.Config{
@@ -343,7 +343,7 @@ func newFlowSharing(t *testing.T, f *flow) *outbox.Relay {
 	schedule := outbox.DefaultSchedule()
 	schedule.Rand = func() float64 { return 0.5 }
 	breaker := resilience.NewBreaker(resilience.BreakerConfig{Now: f.clock.Now})
-	client := issuingclient.New(f.issuer.srv.URL, f.issuer.srv.Client(), 100*time.Millisecond)
+	client := issuingclient.New(f.issuer.srv.URL, "emision-secreta", f.issuer.srv.Client(), 100*time.Millisecond)
 	service := issuingapp.NewService(f.repo, issuingapp.Guard(client, breaker), schedule.MaxAttempts(), log)
 	return outbox.New(outbox.Config{
 		Store:    outboxpg.New(f.pool),

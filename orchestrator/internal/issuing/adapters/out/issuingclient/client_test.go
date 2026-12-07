@@ -22,6 +22,9 @@ func sampleRequest() application.Request {
 	}
 }
 
+// testKey es la clave de API que el cliente de las pruebas presenta al servicio de emisión.
+const testKey = "emision-secreta"
+
 func serve(t *testing.T, status int, body string) (*Client, *http.Request, *[]byte) {
 	t.Helper()
 	var got http.Request
@@ -33,7 +36,7 @@ func serve(t *testing.T, status int, body string) (*Client, *http.Request, *[]by
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(srv.Close)
-	return New(srv.URL, srv.Client(), time.Second), &got, &gotBody
+	return New(srv.URL, testKey, srv.Client(), time.Second), &got, &gotBody
 }
 
 func TestIssue_EnviaElContratoConLaReferenciaYElCorrelationId(t *testing.T) {
@@ -42,6 +45,9 @@ func TestIssue_EnviaElContratoConLaReferenciaYElCorrelationId(t *testing.T) {
 
 	if got.Method != "POST" || got.URL.Path != "/issuing/policies" || got.Header.Get("X-Correlation-Id") != "corr-1" {
 		t.Fatalf("solicitud inesperada: %s %s corr=%q", got.Method, got.URL.Path, got.Header.Get("X-Correlation-Id"))
+	}
+	if got.Header.Get(APIKeyHeader) != testKey {
+		t.Fatalf("falta la clave de API en %s: %q", APIKeyHeader, got.Header.Get(APIKeyHeader))
 	}
 	var sent map[string]any
 	if err := json.Unmarshal(*body, &sent); err != nil {
@@ -103,6 +109,14 @@ func TestIssue_503EsErrorTecnico(t *testing.T) {
 	}
 }
 
+func TestIssue_401EsErrorTecnicoYNoUnResultadoDesconocido(t *testing.T) {
+	c, _, _ := serve(t, 401, `{"status":401,"code":"UNAUTHORIZED","detail":"clave de API inválida"}`)
+	res := c.Issue(context.Background(), sampleRequest())
+	if res.Outcome != application.OutcomeTechnicalError || res.Cause == "" {
+		t.Fatalf("%+v", res)
+	}
+}
+
 func TestRC05_504EsResultadoDesconocidoYNoSeTomaPorUnErrorDeNegocio(t *testing.T) {
 	c, _, _ := serve(t, 504, `{"status":504,"code":"ISSUER_RESULT_UNKNOWN","externalRef":"x"}`)
 	if res := c.Issue(context.Background(), sampleRequest()); res.Outcome != application.OutcomeUnknown {
@@ -111,7 +125,7 @@ func TestRC05_504EsResultadoDesconocidoYNoSeTomaPorUnErrorDeNegocio(t *testing.T
 }
 
 func TestRC05_CualquierOtraRespuestaEsResultadoDesconocido(t *testing.T) {
-	for _, status := range []int{201, 204, 301, 400, 401, 404, 409, 500, 502} {
+	for _, status := range []int{201, 204, 301, 400, 404, 409, 500, 502} {
 		c, _, _ := serve(t, status, `{"code":"ISSUER_BUSINESS_ERROR"}`)
 		if res := c.Issue(context.Background(), sampleRequest()); res.Outcome != application.OutcomeUnknown {
 			t.Errorf("HTTP %d: %+v", status, res)
@@ -129,7 +143,7 @@ func TestRC05_PasarElTiempoDeEsperaEsResultadoDesconocido(t *testing.T) {
 	}))
 	t.Cleanup(func() { close(release); srv.Close() })
 
-	c := New(srv.URL, srv.Client(), 50*time.Millisecond)
+	c := New(srv.URL, testKey, srv.Client(), 50*time.Millisecond)
 	if res := c.Issue(context.Background(), sampleRequest()); res.Outcome != application.OutcomeUnknown {
 		t.Fatalf("%+v", res)
 	}
@@ -141,7 +155,7 @@ func TestRC05_UnaConexionCortadaOUnServicioCaidoEsResultadoDesconocido(t *testin
 		_ = conn.Close() // modo DOWN del emisor: corta sin responder
 	}))
 	t.Cleanup(cut.Close)
-	if res := New(cut.URL, cut.Client(), time.Second).Issue(context.Background(), sampleRequest()); res.Outcome != application.OutcomeUnknown {
+	if res := New(cut.URL, testKey, cut.Client(), time.Second).Issue(context.Background(), sampleRequest()); res.Outcome != application.OutcomeUnknown {
 		t.Fatalf("conexión cortada: %+v", res)
 	}
 
@@ -151,7 +165,7 @@ func TestRC05_UnaConexionCortadaOUnServicioCaidoEsResultadoDesconocido(t *testin
 	}
 	addr := l.Addr().String()
 	_ = l.Close() // nadie escucha
-	if res := New("http://"+addr, http.DefaultClient, time.Second).Issue(context.Background(), sampleRequest()); res.Outcome != application.OutcomeUnknown {
+	if res := New("http://"+addr, testKey, http.DefaultClient, time.Second).Issue(context.Background(), sampleRequest()); res.Outcome != application.OutcomeUnknown {
 		t.Fatalf("servicio caído: %+v", res)
 	}
 }
