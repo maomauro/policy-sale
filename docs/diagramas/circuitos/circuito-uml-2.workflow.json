@@ -515,7 +515,7 @@
       "type": "frontend",
       "label": "4 · retry-issue",
       "sublabel": "POST /orders/{id}/actions",
-      "explanation": "Contratos §4. ⚠ sin verificar: la ruta de la acción es una propuesta.",
+      "explanation": "Contratos §4. POST /orders/{id}/actions (retry-issue o mark-reversal).",
       "width": 320
     },
     {
