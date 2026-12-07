@@ -2,28 +2,40 @@
 
 > Fuente: wiki del proyecto, página `/Proceso/Inventario-de-entrega`. Sincronizado el 2026-12-07. La wiki es la fuente única: se edita allí y se copia aquí.
 
-Lista única de lo que exige la prueba y su estado real, contrastada el 7 dic 2026 (01:55, hora Colombia) con el PDF del enunciado, la wiki y el repositorio. Entrega: lunes 7 dic 2026, 9:00 a. m. Se actualiza al cerrar cada ítem: aquí se lleva el registro de todo.
+Lista única de lo que exige la prueba y su estado real, contrastada con el PDF del enunciado, la wiki y el repositorio. Entrega: lunes 7 dic 2026, 9:00 a. m. Se actualiza al cerrar cada ítem: aquí se lleva el registro de todo.
 
-Marcas: `[x]` hecho y verificado · `[ ]` pendiente · `[~]` parcial.
+**Marcas.** Nada se marca `[x]` sin evidencia revisada en el repositorio el mismo día.
+
+- `[x]` verificado con evidencia el 7 dic (archivo, prueba o documento revisado)
+- `[~]` parcial o con reservas (la reserva está escrita)
+- `[?]` dado por hecho antes y **no re-verificado** en la pasada del 7 dic
+- `[ ]` pendiente
+
+Pasada del 7 dic, 02:15: de 20 ítems que se habían marcado como hechos, 10 quedaron verificados y 10 pasaron a `[~]` o `[?]`. Segunda pasada, 02:40: se re-verificaron esos 10 leyendo código, pruebas y scripts; el resultado está en cada línea. Nada se ejecutó (no hay Go, .NET ni Docker en este equipo de trabajo): lo que se verificó es que el código y las pruebas existen y dicen lo que se afirma.
 
 ## A. Bloque 1: integración de negocio (25 %), código
 
-- [x] Orquestador en Go: `POST /orders` con `Idempotency-Key`, máquina de estados persistida, ramas FAILED y REFUND_REQUIRED
-- [x] `POST /webhooks/payments` con firma HMAC, idempotencia y eventos fuera de orden
-- [x] Reintentos con backoff y jitter, DLQ, circuit breaker hacia el emisor, outbox
-- [x] Job de reconciliación con consulta por referencia externa antes de reintentar
-- [x] REFUND_REQUIRED visible para operaciones, sin reembolso automático, explicado en el README (§7)
-- [x] Correlation-id en todos los saltos y sin datos sensibles en claro en los logs
-- [x] Servicio de emisión en C#: contrato limpio, errores ocultos en HTTP 200 convertidos, idempotente, pruebas unitarias
-- [x] Consola en Next.js, React y TypeScript estricto: lista con filtros, detalle con línea de tiempo, acciones con confirmación y operador registrado, SSE
-- [x] Simulador: webhooks duplicados, latencias, timeout del emisor "pero sí emitió", ventana de caída total
-- [ ] Simulador: 5 % de peticiones con formato inválido
-- [ ] Simulador: duplicados al 10 % **por defecto**
-- [ ] Simulador: valores del Anexo B (cotizador 500 en ~5 % y latencia de 100 ms a 3 s; emisor con timeout de 8 s) o declararlos en "Decisiones y renuncias"
-- [x] `./start.sh` levanta servicios, base, consola y simulador
-- [x] Diseño coherente con 10.000 órdenes al día y picos de 50 rps (arc42 §10)
-- [x] Historial de commits real e incremental
-- [x] Bonus: CI verde en el proyecto propio (+3) y pruebas de contrato con evidencia (+3, `tests/contract/`); pruebas de carga: no hechas
+- [x] `POST /orders` con `Idempotency-Key` obligatoria, `400` si falta (`orchestrator/internal/orders/adapters/httpapi/handler.go`)
+- [x] Máquina de estados explícita con 9 estados y el mapa de transiciones permitidas (`orders/domain/status.go`), con pruebas RC-08 (solo las permitidas, los finales sin salida)
+- [x] `POST /webhooks/payments` con firma HMAC (`payments/adapters/httpapi/handler.go`) e idempotencia por evento (`provider_event_id` UNIQUE, migración 0001); pruebas RC-02 de duplicados, también simultáneos
+- [x] Eventos fuera de orden: pruebas RC-03 (el aviso adelantado queda pendiente y se aplica al llegar a PAYMENT_PENDING) y caso 8 del smoke e2e
+- [~] Backoff con jitter (±20 %, `platform/outbox/outbox.go`), DLQ, circuit breaker y outbox: código y pruebas RC-05, RC-06 y RC-07 existen. **Reserva importante:** las pruebas que usan PostgreSQL (las de `issuing_flow_test.go`, `webhook_test.go` y otras) se omiten en el CI porque el job de Go no define `TEST_DATABASE_URL`; solo las cubre el smoke e2e
+- [x] Consulta por referencia externa antes de reintentar: el servicio de emisión consulta al emisor por `ExternalRef` antes de emitir (`IssuePolicyService`, `ILegacyIssuer.FindAsync`) y la reconciliación asegura el mensaje en ISSUING. Reserva: el enunciado la describe en el job de reconciliación; aquí la consulta vive en el servicio de emisión
+- [~] REFUND_REQUIRED sin reembolso automático: el argumento completo está en el ADR-0003 (opciones A, B y C), pero el README §7 lo resume en una fila; falta ampliarlo y enlazar el ADR, porque el enunciado pide explicarlo en el README
+- [x] Correlation-id: orquestador, servicio de emisión, consola y simulador (`httpx.Correlation`); el caso del smoke comprueba que llega al servicio de emisión
+- [x] Sin datos sensibles en logs: el smoke (caso 9, RC-10) revisa que placa, documento, contraseña y token no aparezcan en los logs del orquestador ni de emisión, y el servicio de emisión tiene `SensitiveTextTests`. Reserva: el smoke se leyó, no se ejecutó hoy
+- [x] Servicio de emisión en C#: consulta antes de emitir, validación y pruebas (`RequestValidatorTests`, `IssuePolicyServiceTests`, `IssuingEndpointTests`, `LegacyIssuerClientTests`, `SensitiveTextTests`, `SharedValidationRulesTests`)
+- [x] Consola: `strict: true`, sin `any`, y tipos derivados del contrato con Zod (`shared/contract.ts` usa `z.infer`, validado en ejecución)
+- [x] Consola: filtros y búsqueda por estado y placa exacta (`filters.ts`), línea de tiempo (`order-detail.tsx`), acciones con confirmación y motivo (`order-actions.tsx`), operador registrado (smoke caso 5) y SSE con `EventSource` (`use-order-stream.ts`)
+- [x] Simulador: modo de caída del emisor, `TIMEOUT_BUT_ISSUED`, `duplicateRate` configurable por `POST /chaos`, cotizador con 5 % de error por defecto y latencia configurable
+- [ ] Simulador: 5 % de peticiones con formato inválido (no existe ningún modo de formato inválido)
+- [ ] Simulador: duplicados al 10 % **por defecto** (hoy el valor por defecto no define `duplicateRate`, es decir, 0)
+- [ ] Simulador: latencia del cotizador por defecto de 50 a 300 ms; el Anexo B pide 100 ms a 3 s. Y falta el timeout de 8 s del emisor. Corregir o declararlo en "Decisiones y renuncias"
+- [~] `./start.sh` levanta todo con un comando: el script valida Docker y `.env`, y el compose tiene `healthcheck` y `depends_on: service_healthy` en los servicios; no se ejecutó hoy. **Antes del video, correrlo en limpio** en tu equipo
+- [x] Diseño coherente con 10.000 órdenes al día y picos de 50 rps (arc42 §10: unos 0,12 rps de media y picos de 50 rps)
+- [~] Historial de commits real e incremental: 185 commits del 3 al 7 dic, con mensajes descriptivos y ninguno "initial commit"; **sigue abierto** hasta el último commit y debe revisarse al cierre
+- [x] Bonus pruebas de contrato (+3): `tests/contract/validation-cases.json` lo consumen las pruebas de Go (`order_request_test.go`) y de C# (`SharedValidationRulesTests.cs`)
+- [?] Bonus CI verde en el proyecto propio (+3): se vio la ejecución #123 en verde; reconfirmar tras el último merge. Pruebas de carga o de caos: no hechas (`tests/chaos` solo tiene un README)
 
 ## B. Bloque 2: code review (25 %), sin empezar
 
@@ -57,14 +69,14 @@ El enunciado pide que esté **en el README** con diagrama. Hoy vive en `docs/ope
 - [x] Arquitectura objetivo en AWS (ECS Fargate, RDS Multi-AZ, ALB con WAF) en `docs/operacion/operacion-en-aws.md`
 - [ ] Razonamiento de las alternativas (EKS o Lambda; SQS, SNS o EventBridge; Aurora o DynamoDB; API Gateway o ALB): por qué no
 - [x] Fragmento de IaC real: `infra/terraform` (RDS), `terraform validate` pasado el 7 dic, no aplicado
-- [x] Secretos y configuración (`docs/seguridad/secretos-y-configuracion.md`)
-- [x] 3 SLI con SLO y alertas
+- [x] Secretos y configuración (`docs/seguridad/secretos-y-configuracion.md`: variables por servicio, rotación y Secrets Manager)
+- [x] 3 SLI con SLO y alertas (`operacion-en-aws.md` §2). Reservas: los umbrales de alerta son una propuesta y el runbook sigue pendiente
 - [ ] Alertas que deliberadamente **no** se disparan, y por qué
 - [x] Estimación de costo: USD 4.045,75 al año (`docs/operacion/costo-anual-aws.md`)
 - [ ] Línea mensual con supuestos (≈ USD 337 al mes) que pide el enunciado
 - [ ] Primera partida de costo que se dispara al crecer 10 veces
-- [x] Primer cuello de botella: el emisor legado
-- [~] Consistencia y borrado: base y copias de seguridad cubiertas; faltan caché y almacenamiento analítico y el rezago
+- [x] Primer cuello de botella: el emisor legado (`operacion-en-aws.md` §3)
+- [~] Consistencia y borrado: base y copias de seguridad cubiertas (§4); faltan caché y almacenamiento analítico y el rezago
 - [ ] Integrar o enlazar todo lo anterior en una sección del README, con el diagrama
 
 ## E. Bloque 5: liderazgo (15 %), sin empezar
@@ -84,8 +96,8 @@ Todo en `/lead/README.md` (hoy dice "Pendiente"). Respuestas cortas y específic
 - [~] 6.2 Bitácora: al menos 5 prompts **completos, tal como los escribiste**; hay 4 literales (las auditorías) y llega hasta el 5 dic
 - [~] 6.3 La alucinación: hay 3 casos; agregar los 3 de esta sesión (PR #53 con cuerpo de ejemplo, "hotspot" de SonarCloud inexistente, `docker run` con el entrypoint equivocado)
 - [ ] 6.4 IA aplicada al code review: pasada de IA sobre un repo del Bloque 2 y comparación (qué vio la IA y tú no, al revés, y qué reportó mal). Depende de B
-- [x] 6.5 Política de uso de IA (una página)
-- [~] Wiki "Registro de IA": 31 entradas; faltan "Qué se pidió" de las entradas 22 a 28 y confirmar "¿Puedo explicarlo?" en las 31
+- [x] 6.5 Política de uso de IA: unas 250 palabras, cabe en una página
+- [~] Wiki "Registro de IA": 31 entradas (verificado leyendo la página); faltan "Qué se pidió" de las entradas 22 a 28 y confirmar "¿Puedo explicarlo?" en las 31
 
 ## G. Decisiones y renuncias (README §7, wiki, `docs/adr/decisiones-y-renuncias.md`)
 
@@ -106,6 +118,9 @@ Todo en `/lead/README.md` (hoy dice "Pendiente"). Respuestas cortas y específic
 
 ## I. Cierre y entrega
 
+- [ ] Cerrar el historial de commits y reconfirmar el CI en verde tras el último merge
+- [ ] CI: los tests de Go que usan PostgreSQL no corren (falta `TEST_DATABASE_URL`): agregar el servicio de base de datos al job de Go o declararlo en la estrategia de pruebas
+- [ ] Correr `./start.sh` en limpio en tu equipo y el smoke e2e antes de grabar el video
 - [ ] README en el orden exigido: levantar, video, diagrama, decisiones técnicas, móvil, reporte de IA, decisiones y renuncias
 - [ ] `CHANGELOG.md` revisado contra el 6 y 7 dic
 - [ ] P-24 (README maestro y ADR) en Azure Boards: decidir A (dejar Committed con comentario) o B (cerrar)
@@ -126,10 +141,12 @@ Todo en `/lead/README.md` (hoy dice "Pendiente"). Respuestas cortas y específic
 ## Orden de trabajo acordado
 
 1. G y F (documentación ya definida), en un solo PR con la wiki primero.
-2. D y A (huecos del Bloque 4 y del simulador), con tope a las 02:45.
+2. D y A (huecos del Bloque 4 y del simulador); la re-verificación de los `[?]` ya se hizo, con tope a las 02:45.
 3. B, E, C y F-6.4, en ese orden, a partir de las 02:45.
 4. H, I.
 
 ## Historial de este inventario
 
 - 7 dic 2026, 01:55: creado a partir del PDF del enunciado, la wiki y el repositorio. Correcciones respecto de listas previas de la sesión: el PR del Bloque 2 es uno solo en un solo fork; se agregó el filtro para contratar un senior (§5.4); el Bloque 4 debe estar en el README.
+- 7 dic 2026, 02:15: se detectó que ítems como "historial de commits" se habían marcado como hechos sin verificar. Se introdujo la marca `[?]` y se revisó cada `[x]` contra el repositorio: 10 de 20 quedaron verificados.
+- 7 dic 2026, 02:40: segunda pasada sobre los 10 ítems restantes (código, pruebas y scripts leídos, nada ejecutado). Hallazgos nuevos: el CI no corre las pruebas de Go que usan PostgreSQL; el simulador tiene por defecto latencia de 50 a 300 ms (Anexo B: 100 ms a 3 s) y duplicados en 0.
