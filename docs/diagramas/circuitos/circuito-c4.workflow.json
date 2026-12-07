@@ -107,7 +107,12 @@
           "e_sse"
         ]
       }
-    ]
+    ],
+    "repository": {
+      "url": "https://github.com/maomauro/policy-sale",
+      "revision": "8cc782ead32a259adf162debdfa41f6f7cbf583f",
+      "link_mode": "local-only"
+    }
   },
   "lanes": [
     {
@@ -254,7 +259,27 @@
       "type": "frontend",
       "label": "Consola de operaciones",
       "sublabel": "Next.js + React + TypeScript",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "console/src/features/orders/orders-list.tsx",
+          "line": 28,
+          "label": "Lista de órdenes",
+          "end_line": 255
+        },
+        {
+          "path": "console/src/features/orders/order-detail.tsx",
+          "line": 22,
+          "label": "Detalle de la orden",
+          "end_line": 123
+        },
+        {
+          "path": "console/src/features/orders/order-actions.tsx",
+          "line": 34,
+          "label": "Acciones con confirmación y motivo",
+          "end_line": 174
+        }
+      ]
     },
     {
       "id": "b_op",
@@ -273,7 +298,15 @@
       "label": "2 · Orquestador",
       "sublabel": "Go · estados, webhooks, outbox, breaker",
       "explanation": "Página 9b: máquina de estados, webhooks, outbox y relay, circuit breaker y reconciliación.",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/cmd/orchestrator/main.go",
+          "line": 1,
+          "label": "Arranque y cableado del orquestador",
+          "end_line": 60
+        }
+      ]
     },
     {
       "id": "b_sim",
@@ -282,7 +315,15 @@
       "type": "external",
       "label": "4 · Simulador de terceros",
       "sublabel": "Go · caos con POST /chaos",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "simulator/cmd/simulator/main.go",
+          "line": 1,
+          "label": "Simulador: cotizador, pasarela y emisor",
+          "end_line": 60
+        }
+      ]
     },
     {
       "id": "b_iss",
@@ -292,7 +333,21 @@
       "label": "5 · Servicio de emisión",
       "sublabel": "C# / .NET · capa anticorrupción · sin base propia",
       "explanation": "Página 9b y Modelo de datos: el servicio de emisión no tiene base de datos propia. ⚠ sin verificar: rutas y códigos HTTP entre orquestador y emisión (Contratos §5).",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "issuing-service/src/Emission/Program.cs",
+          "line": 1,
+          "label": "Arranque del servicio de emisión",
+          "end_line": 47
+        },
+        {
+          "path": "issuing-service/src/Emission/Adapters/In/IssuingEndpoint.cs",
+          "line": 83,
+          "label": "POST /issuing/policies",
+          "end_line": 146
+        }
+      ]
     },
     {
       "id": "b_pg",
@@ -301,7 +356,21 @@
       "type": "database",
       "label": "3 · Postgres",
       "sublabel": "órdenes, eventos, outbox, DLQ, idempotencia",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/migrations/0001_modelo_inicial.sql",
+          "line": 1,
+          "label": "Modelo de datos inicial",
+          "end_line": 60
+        },
+        {
+          "path": "orchestrator/migrations/0003_aviso_cambios_orden.sql",
+          "line": 1,
+          "label": "Disparador pg_notify (ADR-0010)",
+          "end_line": 28
+        }
+      ]
     },
     {
       "id": "c_api",
@@ -311,7 +380,15 @@
       "label": "1 · API de órdenes",
       "sublabel": "POST /orders con Idempotency-Key · GET · SSE",
       "explanation": "Página 9c. ⚠ sin verificar: ruta y formato del canal SSE (Contratos §2).",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/adapters/httpapi/handler.go",
+          "line": 73,
+          "label": "POST /orders: clave, validación, 202",
+          "end_line": 118
+        }
+      ]
     },
     {
       "id": "c_wh",
@@ -320,7 +397,21 @@
       "type": "messagebus",
       "label": "5 · Receptor de webhooks",
       "sublabel": "HMAC, formato, dedupe · 200, 401, 400, 5xx",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/payments/adapters/httpapi/handler.go",
+          "line": 71,
+          "label": "Recibir el webhook: firma, formato, 200",
+          "end_line": 103
+        },
+        {
+          "path": "orchestrator/internal/payments/adapters/httpapi/handler.go",
+          "line": 116,
+          "label": "Firma HMAC con doble secreto",
+          "end_line": 131
+        }
+      ]
     },
     {
       "id": "c_relay",
@@ -329,7 +420,21 @@
       "type": "cloud",
       "label": "6 · Relay del outbox",
       "sublabel": "al menos una vez · los marca IN_FLIGHT",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/platform/outbox/relay.go",
+          "line": 90,
+          "label": "Relay: reclamar pendientes",
+          "end_line": 108
+        },
+        {
+          "path": "orchestrator/internal/platform/outbox/relay.go",
+          "line": 110,
+          "label": "Relay: procesar y reprogramar",
+          "end_line": 137
+        }
+      ]
     },
     {
       "id": "c_ops",
@@ -339,7 +444,27 @@
       "label": "API de operación",
       "sublabel": "operador autenticado · registra quién",
       "explanation": "Página 9c y ADR-0008. ⚠ sin verificar: la ruta de las acciones es una propuesta (Contratos §4).",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/operations/adapters/httpapi/console.go",
+          "line": 73,
+          "label": "GET /orders: lista filtrada",
+          "end_line": 95
+        },
+        {
+          "path": "orchestrator/internal/operations/adapters/httpapi/console.go",
+          "line": 220,
+          "label": "POST /orders/{id}/actions",
+          "end_line": 268
+        },
+        {
+          "path": "orchestrator/internal/operations/adapters/httpapi/events.go",
+          "line": 47,
+          "label": "GET /events (SSE)",
+          "end_line": 114
+        }
+      ]
     },
     {
       "id": "c_job",
@@ -348,7 +473,21 @@
       "type": "cloud",
       "label": "Job de reconciliación",
       "sublabel": "atascadas +30 min · sin reemitir a ciegas",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/reconciliation/application/service.go",
+          "line": 82,
+          "label": "Reconciliación: una pasada",
+          "end_line": 107
+        },
+        {
+          "path": "orchestrator/internal/reconciliation/application/service.go",
+          "line": 169,
+          "label": "Recuperar PAYMENT_PENDING",
+          "end_line": 227
+        }
+      ]
     },
     {
       "id": "c_uc",
@@ -357,7 +496,27 @@
       "type": "backend",
       "label": "2 · Casos de uso de órdenes",
       "sublabel": "estado + outbox en la misma transacción",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/application/service.go",
+          "line": 51,
+          "label": "Crear orden y avanzar el flujo",
+          "end_line": 60
+        },
+        {
+          "path": "orchestrator/internal/orders/application/service.go",
+          "line": 91,
+          "label": "Cotizar y cobrar (run)",
+          "end_line": 152
+        },
+        {
+          "path": "orchestrator/internal/orders/application/service.go",
+          "line": 175,
+          "label": "Crear el pago (pay)",
+          "end_line": 219
+        }
+      ]
     },
     {
       "id": "c_sm",
@@ -366,7 +525,21 @@
       "type": "backend",
       "label": "Máquina de estados",
       "sublabel": "dominio · 9 estados",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/domain/status.go",
+          "line": 28,
+          "label": "Transiciones permitidas entre estados",
+          "end_line": 36
+        },
+        {
+          "path": "orchestrator/internal/orders/domain/payment_event.go",
+          "line": 44,
+          "label": "Qué hace la orden ante un aviso de pago",
+          "end_line": 59
+        }
+      ]
     },
     {
       "id": "c_res",
@@ -375,7 +548,21 @@
       "type": "security",
       "label": "Resiliencia",
       "sublabel": "breaker, backoff y jitter, DLQ",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/platform/resilience/breaker.go",
+          "line": 83,
+          "label": "Breaker: permitir o abrir",
+          "end_line": 101
+        },
+        {
+          "path": "orchestrator/internal/platform/resilience/retry.go",
+          "line": 27,
+          "label": "Reintentos con backoff",
+          "end_line": 42
+        }
+      ]
     },
     {
       "id": "c_repo",
@@ -384,7 +571,21 @@
       "type": "database",
       "label": "3 · Repositorio de órdenes",
       "sublabel": "→ Postgres",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/repository.go",
+          "line": 69,
+          "label": "Idempotencia: orden y clave en una transacción",
+          "end_line": 120
+        },
+        {
+          "path": "orchestrator/internal/orders/adapters/postgres/repository.go",
+          "line": 190,
+          "label": "Transición con evento y outbox",
+          "end_line": 284
+        }
+      ]
     },
     {
       "id": "c_tp",
@@ -393,7 +594,21 @@
       "type": "external",
       "label": "4 · Clientes de cotizador y pasarela",
       "sublabel": "→ Simulador · cotizar, pagar, consultar",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/quoting/adapters/out/quoterclient/client.go",
+          "line": 57,
+          "label": "Cliente del cotizador",
+          "end_line": 90
+        },
+        {
+          "path": "orchestrator/internal/payments/adapters/out/pspclient/client.go",
+          "line": 54,
+          "label": "Cliente de la pasarela: crear pago",
+          "end_line": 81
+        }
+      ]
     },
     {
       "id": "c_iss",
@@ -402,7 +617,21 @@
       "type": "backend",
       "label": "7 · Cliente de emisión",
       "sublabel": "→ Servicio de emisión",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "orchestrator/internal/issuing/adapters/out/issuingclient/client.go",
+          "line": 67,
+          "label": "Llamada al servicio de emisión",
+          "end_line": 110
+        },
+        {
+          "path": "orchestrator/internal/issuing/application/guard.go",
+          "line": 27,
+          "label": "Emisión protegida por el breaker",
+          "end_line": 51
+        }
+      ]
     },
     {
       "id": "d_orq",
@@ -420,7 +649,15 @@
       "type": "backend",
       "label": "1 · Endpoint de emisión",
       "sublabel": "contrato limpio",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "issuing-service/src/Emission/Adapters/In/IssuingEndpoint.cs",
+          "line": 83,
+          "label": "POST /issuing/policies",
+          "end_line": 146
+        }
+      ]
     },
     {
       "id": "d_val",
@@ -428,7 +665,15 @@
       "col": 2,
       "type": "messagebus",
       "label": "2 · Validador de solicitud",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "issuing-service/src/Emission/Domain/RequestValidator.cs",
+          "line": 10,
+          "label": "Validación de la solicitud",
+          "end_line": 83
+        }
+      ]
     },
     {
       "id": "d_idem",
@@ -438,7 +683,21 @@
       "label": "3 · Control de idempotencia",
       "sublabel": "consulta por externalRef, en cada intento",
       "explanation": "Página 9d, Contratos §5 y ADR-0006: antes de emitir, en cada intento.",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "issuing-service/src/Emission/Application/IssuePolicyService.cs",
+          "line": 36,
+          "label": "Consulta por externalRef y emite",
+          "end_line": 73
+        },
+        {
+          "path": "issuing-service/src/Emission/Adapters/Out/LegacyIssuerClient.cs",
+          "line": 25,
+          "label": "Consultar póliza por externalRef",
+          "end_line": 47
+        }
+      ]
     },
     {
       "id": "d_tr",
@@ -447,7 +706,15 @@
       "type": "backend",
       "label": "4 · Traductor de contrato",
       "sublabel": "campos redundantes y formatos",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "issuing-service/src/Emission/Adapters/Out/LegacyIssuerClient.cs",
+          "line": 49,
+          "label": "Traducir y llamar al emisor legado",
+          "end_line": 85
+        }
+      ]
     },
     {
       "id": "d_cli",
@@ -457,7 +724,21 @@
       "label": "5 · Cliente del emisor",
       "sublabel": "tiempo límite: 10 s",
       "explanation": "ADR-0005: espera máxima de 10 s por llamada.",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "issuing-service/src/Emission/Adapters/Out/LegacyIssuerClient.cs",
+          "line": 49,
+          "label": "Traducir y llamar al emisor legado",
+          "end_line": 85
+        },
+        {
+          "path": "issuing-service/src/Emission/Adapters/Out/LegacyIssuerClient.cs",
+          "line": 25,
+          "label": "Consultar póliza por externalRef",
+          "end_line": 47
+        }
+      ]
     },
     {
       "id": "d_leg",
@@ -475,7 +756,15 @@
       "type": "messagebus",
       "label": "6 · Clasificador de resultados",
       "sublabel": "Emitida · ErrorDeNegocio · ErrorTécnico · ResultadoDesconocido",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "issuing-service/src/Emission/Application/IssuePolicyService.cs",
+          "line": 101,
+          "label": "Clasificar la respuesta del emisor",
+          "end_line": 106
+        }
+      ]
     },
     {
       "id": "d_out",
@@ -484,7 +773,15 @@
       "type": "backend",
       "label": "7 · Resultado tipado",
       "sublabel": "Endpoint → orquestador",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "issuing-service/src/Emission/Domain/IssuanceOutcome.cs",
+          "line": 1,
+          "label": "Resultado tipado de la emisión",
+          "end_line": 27
+        }
+      ]
     },
     {
       "id": "d_inv",
@@ -520,7 +817,15 @@
       "type": "frontend",
       "label": "1 · Lista de órdenes",
       "sublabel": "filtro por estado y placa exacta",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "console/src/features/orders/orders-list.tsx",
+          "line": 28,
+          "label": "Lista de órdenes",
+          "end_line": 255
+        }
+      ]
     },
     {
       "id": "e_det",
@@ -529,7 +834,15 @@
       "type": "frontend",
       "label": "2 · Detalle de la orden",
       "sublabel": "línea de tiempo: qué, cuándo, respuesta",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "console/src/features/orders/order-detail.tsx",
+          "line": 22,
+          "label": "Detalle de la orden",
+          "end_line": 123
+        }
+      ]
     },
     {
       "id": "e_act",
@@ -538,7 +851,21 @@
       "type": "frontend",
       "label": "3 · Acciones de operación",
       "sublabel": "confirmación · registra al operador",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "console/src/features/orders/order-actions.tsx",
+          "line": 34,
+          "label": "Acciones con confirmación y motivo",
+          "end_line": 174
+        },
+        {
+          "path": "console/src/features/orders/actions.ts",
+          "line": 47,
+          "label": "Acción de servidor: aplicar acción",
+          "end_line": 68
+        }
+      ]
     },
     {
       "id": "e_api",
@@ -547,7 +874,15 @@
       "type": "backend",
       "label": "4 · Cliente de la API",
       "sublabel": "GET /orders · acciones · sesión autenticada",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "console/src/features/orders/api.ts",
+          "line": 1,
+          "label": "Cliente de la API del orquestador",
+          "end_line": 20
+        }
+      ]
     },
     {
       "id": "e_orq",
@@ -566,7 +901,21 @@
       "label": "6 · Actualización en vivo",
       "sublabel": "SSE · refresca lista y detalle",
       "explanation": "ADR-0010. ⚠ sin verificar: ruta y formato del evento SSE.",
-      "width": 320
+      "width": 320,
+      "sources": [
+        {
+          "path": "console/src/features/orders/use-order-stream.ts",
+          "line": 20,
+          "label": "Actualización en vivo (SSE)",
+          "end_line": 78
+        },
+        {
+          "path": "console/src/app/api/events/route.ts",
+          "line": 1,
+          "label": "Ruta /api/events: reenvío con el token",
+          "end_line": 13
+        }
+      ]
     }
   ],
   "edges": [

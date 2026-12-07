@@ -6215,7 +6215,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
 
-
+    <script id="archify-source-evidence-data" type="application/json">{"schemaVersion":1,"verified":true,"repository":{"url":"https://github.com/maomauro/policy-sale","revision":"8cc782ead32a259adf162debdfa41f6f7cbf583f","shortRevision":"8cc782e","label":"maomauro/policy-sale","linkMode":"local-only"},"referenceCount":29,"nodes":{"post_orders":[{"path":"orchestrator/internal/orders/adapters/httpapi/handler.go","line":73,"endLine":118,"label":"POST /orders: clave, validación, 202"},{"path":"orchestrator/internal/orders/application/service.go","line":51,"endLine":60,"label":"Crear orden y avanzar el flujo"},{"path":"orchestrator/internal/orders/adapters/postgres/repository.go","line":69,"endLine":120,"label":"Idempotencia: orden y clave en una transacción"}],"webhook":[{"path":"orchestrator/internal/payments/adapters/httpapi/handler.go","line":71,"endLine":103,"label":"Recibir el webhook: firma, formato, 200"},{"path":"orchestrator/internal/orders/adapters/postgres/webhook.go","line":84,"endLine":143,"label":"Registrar aviso: duplicado, estado, PAID"},{"path":"orchestrator/internal/orders/domain/payment_event.go","line":44,"endLine":59,"label":"Qué hace la orden ante un aviso de pago"}],"recon":[{"path":"orchestrator/internal/reconciliation/application/service.go","line":82,"endLine":107,"label":"Reconciliación: una pasada"},{"path":"orchestrator/internal/reconciliation/application/service.go","line":169,"endLine":227,"label":"Recuperar PAYMENT_PENDING"},{"path":"orchestrator/internal/reconciliation/application/service.go","line":156,"endLine":166,"label":"Reanudar ISSUING"}],"created":[{"path":"orchestrator/internal/orders/domain/status.go","line":28,"endLine":36,"label":"Transiciones permitidas entre estados"},{"path":"orchestrator/internal/orders/adapters/postgres/repository.go","line":69,"endLine":120,"label":"Idempotencia: orden y clave en una transacción"}],"quoted":[{"path":"orchestrator/internal/orders/application/service.go","line":91,"endLine":152,"label":"Cotizar y cobrar (run)"},{"path":"orchestrator/internal/quoting/adapters/out/quoterclient/client.go","line":57,"endLine":90,"label":"Cliente del cotizador"}],"payment_pending":[{"path":"orchestrator/internal/orders/application/service.go","line":175,"endLine":219,"label":"Crear el pago (pay)"},{"path":"orchestrator/internal/payments/adapters/out/pspclient/client.go","line":54,"endLine":81,"label":"Cliente de la pasarela: crear pago"}],"paid":[{"path":"orchestrator/internal/orders/domain/payment_event.go","line":44,"endLine":59,"label":"Qué hace la orden ante un aviso de pago"},{"path":"orchestrator/internal/orders/adapters/postgres/webhook.go","line":84,"endLine":143,"label":"Registrar aviso: duplicado, estado, PAID"}],"issuing":[{"path":"orchestrator/internal/issuing/application/service.go","line":36,"endLine":94,"label":"Procesar el mensaje de emisión"},{"path":"orchestrator/internal/platform/outbox/relay.go","line":110,"endLine":137,"label":"Relay: procesar y reprogramar"},{"path":"orchestrator/internal/issuing/adapters/out/issuingclient/client.go","line":67,"endLine":110,"label":"Llamada al servicio de emisión"}],"issued":[{"path":"orchestrator/internal/orders/adapters/postgres/issuing.go","line":112,"endLine":146,"label":"Emitida: ISSUED + evento"},{"path":"orchestrator/internal/orders/domain/order.go","line":57,"endLine":68,"label":"Cerrar la orden como ISSUED"}],"failed":[{"path":"orchestrator/internal/orders/application/service.go","line":240,"endLine":253,"label":"Pasar la orden a FAILED"},{"path":"orchestrator/internal/orders/domain/payment_event.go","line":44,"endLine":59,"label":"Qué hace la orden ante un aviso de pago"}],"refund_required":[{"path":"orchestrator/internal/orders/adapters/postgres/issuing.go","line":152,"endLine":189,"label":"DLQ y REFUND_REQUIRED"},{"path":"orchestrator/internal/orders/domain/payment_event.go","line":44,"endLine":59,"label":"Qué hace la orden ante un aviso de pago"},{"path":"orchestrator/internal/issuing/application/service.go","line":106,"endLine":113,"label":"Enterrar el mensaje (DLQ)"}],"refunded":[{"path":"orchestrator/internal/operations/application/console.go","line":152,"endLine":172,"label":"Acción del operador y auditoría"},{"path":"orchestrator/internal/operations/adapters/httpapi/console.go","line":220,"endLine":268,"label":"POST /orders/{id}/actions"}]}}</script>
     <script id="archify-i18n-data" type="application/json">{"locale":"es","messages":{"viewer.kind.frontend":"Frontend","viewer.kind.backend":"Backend","viewer.kind.database":"Base de datos","viewer.kind.cloud":"Nube","viewer.kind.security":"Seguridad","viewer.kind.messagebus":"Bus de mensajes","viewer.kind.external":"Externo","viewer.kind.neutral":"Neutral","viewer.kind.node":"Nodo","viewer.kind.start":"Inicio","viewer.kind.active":"Activo","viewer.kind.waiting":"En espera","viewer.kind.decision":"Decisión","viewer.kind.success":"Éxito","viewer.kind.failure":"Fallo","viewer.toolbar.actions":"Acciones del diagrama","viewer.diagnosis.button":"Análisis de código","viewer.diagnosis.title":"Diagnóstico de arquitectura","viewer.diagnosis.local":"Integrado en Archify, se ejecuta en tu equipo","viewer.diagnosis.starMapTitle":"Mapa estelar radial","viewer.diagnosis.starMap":"Explora las dependencias entre archivos y funciones en un mapa estelar radial.","viewer.diagnosis.modelTitle":"Modelo 3D giratorio","viewer.diagnosis.model":"Gira un modelo 3D para ver cómo se conectan los módulos.","viewer.diagnosis.countsTitle":"Problemas por componente","viewer.diagnosis.counts":"Consulta cuántos problemas hay en cada componente del diagrama, las zonas con más dependencias, los ciclos y las dependencias que el diagrama no muestra.","viewer.diagnosis.findingsTitle":"Código fuente y correcciones con IA","viewer.diagnosis.findings":"Abre el código fuente de cada hallazgo y encárgale a una IA que lo corrija.","viewer.diagnosis.ask":"Pídele a tu asistente de IA:","viewer.diagnosis.prompt":"Usa Archify para crear un diagrama de arquitectura de este proyecto e iniciar el diagnóstico de arquitectura.","viewer.diagnosis.copy":"Copiar instrucción","viewer.theme.toggle.title":"Cambiar tema (T)","viewer.theme.toggle":"Cambiar tema de color","viewer.theme.dark":"Oscuro","viewer.theme.light":"Claro","viewer.preset.choose.title":"Elegir estilo visual (S alterna)","viewer.preset.choose":"Elegir estilo visual","viewer.preset.style":"Estilo","viewer.preset.menu":"Estilo visual","viewer.preset.identity":"Identidad visual","viewer.preset.cycles":"alterna","viewer.preset.classic":"Clásico","viewer.preset.classic.short":"Clásico","viewer.preset.classic.hint":"Predeterminado técnico estable","viewer.preset.flow":"Flujo de señal","viewer.preset.flow.short":"Flujo","viewer.preset.flow.hint":"Presentación con énfasis en el movimiento","viewer.preset.blueprint":"Plano","viewer.preset.blueprint.hint":"Revisión de ingeniería","viewer.preset.editorial":"Editorial","viewer.preset.editorial.hint":"Notas de publicación y lanzamiento","viewer.preset.badge.signalFlow":"FLUJO DE SEÑAL","viewer.preset.badge.blueprint":"PLANO / REV 01","viewer.preset.badge.editorial":"EDITORIAL / NOTA DE CAMPO","viewer.preset.badge.editorialPlate":"ARCHIFY / LÁMINA 04","viewer.preset.current":"Estilo visual: {style}. Elegir estilo visual","viewer.motion.live":"Activa","viewer.motion.still":"Fija","viewer.motion.pause":"Pausar animación","viewer.motion.resume":"Reanudar animación","viewer.motion.reduced":"Animación pausada por la preferencia de movimiento reducido","viewer.motion.hidden":"Animación pausada mientras esta página está oculta","viewer.motion.yielding":"Pausar animación; cediendo a {owner}","viewer.motion.yielding.title":"Vista previa en vivo activada · cediendo a {owner}","viewer.owner.route":"Sonda de ruta","viewer.owner.lens":"Lente semántico","viewer.owner.relationship":"Vista previa de relación","viewer.owner.intent":"Traza de intención","viewer.owner.focus":"enfoque semántico","viewer.owner.legend":"vista previa de la leyenda","viewer.owner.reader":"interacción del lector","viewer.present.enter":"Entrar al modo presentación","viewer.present.enter.title":"Modo presentación (F)","viewer.present.exit":"Salir del modo presentación","viewer.present.exit.title":"Salir del modo presentación (F o Escape)","viewer.present.present":"Presentar","viewer.present.exit.label":"Salir","viewer.export.button":"Exportar","viewer.export.button.title":"Exportar diagrama (E)","viewer.export.diagram":"Exportar diagrama","viewer.export.menu":"Exportar","viewer.export.subtitle":"Salidas portables y limpias","viewer.export.share":"Compartir","viewer.export.shareCard":"Tarjeta para compartir","viewer.export.routeShareCard":"Tarjeta de ruta para compartir","viewer.export.reachShareCard":"Tarjeta de alcance para compartir","viewer.export.copyDiagram":"Copiar diagrama","viewer.export.clipboardPng":"PNG al portapapeles","viewer.export.raster":"Imágenes rasterizadas","viewer.export.image":"Imagen","viewer.export.lossless":"Imagen sin pérdida","viewer.export.compact":"Imagen compacta","viewer.export.modern":"Imagen moderna","viewer.export.vectorMotion":"Vector y movimiento","viewer.export.vectorMotion.heading":"Vector y movimiento","viewer.export.editable":"Vector editable","viewer.export.svg.auto":"SVG · Auto","viewer.export.svg.auto.hint":"Coincide con el tema del host","viewer.export.svg.light":"SVG · Claro","viewer.export.svg.light.hint":"Siempre claro","viewer.export.svg.dark":"SVG · Oscuro","viewer.export.svg.dark.hint":"Siempre oscuro","viewer.export.motion6s":"Movimiento de 6 s","viewer.export.unsupported":"No compatible con este navegador","viewer.export.clipboardUnsupported":"Este navegador no admite escribir imágenes en el portapapeles","viewer.export.clipboardUnsupported.short":"Escritura de imágenes en el portapapeles no admitida en este navegador.","viewer.export.motionUnavailable":"Captura de movimiento no disponible en este navegador","viewer.export.webmUnavailable":"WebM no disponible en este navegador","viewer.export.failed":"Falló la exportación: {message}","viewer.export.unknownVariant":"Variante de tarjeta para compartir desconocida: {variant}","viewer.export.routeRequired":"Traza una ruta antes de exportar una tarjeta de ruta para compartir","viewer.export.reachRequired":"Traza el alcance definido antes de exportar una tarjeta de alcance para compartir","viewer.export.unknown":"desconocido","viewer.export.routeFailed":"Falló la exportación de la tarjeta de ruta para compartir: {message}","viewer.export.reachFailed":"Falló la exportación de la tarjeta de alcance para compartir: {message}","viewer.export.copyFailed":"Error al copiar: {message}","viewer.export.copiedPng":"PNG copiado al portapapeles","viewer.export.downloadedRoute":"Tarjeta de ruta para compartir descargada","viewer.export.downloadedReach":"Tarjeta de alcance para compartir descargada","viewer.export.downloadedWebm":"WebM descargado","viewer.export.recording":"Grabando 6 segundos de movimiento…","viewer.export.card.routeSummary.one":"Ruta: {source} → {target} · {count} paso","viewer.export.card.routeSummary.other":"Ruta: {source} → {target} · {count} pasos","viewer.export.card.reachSummary":"Alcance definido {direction} desde {origin} · {nodes} · {links} · máx {hops}","viewer.export.card.node.one":"{count} nodo","viewer.export.card.node.other":"{count} nodos","viewer.export.card.link.one":"{count} enlace","viewer.export.card.link.other":"{count} enlaces","viewer.export.card.hop.one":"{count} salto","viewer.export.card.hop.other":"{count} saltos","viewer.export.card.routeBadge":"ARCHIFY · RUTA · {hops}","viewer.export.card.reachBadge":"ARCHIFY · ALCANCE {direction}","viewer.export.direction.upstream":"Ascendente","viewer.export.direction.downstream":"Descendente","viewer.export.error.canvasUnavailable":"Lienzo no disponible para {label}","viewer.export.error.contextUnavailable":"Contexto de lienzo 2D no disponible para {label}","viewer.export.error.toBlobUnavailable":"canvas.toBlob no disponible para {label}","viewer.export.error.toBlobNull":"canvas.toBlob no devolvió datos para {label}","viewer.export.error.variantsCombined":"Las variantes de tarjeta para compartir no se pueden combinar","viewer.export.error.viewerState":"La exportación de la tarjeta para compartir no pudo quitar el estado temporal del visor","viewer.export.error.routeState":"La exportación de la tarjeta de ruta no pudo preservar la ruta resuelta de forma segura","viewer.export.error.reachState":"La exportación de la tarjeta de alcance no pudo preservar el alcance definido de forma segura","viewer.export.error.webmRequirements":"La exportación de movimiento WebM requiere una animación de traza y compatibilidad del navegador con MediaRecorder","viewer.export.error.mediaRecorder":"MediaRecorder falló","viewer.export.error.emptyWebm":"MediaRecorder produjo un WebM vacío","viewer.export.error.webmBackground":"No se pudo cargar el fondo SVG para la exportación WebM","viewer.guide.title":"Explorar este sistema","viewer.focus.selectedNodes":"{count} nodos seleccionados","viewer.guide.eyebrow":"Guía del diagrama","viewer.guide.close":"Cerrar la guía del diagrama","viewer.guide.inspecting":"Inspeccionando la semántica compilada","viewer.guide.actions":"Acciones de exploración del diagrama","viewer.guide.find":"Buscar cualquier nodo","viewer.guide.find.hint":"Busca por etiquetas, responsabilidades, tipos e IDs estables.","viewer.guide.route":"Trazar una ruta","viewer.guide.route.aria":"Trazar una ruta dirigida","viewer.guide.route.hint":"Pregunta cómo se conectan dos nodos semánticos en el sentido definido.","viewer.guide.map":"Ver todo el sistema","viewer.guide.map.hint":"Abre el Radar semántico con un viewport en vivo y nodos estables.","viewer.guide.lens":"Comparar tipos semánticos","viewer.guide.lens.hint":"Cuenta roles, revela su tráfico y compara enlaces directos definidos.","viewer.guide.present":"Entrar al modo presentación","viewer.guide.present.hint":"Dale al diagrama en vivo todo el viewport sin cambiar la exportación.","viewer.guide.shortcuts":"Atajos de teclado adicionales","viewer.guide.shortcut.export":"Exportar","viewer.guide.shortcut.theme":"Tema","viewer.guide.shortcut.style":"Estilo","viewer.guide.shortcut.reset":"Restablecer","viewer.guide.shortcut.zoomIn":"Acercar","viewer.guide.shortcut.zoomOut":"Alejar","viewer.guide.shortcut.close":"Cerrar","viewer.guide.credit":"¿Te resulta útil Archify? Una estrella en GitHub ayuda","viewer.guide.star":"Star","viewer.feedback.label":"Comentarios y apoyo","viewer.feedback.tagline":"Convierte cualquier idea que quieras entender, planificar o compartir en una visualización interactiva.","viewer.feedback.trigger":"Comentarios","viewer.feedback.issue":"Abrir un issue","viewer.feedback.issueHint":"Reportar un error o sugerencia","viewer.feedback.email":"Enviar correo","viewer.feedback.copyEmail":"Copiar correo","viewer.feedback.starPrompt":"Si Archify te ayudó","viewer.feedback.star":"Dar Star","viewer.feedback.starLabel":"Dar estrella a Archify en GitHub","viewer.feedback.starTitle":"Apoya a Archify en GitHub","viewer.feedback.starBody":"Cada estrella nos ayuda a seguir mejorándolo en abierto.","viewer.guide.facts":"{nodes} · {relationships}","viewer.guide.fact.node.one":"{count} nodo semántico","viewer.guide.fact.node.other":"{count} nodos semánticos","viewer.guide.fact.relationship.one":"{count} relación","viewer.guide.fact.relationship.other":"{count} relaciones","viewer.guide.open":"Abrir la guía del diagrama","viewer.finder.title":"Buscar un nodo","viewer.finder.close":"Cerrar el buscador de nodos","viewer.finder.placeholder":"Buscar etiquetas o IDs","viewer.finder.search":"Buscar nodos del diagrama","viewer.finder.results":"Nodos del diagrama","viewer.finder.empty":"No hay nodos coincidentes","viewer.finder.result.focus":"Enfocar {label}","viewer.finder.result.routeStart":"Elegir {label} como inicio de la ruta","viewer.finder.result.routeTarget":"Elegir {label} como destino de la ruta, {links}","viewer.finder.status.empty":"No hay nodos coincidentes","viewer.finder.status.count.one":"{count} nodo coincidente","viewer.finder.status.count.other":"{count} nodos coincidentes","viewer.finder.noun.nodes":"nodos","viewer.finder.link.one":"{count} enlace","viewer.finder.link.other":"{count} enlaces","viewer.finder.result.focus.one":"Enfocar {label}, {count} conexión relacionada","viewer.finder.result.focus.other":"Enfocar {label}, {count} conexiones relacionadas","viewer.finder.status.filtered":"{visible} de {available} {noun}","viewer.finder.status.all":"{available} {noun}","viewer.passport.eyebrow":"Pasaporte semántico","viewer.passport.metadata":"Metadatos del nodo","viewer.passport.evidence":"Evidencia de fuente verificada","viewer.passport.verified":"Fuente verificada","viewer.passport.verificationScope":"Verificado contra el Git local en la revisión fijada. No se ha comprobado el acceso remoto.","viewer.passport.payload":"Carga","viewer.passport.payload.role.request":"Solicitud","viewer.passport.payload.role.response":"Respuesta","viewer.passport.payload.role.flow":"Flujo","viewer.passport.payload.diff":"{added} añadidos · {removed} eliminados · {modified} cambiados · {unchanged} sin cambios","viewer.passport.payload.unchanged":"{count} campos sin cambios","viewer.passport.payload.sample":"Carga de ejemplo (solo lectura)","viewer.passport.payload.after":"Carga tras este cambio (solo lectura)","viewer.passport.payload.before":"Carga antes de este cambio (solo lectura)","viewer.passport.payload.field.added":"Añadido {path}: {after}","viewer.passport.payload.field.removed":"Eliminado {path}: {before}","viewer.passport.payload.field.modified":"Cambiado {path}: {before} → {after}","viewer.passport.payload.field.unchanged":"{path}: {after}","viewer.passport.reach":"Alcance definido","viewer.passport.reach.trace":"Trazar la alcanzabilidad definida","viewer.passport.upstream":"Ascendente","viewer.passport.downstream":"Descendente","viewer.passport.upstream.trace":"Trazar la alcanzabilidad definida ascendente","viewer.passport.downstream.trace":"Trazar la alcanzabilidad definida descendente","viewer.passport.close":"Cerrar el pasaporte semántico","viewer.passport.move":"Mover el pasaporte semántico. Arrastra, usa las flechas o pulsa Inicio para restablecer.","viewer.passport.copy":"Copiar enlace","viewer.passport.copy.focus":"Copiar enlace al nodo enfocado","viewer.passport.relations":"Relaciones","viewer.passport.relations.show":"Mostrar relaciones conectadas","viewer.passport.relations.hide":"Ocultar relaciones conectadas","viewer.passport.relations.list":"Relaciones conectadas","viewer.passport.copyRelation":"Copiar relación","viewer.passport.copyNode":"Copiar nodo","viewer.passport.copyPinned":"Copiar enlace a la relación fijada","viewer.passport.copySource":"Copiar enlace al nodo de origen","viewer.passport.copy.focused.success":"Enlace del nodo enfocado copiado","viewer.passport.copy.pinned.success":"Enlace de la relación fijada copiado","viewer.passport.copy.focused.failed":"No se pudo copiar el enlace del nodo enfocado","viewer.passport.copy.pinned.failed":"No se pudo copiar el enlace de la relación fijada","viewer.passport.relationship.none":"No hay relaciones conectadas","viewer.passport.relationship.count.one":"{count} relación","viewer.passport.relationship.count.other":"{count} relaciones","viewer.passport.relationship.show.one":"Mostrar {count} relación conectada","viewer.passport.relationship.show.other":"Mostrar {count} relaciones conectadas","viewer.passport.relationship.summary":"{out} salientes · {in} entrantes{loops}","viewer.passport.relationship.loops":" · {count} bucle","viewer.passport.relationship.explorer":"Explorador de relaciones directas","viewer.passport.relationship.help":"Usa las flechas para explorar las relaciones. Pulsa Enter o Espacio para fijar detalles; Escape las borra.","viewer.passport.relationship.loopsBack":"vuelve sobre sí mismo","viewer.passport.relationship.connectsTo":"conecta a","viewer.passport.relationship.connectsFrom":"conecta desde","viewer.passport.relationship.pinned":"Relación fijada · {from} → {to} · {label}","viewer.passport.relationship.inspect":"Inspeccionar relación {index} de {total}: {from} a {to}, {label}. Pulsa Enter para ver detalles.","viewer.passport.relationship.group.out":"Salientes","viewer.passport.relationship.group.in":"Entrantes","viewer.passport.relationship.group.loop":"Bucles propios","viewer.passport.relationship.row":"{group}: {relationship}, {neighbor}","viewer.passport.relationship.direction.out":"SAL →","viewer.passport.relationship.direction.in":"← ENT","viewer.passport.relationship.direction.loop":"BUCLE","viewer.passport.sourceCount.one":"{count} referencia de fuente verificada","viewer.passport.sourceCount.other":"{count} referencias de fuente verificadas","viewer.passport.repository.open":"Abrir la revisión verificada del repositorio {revision}","viewer.passport.source.open":"Abrir la fuente verificada {path} en la revisión {revision}","viewer.passport.source.openLink":"Abrir ↗","viewer.passport.reach.upstream.one":"Trazar {count} nodo definido ascendente","viewer.passport.reach.upstream.other":"Trazar {count} nodos definidos ascendentes","viewer.passport.reach.downstream.one":"Trazar {count} nodo definido descendente","viewer.passport.reach.downstream.other":"Trazar {count} nodos definidos descendentes","viewer.passport.reach.noUpstream":"No hay nodos definidos ascendentes","viewer.passport.reach.noDownstream":"No hay nodos definidos descendentes","viewer.passport.reach.status":"{direction} · {nodes} nodos · {links} enlaces · máx {hops} saltos","viewer.route.eyebrow":"Ruta","viewer.route.start":"Haz clic donde empieza la ruta","viewer.route.start.find":"Buscar inicio","viewer.route.start.find.aria":"Buscar un inicio de ruta","viewer.route.copy":"Copiar enlace","viewer.route.copy.aria":"Copiar enlace a la ruta trazada","viewer.route.clear":"Borrar","viewer.route.clear.aria":"Borrar la sonda de ruta","viewer.route.traced":"Ruta","viewer.route.pickTwo":"Haz clic en dos nodos del diagrama","viewer.route.pickOne":"Haz clic en un nodo del diagrama","viewer.route.controls":"Controles del recorrido de la ruta","viewer.route.previous":"Posición anterior de la ruta","viewer.route.play":"Reproducir el recorrido de la ruta","viewer.route.pause":"Pausar el recorrido de la ruta","viewer.route.replay":"Repetir el recorrido de la ruta","viewer.route.next":"Posición siguiente de la ruta","viewer.route.journey":"Recorrido","viewer.route.pause.label":"Pausar","viewer.route.replay.label":"Repetir","viewer.route.overview":"Vista general","viewer.route.overview.aria":"Mostrar la vista general completa de la ruta","viewer.route.instructions":"Haz clic en un inicio y luego en un final. La ruta sigue las flechas.","viewer.route.destination":"¿Dónde termina la ruta desde {label}?","viewer.route.destination.find":"Buscar destino","viewer.route.destination.find.aria":"Buscar un destino de ruta alcanzable","viewer.route.differentDestination":"Elige un destino diferente","viewer.route.distinct":"Elige dos nodos distintos.","viewer.route.unreachable":"No se llega a {label} desde aquí","viewer.route.unreachable.detail":"No se llega a {target} desde {source} siguiendo las flechas. Elige un nodo resaltado.","viewer.route.start.instructions":"Luego elige el final. Solo se iluminan los nodos alcanzables.","viewer.route.copy.success":"Enlace de la ruta trazada copiado","viewer.route.copy.failed":"No se pudo copiar el enlace de la ruta trazada","viewer.route.position":"Posición de la ruta {index} de {total}: {label}","viewer.route.step":"Paso {index} de {total} · {phase} · {label}","viewer.route.motionRequired":"El recorrido automático requiere la animación Activa","viewer.route.trigger.clear":"Borrar la ruta trazada","viewer.route.overview.status":"{nodes} · {hops} · ruta más corta","viewer.route.overview.node.one":"{count} nodo","viewer.route.overview.node.other":"{count} nodos","viewer.route.overview.hop.one":"{count} paso","viewer.route.overview.hop.other":"{count} pasos","viewer.route.phase.playing":"Reproduciendo","viewer.route.phase.complete":"Completo","viewer.route.phase.inspecting":"Inspeccionando","viewer.route.destination.count.one":"{count} nodo alcanzable está resaltado. Haz clic en él.","viewer.route.destination.count.other":"{count} nodos alcanzables están resaltados. Haz clic en uno.","viewer.route.noOutgoing":"Ninguna flecha sale de este nodo. Bórralo y elige otro inicio.","viewer.route.result.title":"{source} a {target}","viewer.route.finder.source.title":"Elegir el inicio de la ruta","viewer.route.finder.source.placeholder":"Buscar orígenes de ruta","viewer.route.finder.source.empty":"No hay orígenes de ruta coincidentes","viewer.route.finder.source.results":"Nodos que pueden iniciar una ruta","viewer.route.finder.source.noun":"orígenes de ruta","viewer.route.finder.source.badge":"inicio","viewer.route.finder.target.title":"Destino desde {label}","viewer.route.finder.target.placeholder":"Buscar destinos alcanzables","viewer.route.finder.target.empty":"No hay destinos alcanzables coincidentes","viewer.route.finder.target.results":"Destinos de ruta alcanzables","viewer.route.finder.target.noun":"destinos alcanzables","viewer.route.hop.one":"{count} salto","viewer.route.hop.other":"{count} saltos","viewer.lens.eyebrow":"Lente semántico","viewer.lens.title":"Comparar roles del sistema","viewer.lens.close":"Cerrar el lente semántico","viewer.lens.instruction":"Elige hasta dos tipos semánticos. Uno revela su tráfico real; dos comparan solo las relaciones directas definidas.","viewer.lens.kinds":"Tipos semánticos","viewer.lens.choose":"Elige un tipo para inspeccionar sus nodos y las relaciones que lo tocan.","viewer.lens.copy":"Copiar enlace al lente semántico","viewer.lens.clear":"Borrar el lente semántico","viewer.lens.open":"Abrir el lente semántico","viewer.lens.openActive":"Abrir el lente semántico activo","viewer.lens.legend":"Leyenda semántica","viewer.lens.legend.inspect.one":"Inspeccionar {label}, {count} nodo","viewer.lens.legend.inspect.other":"Inspeccionar {label}, {count} nodos","viewer.lens.kind.count.one":"{label}, {count} nodo","viewer.lens.kind.count.other":"{label}, {count} nodos","viewer.lens.compare.one":"{first} → {second}: {forward} · {second} → {first}: {reverse} · {count} relación directa","viewer.lens.compare.other":"{first} → {second}: {forward} · {second} → {first}: {reverse} · {count} relaciones directas","viewer.lens.single":"{nodes} · {relationships} · los pares conectados permanecen visibles","viewer.lens.node.one":"{count} nodo {label}","viewer.lens.node.other":"{count} nodos {label}","viewer.lens.relationship.one":"{count} relación en contacto","viewer.lens.relationship.other":"{count} relaciones en contacto","viewer.radar.title":"Radar semántico","viewer.radar.building":"Construyendo la vista general","viewer.radar.openFull":"Abrir el radar semántico completo","viewer.radar.open":"Abrir el radar","viewer.radar.close":"Cerrar el radar semántico","viewer.radar.surface":"Vista general del diagrama. Haz clic en un nodo para enfocarlo, o usa las flechas para desplazarte.","viewer.radar.click":"Clic en el nodo","viewer.radar.drag":"Arrastra para desplazar","viewer.radar.space":"El radar semántico necesita más espacio de MAPA.","viewer.radar.nodes":"Nodos del radar del diagrama semántico","viewer.radar.focus":"Enfocar {label} desde el Radar semántico","viewer.radar.status":"{count} nodos · {viewport}","viewer.radar.fullMap":"{count} nodos · mapa completo","viewer.radar.compacted":"Radar compactado para no tapar el Pasaporte semántico ni los controles de MAPA.","viewer.radar.cancelWaiting":"Cancelar la espera del radar semántico por más espacio de MAPA","viewer.radar.needsSpace":"El radar semántico necesita más espacio de MAPA visible","viewer.radar.viewport.full":"mapa completo","viewer.radar.viewport.width":"{percent}% de ancho","viewer.radar.viewport.scale":"{percent}% del viewport","viewer.nav.controls":"Controles de vista del diagrama","viewer.nav.route":"Trazar una ruta dirigida","viewer.nav.route.title":"Trazar ruta (R)","viewer.nav.route.short":"RUTA","viewer.nav.radar":"Abrir el radar semántico","viewer.nav.radar.title":"Radar semántico (M)","viewer.nav.radar.short":"MAPA","viewer.nav.lens":"Abrir el lente semántico","viewer.nav.lens.title":"Lente semántico (L)","viewer.nav.lens.short":"LENTE","viewer.nav.find":"Buscar un nodo","viewer.nav.find.title":"Buscar un nodo (/)","viewer.outline.title":"Índice de nodos","viewer.rail.show":"Notas e índice","viewer.rail.controls":"Panel lateral","viewer.rail.collapse":"Contraer panel lateral","viewer.rail.bottom":"Mover el panel debajo","viewer.rail.right":"Mover el panel al lado","viewer.nav.guide":"Abrir la guía del diagrama","viewer.nav.guide.title":"Guía del diagrama (?)","viewer.nav.zoomOut":"Alejar","viewer.nav.zoomOut.title":"Alejar (-)","viewer.nav.reset":"Restablecer la vista del diagrama","viewer.nav.reset.title":"Restablecer vista (0)","viewer.nav.read":"LEER","viewer.nav.zoomIn":"Acercar","viewer.nav.zoomIn.title":"Acercar (+)","viewer.nav.camera":"{hint}. Restablecer la vista del diagrama","viewer.nav.camera.title":"{semantic}{hint} · restablecer vista (0)","viewer.nav.camera.semantic":"Cámara semántica activa · ","viewer.nav.level.map":"MAPA","viewer.nav.level.read":"LEER","viewer.nav.level.full":"COMPLETO","viewer.nav.level.auto":"AUTO","viewer.nav.detail.map":"Acerca para revelar las etiquetas de relación y el contexto de los nodos","viewer.nav.detail.read":"Acerca de nuevo para revelar etiquetas y anotaciones","viewer.nav.detail.full":"Detalle completo del diagrama","viewer.intent.summary":"{label}. {out} salientes, {in} entrantes{loops}. {total} conexiones. Pulsa Enter para ver detalles.","viewer.intent.loops":", {count} bucle propio","viewer.common.copied":"Copiado","viewer.common.copyFailed":"Error al copiar","viewer.common.copyLink":"Copiar enlace","viewer.common.clear":"Borrar","viewer.common.close":"Cerrar","viewer.passport.explain":"Explicar","viewer.passport.explain.show":"Mostrar la explicación de este nodo","viewer.passport.explanation":"Explicación","viewer.passport.explanation.back":"Explicación de {label}. Activar para volver al pasaporte","viewer.passport.explanation.backLink":"Volver al pasaporte","viewer.passport.drilldowns":"Diagramas secundarios","viewer.passport.drilldowns.list":"Abrir un diagrama secundario","viewer.passport.drilldowns.hint":"Ctrl+clic o doble clic abre la primera entrada","viewer.passport.drilldowns.open":"Abrir {label}","viewer.passport.back":"Volver al diagrama principal","viewer.passport.back.aria":"Volver al diagrama principal","viewer.nav.back":"Volver","viewer.nav.back.title":"Volver al diagrama principal"}}</script>
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="read"
@@ -6319,9 +6319,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="94" y="118.2" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">POST /orders</text>
-          <text data-detail="context" x="94" y="133.1" class="t-muted" font-size="8" text-anchor="middle">Idempotency-Key</text>
-        <text data-detail="fine" x="94" y="145.5" class="t-frontend" font-size="6.6" text-anchor="middle">400 · 401 · 422 · 202</text>
+          <text data-node-label="" data-detail-anchor="" x="94" y="120.2" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">POST /orders</text>
+          <text data-detail="context" x="94" y="135.1" class="t-muted" font-size="8" text-anchor="middle">Idempotency-Key</text>
+        <text data-detail="fine" x="94" y="147.5" class="t-frontend" font-size="6.6" text-anchor="middle">400 · 401 · 422 · 202</text>
         </g>
 
         <g id="node-webhook" data-node-id="webhook" data-node-label="Webhook de pago" tabindex="0" role="button" aria-label="Enfocar Webhook de pago, orderId · eventId, Entradas y procesos › Pago y webhook" aria-pressed="false" data-node-kind="messagebus" data-node-sublabel="orderId · eventId" data-node-tag="200 · 400 · 401 · 5xx" data-node-context="Entradas y procesos › Pago y webhook">
@@ -6334,9 +6334,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <circle cx="10.5" cy="8" r="1" class="sigil-fill"/>
             <circle cx="7" cy="11.5" r="1" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="639.2" y="118.2" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Webhook de pago</text>
-          <text data-detail="context" x="639.2" y="133.1" class="t-muted" font-size="8" text-anchor="middle">orderId · eventId</text>
-        <text data-detail="fine" x="639.2" y="145.9" class="t-messagebus" font-size="7" text-anchor="middle">200 · 400 · 401 · 5xx</text>
+          <text data-node-label="" data-detail-anchor="" x="639.2" y="120.2" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Webhook de pago</text>
+          <text data-detail="context" x="639.2" y="135.1" class="t-muted" font-size="8" text-anchor="middle">orderId · eventId</text>
+        <text data-detail="fine" x="639.2" y="147.9" class="t-messagebus" font-size="7" text-anchor="middle">200 · 400 · 401 · 5xx</text>
         </g>
 
         <g id="node-recon" data-node-id="recon" data-node-label="Reconciliación" tabindex="0" role="button" aria-label="Enfocar Reconciliación, cada 5 min, Entradas y procesos › Emisión" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="cada 5 min" data-node-context="Entradas y procesos › Emisión">
@@ -6346,8 +6346,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(959.2 100) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="999.2" y="125" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">Reconciliación</text>
-          <text data-detail="context" x="999.2" y="139.6" class="t-muted" font-size="8" text-anchor="middle">cada 5 min</text>
+          <text data-node-label="" data-detail-anchor="" x="999.2" y="127" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">Reconciliación</text>
+          <text data-detail="context" x="999.2" y="141.6" class="t-muted" font-size="8" text-anchor="middle">cada 5 min</text>
         </g>
 
         <g id="node-created" data-node-id="created" data-node-label="CREATED" tabindex="0" role="button" aria-label="Enfocar CREATED, clave + orden, 1 tx, Estado de la orden (orquestador) › Solicitud y cotización" aria-pressed="false" data-node-kind="backend" data-node-sublabel="clave + orden, 1 tx" data-node-context="Estado de la orden (orquestador) › Solicitud y cotización">
@@ -6357,8 +6357,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(54 226) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="94" y="241" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">CREATED</text>
-          <text data-detail="context" x="94" y="258" class="t-muted" font-size="7.3" text-anchor="middle">clave + orden, 1 tx</text>
+          <text data-node-label="" data-detail-anchor="" x="94" y="252" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">CREATED</text>
+          <text data-detail="context" x="94" y="263.6" class="t-muted" font-size="7.3" text-anchor="middle">clave + orden, 1 tx</text>
         </g>
 
         <g id="node-quoted" data-node-id="quoted" data-node-label="QUOTED" tabindex="0" role="button" aria-label="Enfocar QUOTED, valid_until, Estado de la orden (orquestador) › Solicitud y cotización" aria-pressed="false" data-node-kind="backend" data-node-sublabel="valid_until" data-node-context="Estado de la orden (orquestador) › Solicitud y cotización">
@@ -6368,8 +6368,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(192.8 226) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="232.8" y="241" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">QUOTED</text>
-          <text data-detail="context" x="232.8" y="258" class="t-muted" font-size="8" text-anchor="middle">valid_until</text>
+          <text data-node-label="" data-detail-anchor="" x="232.8" y="252" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">QUOTED</text>
+          <text data-detail="context" x="232.8" y="264.3" class="t-muted" font-size="8" text-anchor="middle">valid_until</text>
         </g>
 
         <g id="node-payment_pending" data-node-id="payment_pending" data-node-label="PAYMENT_PENDING" tabindex="0" role="button" aria-label="Enfocar PAYMENT_PENDING, no vence, Estado de la orden (orquestador) › Pago y webhook" aria-pressed="false" data-node-kind="backend" data-node-sublabel="no vence" data-node-context="Estado de la orden (orquestador) › Pago y webhook">
@@ -6379,8 +6379,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(422.8 226) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="476.8" y="252.2" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">PAYMENT_PENDING</text>
-          <text data-detail="context" x="476.8" y="267.1" class="t-muted" font-size="8" text-anchor="middle">no vence</text>
+          <text data-node-label="" data-detail-anchor="" x="476.8" y="252" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">PAYMENT_PENDING</text>
+          <text data-detail="context" x="476.8" y="264.3" class="t-muted" font-size="8" text-anchor="middle">no vence</text>
         </g>
 
         <g id="node-paid" data-node-id="paid" data-node-label="PAID" tabindex="0" role="button" aria-label="Enfocar PAID, + outbox, 1 tx, Estado de la orden (orquestador) › Pago y webhook" aria-pressed="false" data-node-kind="backend" data-node-sublabel="+ outbox, 1 tx" data-node-context="Estado de la orden (orquestador) › Pago y webhook">
@@ -6390,7 +6390,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(599.2 226) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="639.2" y="241" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">PAID</text>
+          <text data-node-label="" data-detail-anchor="" x="630" y="241" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">PAID</text>
           <text data-detail="context" x="639.2" y="258" class="t-muted" font-size="8" text-anchor="middle">+ outbox, 1 tx</text>
         </g>
 
@@ -6401,8 +6401,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(766.8000000000001 226) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="812.8000000000001" y="241" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">ISSUING</text>
-          <text data-detail="context" x="812.8000000000001" y="258" class="t-muted" font-size="7.2" text-anchor="middle">breaker · 5 reintentos</text>
+          <text data-node-label="" data-detail-anchor="" x="812.8000000000001" y="252" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">ISSUING</text>
+          <text data-detail="context" x="812.8000000000001" y="263.5" class="t-muted" font-size="7.2" text-anchor="middle">breaker · 5 reintentos</text>
         </g>
 
         <g id="node-issued" data-node-id="issued" data-node-label="ISSUED" tabindex="0" role="button" aria-label="Enfocar ISSUED, Estado de la orden (orquestador) › Emisión" aria-pressed="false" data-node-kind="database" data-node-context="Estado de la orden (orquestador) › Emisión">
@@ -6413,7 +6413,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" x="999.2" y="241" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">ISSUED</text>
+          <text data-node-label="" x="999.2" y="254.2" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">ISSUED</text>
         </g>
 
         <g id="node-failed" data-node-id="failed" data-node-label="FAILED" tabindex="0" role="button" aria-label="Enfocar FAILED, 202 con FAILED, Caminos de falla › Solicitud y cotización" aria-pressed="false" data-node-kind="security" data-node-sublabel="202 con FAILED" data-node-context="Caminos de falla › Solicitud y cotización">
@@ -6424,8 +6424,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="232.8" y="367" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">FAILED</text>
-          <text data-detail="context" x="232.8" y="384" class="t-muted" font-size="8" text-anchor="middle">202 con FAILED</text>
+          <text data-node-label="" data-detail-anchor="" x="232.8" y="378" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">FAILED</text>
+          <text data-detail="context" x="232.8" y="390.3" class="t-muted" font-size="8" text-anchor="middle">202 con FAILED</text>
         </g>
 
         <g id="node-refund_required" data-node-id="refund_required" data-node-label="REFUND_REQUIRED" tabindex="0" role="button" aria-label="Enfocar REFUND_REQUIRED, decide un operador, Caminos de falla › Emisión" aria-pressed="false" data-node-kind="security" data-node-sublabel="decide un operador" data-node-context="Caminos de falla › Emisión">
@@ -6436,8 +6436,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="812.8000000000001" y="378.2" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">REFUND_REQUIRED</text>
-          <text data-detail="context" x="812.8000000000001" y="393.1" class="t-muted" font-size="8" text-anchor="middle">decide un operador</text>
+          <text data-node-label="" data-detail-anchor="" x="812.8000000000001" y="378" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">REFUND_REQUIRED</text>
+          <text data-detail="context" x="812.8000000000001" y="390.3" class="t-muted" font-size="8" text-anchor="middle">decide un operador</text>
         </g>
 
         <g id="node-refunded" data-node-id="refunded" data-node-label="REFUNDED" tabindex="0" role="button" aria-label="Enfocar REFUNDED, reverso manual, Caminos de falla › Emisión" aria-pressed="false" data-node-kind="external" data-node-sublabel="reverso manual" data-node-context="Caminos de falla › Emisión">
@@ -6448,8 +6448,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="999.2" y="367" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">REFUNDED</text>
-          <text data-detail="context" x="999.2" y="384" class="t-muted" font-size="8" text-anchor="middle">reverso manual</text>
+          <text data-node-label="" data-detail-anchor="" x="999.2" y="378" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">REFUNDED</text>
+          <text data-detail="context" x="999.2" y="390.3" class="t-muted" font-size="8" text-anchor="middle">reverso manual</text>
         </g>
 
         <!-- Edge labels -->
@@ -16727,5 +16727,135 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       }
     });
   </script>
+<!-- archify-update-notice:start --><style data-archify-update-notice-style="">.archify-update-notice{display:flex;justify-content:center;box-sizing:border-box;width:100%;margin:16px 0 20px;grid-column:1/-1;flex:1 0 100%;font:500 11px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:0;text-align:center}
+.page-feedback>.archify-update-notice{margin:0}
+.archify-update-notice[data-header]{position:absolute;width:max-content;margin:0;z-index:10}
+.archify-update-notice__pill{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:8px;row-gap:2px;box-sizing:border-box;width:max-content;max-width:calc(100% - 32px);padding:2px 2px 2px 12px;border:1px solid rgba(100,116,139,.30);border-radius:14px;background:rgba(255,255,255,.88);color:#475569}
+.archify-update-notice[data-header] .archify-update-notice__pill{flex-wrap:nowrap;max-width:none;white-space:nowrap}
+.archify-update-notice__link,.archify-update-notice__copy{color:#0f766e;text-decoration:underline;text-underline-offset:2px}
+.archify-update-notice__copy{font:inherit;background:none;border:0;padding:0;cursor:pointer}
+.archify-update-notice__close{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;color:#64748b;cursor:pointer;font-size:14px;line-height:1}
+.archify-update-notice__close:hover{background:rgba(100,116,139,.16)}
+.archify-update-notice__close:focus-within{outline:2px solid currentColor;outline-offset:1px}
+.archify-update-notice__dismiss{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.archify-update-notice:has(.archify-update-notice__dismiss:checked){display:none}
+html[data-theme="dark"] .archify-update-notice__pill{background:rgba(15,23,42,.80);color:#cbd5e1;border-color:rgba(148,163,184,.28)}
+html[data-theme="dark"] :is(.archify-update-notice__link,.archify-update-notice__copy){color:#5eead4}
+html[data-theme="dark"] .archify-update-notice__close{color:#94a3b8}
+@media (prefers-color-scheme:dark){html:not([data-theme]) .archify-update-notice__pill{background:rgba(15,23,42,.80);color:#cbd5e1;border-color:rgba(148,163,184,.28)}html:not([data-theme]) :is(.archify-update-notice__link,.archify-update-notice__copy){color:#5eead4}}
+html .archify-update-notice[data-header] .archify-update-notice__pill{border-color:color-mix(in srgb,var(--panel-border,#94a3b8) 85%,transparent);background:color-mix(in srgb,var(--panel,#fff) 78%,transparent);box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 20px -14px rgba(15,23,42,.22);backdrop-filter:blur(12px)}
+html[data-present="true"] .archify-update-notice,html[data-embed="true"] .archify-update-notice{display:none}
+@media (min-width:1080px){html:not([data-present="true"], [data-embed="true"]):has(.archify-update-notice[data-viewer]) .header-row{width:fit-content;max-width:100%}}
+@media print{.archify-update-notice{display:none!important}}</style>
+<div class="archify-update-notice no-print" data-archify-update-notice="" data-installed-version="3.3.4" data-available-version="3.3.5" role="note" aria-label="Archify update"><div class="archify-update-notice__pill"><span class="archify-update-notice__text">↑ Archify 3.3.5 available</span><button class="archify-update-notice__copy" type="button" hidden data-prompt="Update my installed Archify skill to 3.3.5 (confirm my current install method and scope first, then follow https://archify.si/llms.txt)." data-copied-label="Copied for Agent"><span aria-live="polite">Copy update prompt</span></button><a class="archify-update-notice__link" href="https://github.com/tt-a1i/archify/releases/tag/v3.3.5" target="_blank" rel="noopener noreferrer">Notes</a><label class="archify-update-notice__close" title="Dismiss update notice"><input class="archify-update-notice__dismiss" type="checkbox" aria-label="Dismiss update notice"><span aria-hidden="true">×</span></label></div><script>(() => {
+  const notice = document.currentScript.parentElement;
+  const copy = notice.querySelector('.archify-update-notice__copy');
+  const label = copy.firstElementChild;
+  const originalLabel = label.textContent;
+  let resetLabel;
+  copy.hidden = false;
+  copy.addEventListener('click', async () => {
+    const prompt = copy.dataset.prompt;
+    try {
+      await navigator.clipboard.writeText(prompt);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = prompt;
+      textarea.readOnly = true;
+      textarea.style.cssText = 'position:fixed;inset:0 auto auto 0;opacity:0';
+      document.body.append(textarea);
+      textarea.focus({ preventScroll: true });
+      textarea.select();
+      try {
+        if (!document.execCommand('copy')) return;
+      } catch {
+        return;
+      } finally {
+        textarea.remove();
+        copy.focus({ preventScroll: true });
+      }
+    }
+    label.textContent = copy.dataset.copiedLabel;
+    copy.dataset.copied = 'true';
+    clearTimeout(resetLabel);
+    resetLabel = setTimeout(() => {
+      label.textContent = originalLabel;
+      delete copy.dataset.copied;
+    }, 2000);
+  });
+
+  const header = document.querySelector('.header');
+  const toolbar = document.querySelector('.toolbar');
+  const title = header?.querySelector('h1');
+  const root = document.documentElement;
+  if (!title || !toolbar || root.matches('[data-archify-artifact="explainer"], [data-hosted="explainer"]')) return;
+  const row = title.closest('.header-row') || title;
+  const footer = notice.parentElement;
+  notice.dataset.viewer = '';
+  const wide = matchMedia('(min-width: 1080px)');
+  const pill = notice.firstElementChild;
+  function dock() {
+    if (!notice.isConnected) {
+      observer.disconnect();
+      return;
+    }
+    const box = pill.getBoundingClientRect();
+    if (!box.width) return;
+    const heading = row.getBoundingClientRect();
+    const left = Math.max(heading.right, title.getBoundingClientRect().right) + 12;
+    const right = toolbar.getBoundingClientRect().left - 12;
+    if (!wide.matches || right - left < box.width) {
+      if (notice.hasAttribute('data-header')) {
+        delete notice.dataset.header;
+        footer.append(notice);
+      }
+      return;
+    }
+    notice.style.left = (left + (right - left - box.width) / 2 + scrollX) + 'px';
+    notice.style.top = (heading.top + (heading.height - box.height) / 2 + scrollY) + 'px';
+    if (!notice.hasAttribute('data-header')) {
+      notice.dataset.header = '';
+      document.body.append(notice);
+    }
+  }
+  const observer = new ResizeObserver(() => requestAnimationFrame(dock));
+  for (const element of new Set([root, header, row, title, toolbar, pill])) observer.observe(element);
+})();</script></div><!-- archify-update-notice:end -->
+
+
+
+
+
+<!--policy-sale-pasaporte-->
+<style>
+.container{max-width:min(1500px, calc(100vw - 2rem))!important}
+.diagram-container{height:auto!important;min-height:0!important;display:block!important;overflow:visible}
+.diagram-container>svg{width:100%!important;height:auto!important;max-width:100%!important;display:block}
+.focus-chip{transform:scale(1.4);transform-origin:left center;max-height:calc((100% - 2rem) / 1.4);overflow-x:hidden;overflow-y:auto}
+/* Más ancho (no más alto): las rutas de la fuente verificada caben en una línea sin recortes. */
+.focus-chip{width:min(32rem,calc((100% - 3rem) / 1.4))}
+@media (max-width:720px){.focus-chip{transform:none;max-height:none}}
+</style>
+<script>
+(function () {
+  var chip = document.getElementById('focus-chip');
+  if (!chip) return;
+  var dy = 0;
+  function fit() {
+    if (chip.hidden || !chip.offsetParent) return;
+    var c = chip.offsetParent.getBoundingClientRect();
+    var r = chip.getBoundingClientRect();
+    var top = r.top - dy, bottom = r.bottom - dy, n = 0, m = 8;
+    if (top < c.top + m) n = c.top + m - top;
+    else if (bottom > c.bottom - m) n = c.bottom - m - bottom;
+    n = Math.round(n);
+    if (n !== dy) { dy = n; chip.style.translate = '0 ' + n + 'px'; }
+  }
+  new MutationObserver(fit).observe(chip, { attributes: true, childList: true, subtree: true });
+  window.addEventListener('resize', fit);
+  fit();
+})();
+</script>
+<!--/policy-sale-pasaporte-->
 </body>
 </html>
