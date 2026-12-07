@@ -62,7 +62,7 @@ Objetivo en AWS, región us-east-1, Multi-AZ: ECS Fargate para orquestador, emis
 
 El detalle de la arquitectura en AWS, las alertas y el borrado de datos personales está en [Operación en AWS](../operacion/operacion-en-aws.md).
 
-El Terraform de la base RDS está en `infra/terraform/` (P-20); no se ha validado ni aplicado. El costo anual estimado de AWS está en [Costo anual en AWS](../operacion/costo-anual-aws.md) (P-21).
+El Terraform de la base RDS está en `infra/terraform/` (P-20); `terraform validate` pasa (7 dic 2026), pero no se ha aplicado. El costo anual estimado de AWS está en [Costo anual en AWS](../operacion/costo-anual-aws.md) (P-21).
 
 ## 8. Conceptos transversales
 - Correlation-id en todas las llamadas y registros, en la cabecera `X-Correlation-Id`.
@@ -108,7 +108,7 @@ Alertas y canal de notificación: diseñados en [Operación en AWS](../operacion
 - Parámetros de resiliencia: valores de partida fijados en el ADR-0005 (4 dic 2026), sin medición. Se recalibran con las pruebas de caos (P-15).
 - Circuito de pago: depende de que la pasarela sea idempotente por referencia y consultable por `orderId`; con una pasarela real habría que exigirlo en el contrato, o pasar a enviar el pago por el outbox (ADR-0011).
 - Reconciliación de cuatro estados: al agotarse los intentos, una orden en PAYMENT_PENDING pasa a FAILED aunque pudiera tener un pago vivo; si el pago se aprueba después, la orden pasa a REFUND_REQUIRED y la resuelve una persona (ADR-0005, ADR-0011).
-- Terraform de RDS sin validar ni aplicar (P-20).
+- Terraform de RDS validado pero sin aplicar (P-20).
 - Operación: el runbook y la observabilidad siguen pendientes hasta que existan servicios (`docs/operacion/`); las alertas y el borrado de datos están diseñados en [Operación en AWS](../operacion/operacion-en-aws.md).
 - Contratos de API en borrador, con puntos abiertos (rutas definitivas, cabeceras de firma y de la clave de API, acciones del operador, tope de tiempo de `POST /orders`). Ver [Contratos de API](../api/contratos.md).
 - Rotar `SEARCH_HASH_KEY` exige recalcular los hashes guardados; hasta que exista ese procedimiento, la llave no se rota (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)).

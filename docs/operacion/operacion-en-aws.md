@@ -2,7 +2,7 @@
 
 > Fuente: wiki del proyecto, página `/Arquitectura/Operacion-en-AWS`. Sincronizado el 2026-12-06. La wiki es la fuente única: se edita allí y se copia aquí.
 
-Estado: diseño. Nada de esto está desplegado: no hay servicios con código y el Terraform de RDS (`infra/terraform/`) no se ha aplicado. Este documento fija cómo se operaría el sistema en AWS (historia P-18). El resumen de despliegue está en [arc42 §7](../arc42/arc42.md); los objetivos de calidad, en [arc42 §10](../arc42/arc42.md). El diagrama está en la página 4b de [`docs/diagramas/policy-sale-diagramas.drawio`](../diagramas/policy-sale-diagramas.drawio) (rama `docs/diagrama-aws`, P-19).
+Estado: diseño. Nada de esto está desplegado: los servicios no se han llevado a AWS y el Terraform de RDS (`infra/terraform/`) no se ha aplicado. Este documento fija cómo se operaría el sistema en AWS (historia P-18). El resumen de despliegue está en [arc42 §7](../arc42/arc42.md); los objetivos de calidad, en [arc42 §10](../arc42/arc42.md). El diagrama está en la página 4b de [`docs/diagramas/policy-sale-diagramas.drawio`](../diagramas/policy-sale-diagramas.drawio) (rama `docs/diagrama-aws`, P-19).
 
 ## 1. Arquitectura en us-east-1, Multi-AZ
 
@@ -73,7 +73,7 @@ Caso de uso [CU-10](../casos-de-uso.md): **solo diseño**, no se construye endpo
 
 ## 5. Pendiente y límites
 
-- No hay nada desplegado. El Terraform de RDS (P-20) y el costo anual (P-21, [Costo anual en AWS](costo-anual-aws.md)) ya están hechos; el Terraform no se ha validado ni aplicado.
+- No hay nada desplegado. El Terraform de RDS (P-20) y el costo anual (P-21, [Costo anual en AWS](costo-anual-aws.md)) ya están hechos; `terraform validate` pasa con Terraform 1.9 y el proveedor AWS v6.75.0 (7 dic 2026), pero el Terraform no se ha aplicado.
 - Los umbrales de alerta son una propuesta y se ajustan con datos reales.
 - Parámetros de resiliencia: valores de partida en el [ADR-0005](../adr/0005-resiliencia-ante-fallas-de-terceros.md); se recalibran con las pruebas de caos (P-15).
 - Si se rota `SEARCH_HASH_KEY`, hay que recalcular también `DELETION_REQUESTS.document_hash` (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)).
