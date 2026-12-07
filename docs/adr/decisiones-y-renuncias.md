@@ -1,6 +1,6 @@
 # Decisiones y renuncias
 
-> Fuente: wiki del proyecto, página `/Decisiones/Decisiones-y-renuncias`. Sincronizado el 2026-12-06. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Decisiones/Decisiones-y-renuncias`. Sincronizado el 2026-12-07. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se recorta alcance funcional, no calidad: priorizar bien vale más que entregar todo a medias. Las decisiones de arquitectura de mayor peso tienen su propio [ADR](README.md).
 
@@ -20,6 +20,9 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 | Proveedor de identidad externo (OIDC) para la consola | Se deja como camino a producción; ahora se usa autenticación mínima propia ([ADR-0008](0008-autenticacion-de-la-consola.md)). |
 | Enviar la creación del pago por el outbox | Se descartó en el [ADR-0011](0011-consistencia-del-circuito-de-pago.md) (opción B): obliga a rehacer los diagramas 1, 1a, 8a y 8b. Queda como camino si la pasarela real no ofrece idempotencia por referencia. |
 | Protección de la rama `main` en GitHub | GitHub no aplica reglas de protección en repositorios privados de cuentas gratuitas. La disciplina la pone quien integra: todo cambio por rama y PR con CI en verde. Se activa si el repositorio pasa a público o a un plan de pago, o si se suma más gente. Ver [CONTRIBUTING.md](../../CONTRIBUTING.md). |
+| Despliegue en AWS | No hay nada desplegado. Se entrega el diseño ([Operación en AWS](../operacion/operacion-en-aws.md)), el [costo anual](../operacion/costo-anual-aws.md) y el Terraform de la base RDS con su llave KMS (`infra/terraform`), validado con `terraform validate` el 7 dic 2026 y no aplicado. |
+| Pruebas de carga y de caos sostenido | No se hicieron. Lo que hay son pruebas de caos puntuales con el simulador (`POST /chaos`) y el smoke de punta a punta; `tests/chaos` solo trae un README. Por eso los parámetros de resiliencia siguen sin medición (P-15). |
+| Anexo B del simulador como comportamiento por defecto | El simulador arranca en camino feliz, con el cotizador al 5 % de error y 50 a 300 ms. Los fallos mínimos del Anexo B (10 % de webhooks duplicados, 5 % con formato inválido, cotizador de 100 ms a 3 s) están en el perfil opcional `annex-b` (`CHAOS_PROFILE=annex-b`), para que el smoke de punta a punta sea predecible. El timeout con póliza emitida se activa a pedido con `POST /chaos`. No se fija en 8 s porque el orquestador espera 10 s al servicio de emisión ([ADR-0005](0005-resiliencia-ante-fallas-de-terceros.md)): con 8 s nunca llegaría al timeout. Detalle en [Contratos de API §6.5](../api/contratos.md). |
 
 ## Decisiones tomadas
 
@@ -37,16 +40,17 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 - **Vigencia** (decidido el 5 dic 2026): el cotizador devuelve `validUntil` y el simulador lo fija a 30 días calendario (valor configurable). `valid_until` se valida solo antes de crear el pago; si venció, FAILED, y una cotización vencida no se reutiliza: se recotiza con una orden nueva. Un pago creado dentro de la vigencia y aprobado después igual se emite con el precio cotizado.
 - Diagramas as-is y to-be cerrados, con 13 hallazgos y sus soluciones. UML (casos de uso, estados, dominio y 5 secuencias) y C4 incluidos. Ver [Diagramas](../architecture.md).
 - **Ramas:** trunk-based, ramas cortas `tipo/descripcion-corta` y PR hacia `main` ([ADR-0009](0009-estrategia-de-ramas-y-de-integracion.md)). Ver [CONTRIBUTING.md](../../CONTRIBUTING.md).
+- **Estilo del código y dependencias entre dominios** ([ADR-0004](0004-estilo-de-arquitectura-del-codigo.md), [ADR-0012](0012-dependencias-entre-dominios.md), decidido el 6 dic 2026): el orquestador se organiza por dominio con `domain`, `application` y `adapters`. La capa `application` de un dominio solo puede importar de otro puertos, tipos y errores, en una sola dirección y sin ciclos; ningún `domain` importa a otro dominio. La regla se vigila por revisión, no por una herramienta.
 
 ### API y consola
 - **Estado hacia el cliente:** `GET /orders/{id}`; la consola se actualiza por SSE ([ADR-0010](0010-canal-de-actualizacion-de-la-consola.md), aceptada el 4 dic 2026).
-- **Respuestas de `POST /orders`** (decidido el 5 dic 2026, detalle en [Contratos de API](../api/contratos.md)): espera a cotizar y a crear el pago con un tope de tiempo total; si se agota, responde `202` con el estado actual y la reconciliación continúa la orden. La `Idempotency-Key` es obligatoria (`400` si falta); la misma clave, en curso o ya terminada, devuelve siempre `202` con el estado actual de la orden (decidido el 6 dic 2026); la misma clave con otro cuerpo devuelve `422`. Si un tercero está caído, la orden pasa de inmediato a FAILED y el cliente recibe `202` con ese estado. Una clave de API del canal de venta, con `401` si falta o es inválida.
+- **Respuestas de `POST /orders`** (decidido el 5 dic 2026, detalle en [Contratos de API](../api/contratos.md)): espera a cotizar y a crear el pago con un tope de tiempo total de 8 s (decidido el 6 dic 2026, valor inicial sin medir); si se agota, responde `202` con el estado actual y la reconciliación continúa la orden. La `Idempotency-Key` es obligatoria (`400` si falta); la misma clave, en curso o ya terminada, devuelve siempre `202` con el estado actual de la orden (decidido el 6 dic 2026); la misma clave con otro cuerpo devuelve `422`. Si un tercero está caído, la orden pasa de inmediato a FAILED y el cliente recibe `202` con ese estado. Una clave de API del canal de venta en la cabecera `X-Api-Key`, con `401` si falta o es inválida (decidido el 6 dic 2026).
 - **Errores y trazabilidad:** un solo formato de error, *Problem Details* (RFC 9457) con `code` y `correlationId`; cabecera `X-Correlation-Id`.
 - **Operador:** se autentica con usuario y credencial; el nombre se toma de la sesión autenticada y se guarda como `OPS_ACTIONS.operator_id` (tabla `OPERATORS`). La cabecera `X-Operator` ya no es fuente de identidad ([ADR-0008](0008-autenticacion-de-la-consola.md)).
 - **Sesión del operador** (decidido el 6 dic 2026): token firmado sin estado, con vencimiento corto, en cookie `httpOnly`; sin tabla de sesiones ([ADR-0008](0008-autenticacion-de-la-consola.md)).
-- **Acciones del operador:** `POST /orders/{id}/actions` (propuesta).
+- **Acciones del operador** (decidido el 6 dic 2026, implementado): `POST /orders/{id}/actions` con `retry-issue` o `mark-reversal` y un motivo obligatorio, solo desde REFUND_REQUIRED; cada acción queda en `OPS_ACTIONS` con el operador. Detalle en [Contratos de API §4](../api/contratos.md).
 - **Solicitud inválida:** el servicio de emisión la devuelve como `ErrorDeNegocio`, sin reintento; se mantienen los cuatro resultados tipados del ADR-0002.
-- **Control del caos:** `POST /chaos` en el simulador. Permite activar caída del emisor, «timeout pero sí emitió», porcentaje de duplicados, pago rechazado y cotización fallida. El simulador publica el puerto 8081 solo en la máquina local (`127.0.0.1:8081`) para que el evaluador lo llame (decidido el 5 dic 2026).
+- **Control del caos:** `POST /chaos` en el simulador. Permite activar caída del emisor, «timeout pero sí emitió», porcentaje de duplicados y de avisos con formato inválido, pago rechazado y cotización fallida o con respuesta ilegible. El perfil opcional `annex-b` (`CHAOS_PROFILE`) reúne los fallos mínimos del Anexo B. El simulador publica el puerto 8081 solo en la máquina local (`127.0.0.1:8081`) para que el evaluador lo llame (decidido el 5 dic 2026).
 - **Simulador:** en Go.
 
 ### Datos
@@ -72,14 +76,20 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 - **Primer cuello de botella:** el emisor legado; se detecta por la edad del mensaje más antiguo del outbox.
 
 ### Infraestructura y seguridad
-- **AWS:** ECS Fargate (orquestador, emisión y consola); RDS PostgreSQL Multi-AZ con cifrado KMS; ALB con WAF; emisión privada. Región us-east-1 y Multi-AZ.
-- **IaC:** Terraform para la base RDS.
+- **AWS:** ECS Fargate (orquestador, emisión y consola); RDS PostgreSQL Multi-AZ con cifrado KMS; ALB con WAF; emisión privada. Región us-east-1 y Multi-AZ. Es el diseño objetivo: nada está desplegado.
+- **IaC:** Terraform para la base RDS y su llave KMS (`infra/terraform`); validado con `terraform validate` el 7 dic 2026 y no aplicado.
 - **Secretos:** Secrets Manager con rotación; webhooks HMAC con doble secreto; llave KMS con rotación anual.
 - **Objetivos de calidad (SLO):** disponibilidad de `POST /orders` 99,9 %; de PAID a ISSUED en menos de 5 minutos al 99 %; 0 órdenes atascadas más de 30 minutos.
 - **Escala:** 10.000 órdenes al día y picos de 50 rps, argumentado en [arc42 §10](../arc42/arc42.md).
 
+### Calidad del código y de la cadena de entrega
+- **Cobertura mínima en el CI de Go:** 60 % en el orquestador y 65 % en el simulador, medida sobre las pruebas que corren sin base de datos. El umbral se sube cuando la cobertura sube.
+- **Análisis estático y vulnerabilidades:** `staticcheck` y `govulncheck` en cada pull request de Go, con versiones fijadas.
+- **Dependencias:** Dependabot semanal para Go, NuGet, npm, Docker y GitHub Actions, con los cambios menores y de parche agrupados. En la consola ignora los saltos mayores de TypeScript, porque `typescript-eslint` aún no soporta TypeScript 7.
+- **Node 26:** la consola y el CI usan Node 26 (`engines` en `console/package.json`).
+- **Política de seguridad:** `SECURITY.md` pide reportar por el canal privado de GitHub y deja claro que no hay versiones publicadas, solo `main`.
+
 ## Pendiente
 
-- Recalibrar los parámetros de resiliencia con las pruebas de caos (P-15).
-- Valores de `vehicle_type`, `currency` y precisión de `NUMERIC`: con el contrato del cotizador, al escribir el simulador.
-- Valor del tope de tiempo total de `POST /orders` y nombre de la cabecera de la clave de API del canal de venta (ver [Contratos de API](../api/contratos.md)).
+- Recalibrar los parámetros de resiliencia y el tope de 8 s de `POST /orders` con las pruebas de caos (P-15).
+- Valores de `vehicle_type` (`CAR`, `MOTORCYCLE`, `TRUCK`), `currency` (`COP`) y la precisión `NUMERIC(14,2)`: son provisionales hasta que exista el contrato del cotizador real.

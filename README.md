@@ -160,8 +160,11 @@ Si falta tiempo se recorta alcance funcional, no calidad. El registro completo e
 | Peajes, asistencias y analítica | Son contexto de la plataforma, no parte de la solución |
 | Cola SQS | La cola es una tabla outbox en PostgreSQL; basta para el pico de 50 rps y deja una ruta de crecimiento |
 | Redis o caché | Innecesario a esta escala |
-| Reembolsos automáticos | Una orden pagada que no se puede emitir queda en REFUND_REQUIRED y la resuelve una persona, para no mover dinero ante un resultado incierto |
+| Reembolsos automáticos | Una orden pagada que no se puede emitir queda en REFUND_REQUIRED y la resuelve una persona. El emisor legado puede agotar la espera habiendo emitido: un reembolso automático devolvería el dinero de una póliza que sí existe (pérdida directa y póliza activa sin pago), y reintentar sin límite podría emitirla dos veces. Con un operador se evita el error más costoso y queda evidencia: la línea de tiempo de la orden, con la consulta previa al emisor, y quién decidió y cuándo. El costo es que el cliente puede esperar más y alguien debe atender la cola. Si esos casos se vuelven frecuentes y la consulta previa es confiable, se evalúa automatizar los que no tengan ambigüedad. Argumento completo: [ADR-0003](docs/adr/0003-sin-reembolsos-automaticos.md) |
 | Proveedor de identidad externo (OIDC) para la consola | Se usa autenticación mínima propia; el proveedor externo es el camino a producción |
+| Despliegue en AWS | Nada está desplegado. Se entrega el diseño, el costo anual y el Terraform de RDS y KMS, validado con `terraform validate` y no aplicado ([operación en AWS](docs/operacion/operacion-en-aws.md)) |
+| Pruebas de carga y de caos sostenido | No se hicieron. Hay pruebas de caos puntuales con el simulador y el smoke de punta a punta; por eso los parámetros de resiliencia siguen sin medición |
+| Anexo B del simulador por defecto | El simulador arranca en camino feliz. Los fallos mínimos del Anexo B (10 % de webhooks duplicados, 5 % con formato inválido, cotizador de 100 ms a 3 s) están en el perfil opcional `CHAOS_PROFILE=annex-b`, para que el smoke sea predecible. Detalle en [contratos §6.5](docs/api/contratos.md) |
 | Protección de la rama `main` en GitHub | GitHub no la aplica en repositorios privados de cuentas gratuitas; la disciplina de rama y pull request con CI en verde la reemplaza |
 
 ### Qué se haría con más tiempo
@@ -169,6 +172,7 @@ Si falta tiempo se recorta alcance funcional, no calidad. El registro completo e
 - Publicar en SQS desde el relay del outbox y usar un proveedor de identidad externo con doble factor para la consola.
 - Desplegar en AWS (ECS Fargate, RDS Multi-AZ) con Terraform y medir las métricas DORA sobre producción.
 - Definir los parámetros del job de reconciliación con datos reales y completar la estimación de costos.
+- Medir los parámetros de resiliencia con pruebas de carga y de caos sostenido, hoy sin hacer.
 - Activar la protección de `main` cuando el repositorio pase a público o a un plan de pago.
 
 ---
