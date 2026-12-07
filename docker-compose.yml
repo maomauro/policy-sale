@@ -62,7 +62,7 @@ services:
       issuing-service:
         condition: service_started
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"  # solo tu máquina, igual que el simulador; la consola y el simulador entran por la red
     networks: [backend, edge]
 
   console:
