@@ -41,6 +41,7 @@ services:
     image: policy-sale/issuing-service:${TAG:-dev}
     environment:
       LEGACY_ISSUER_URL: http://simulator:8081
+      ISSUING_API_KEY: ${ISSUING_API_KEY:?Define ISSUING_API_KEY en .env}
     depends_on:
       simulator:
         condition: service_healthy
@@ -64,6 +65,7 @@ services:
       FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?Define FIELD_ENCRYPTION_KEY en .env}
       SEARCH_HASH_KEY: ${SEARCH_HASH_KEY:?Define SEARCH_HASH_KEY en .env}
       CHANNEL_API_KEY: ${CHANNEL_API_KEY:?Define CHANNEL_API_KEY en .env}
+      ISSUING_API_KEY: ${ISSUING_API_KEY:?Define ISSUING_API_KEY en .env}
       CONSOLE_SESSION_SECRET: ${CONSOLE_SESSION_SECRET:?Define CONSOLE_SESSION_SECRET en .env}
       CONSOLE_SESSION_TTL: ${CONSOLE_SESSION_TTL:-}
       SEED_OPERATOR_USERNAME: ${SEED_OPERATOR_USERNAME:?Define SEED_OPERATOR_USERNAME en .env}

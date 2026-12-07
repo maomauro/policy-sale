@@ -46,6 +46,7 @@ if [ ! -f .env ]; then
   set_var FIELD_ENCRYPTION_KEY "$(random 32)"
   set_var SEARCH_HASH_KEY "$(random 32)"
   set_var CHANNEL_API_KEY "$(random 24)"
+  set_var ISSUING_API_KEY "$(random 24)"
   set_var CONSOLE_SESSION_SECRET "$(random 32)"
   set_var SEED_OPERATOR_USERNAME operador
   set_var SEED_OPERATOR_PASSWORD "$(random 12 hex)"
@@ -53,9 +54,15 @@ if [ ! -f .env ]; then
   echo "Se creó .env con secretos aleatorios de esta máquina (no se sube al repositorio)."
 fi
 
+# Un .env creado antes de que existiera ISSUING_API_KEY no la trae: se agrega con un valor aleatorio.
+if [ -f .env ] && ! grep -q '^ISSUING_API_KEY=' .env; then
+  printf '\nISSUING_API_KEY=%s\n' "$(random 24)" >> .env
+  echo "Se agregó ISSUING_API_KEY a .env (clave del orquestador hacia el servicio de emisión)."
+fi
+
 missing=""
 for key in POSTGRES_PASSWORD WEBHOOK_SECRET_CURRENT FIELD_ENCRYPTION_KEY SEARCH_HASH_KEY \
-  CHANNEL_API_KEY CONSOLE_SESSION_SECRET SEED_OPERATOR_USERNAME SEED_OPERATOR_PASSWORD; do
+  CHANNEL_API_KEY ISSUING_API_KEY CONSOLE_SESSION_SECRET SEED_OPERATOR_USERNAME SEED_OPERATOR_PASSWORD; do
   [ -n "$(value "$key")" ] || missing="$missing $key"
 done
 [ -z "$missing" ] || fail "faltan valores en .env:$missing. Complétalos, o borra .env para que se genere de nuevo."
