@@ -11,7 +11,7 @@ Lista única de lo que exige la prueba y su estado real, contrastada con el PDF 
 - `[?]` dado por hecho antes y **no re-verificado** en la pasada del 7 dic
 - `[ ]` pendiente
 
-Pasada del 7 dic, 02:15: de 20 ítems que se habían marcado como hechos, 10 quedaron verificados y 10 pasaron a `[~]` o `[?]`. Segunda pasada, 02:40: se re-verificaron esos 10 leyendo código, pruebas y scripts; el resultado está en cada línea. Nada se ejecutó (no hay Go, .NET ni Docker en este equipo de trabajo): lo que se verificó es que el código y las pruebas existen y dicen lo que se afirma.
+Pasada del 7 dic, 02:15: de 20 ítems que se habían marcado como hechos, 10 quedaron verificados y 10 pasaron a `[~]` o `[?]`. Segunda pasada, 02:40: se re-verificaron esos 10 leyendo código, pruebas y scripts; el resultado está en cada línea. Hasta las 02:40 nada se ejecutó (no hay Go, .NET ni Docker en este equipo de trabajo): lo verificado era que el código y las pruebas existen y dicen lo que se afirma. Desde la mañana hay ejecuciones reales hechas por VS Code, anotadas en las líneas que las usan y en el historial.
 
 ## A. Bloque 1: integración de negocio (25 %), código
 
@@ -19,18 +19,18 @@ Pasada del 7 dic, 02:15: de 20 ítems que se habían marcado como hechos, 10 que
 - [x] Máquina de estados explícita con 9 estados y el mapa de transiciones permitidas (`orders/domain/status.go`), con pruebas RC-08 (solo las permitidas, los finales sin salida)
 - [x] `POST /webhooks/payments` con firma HMAC (`payments/adapters/httpapi/handler.go`) e idempotencia por evento (`provider_event_id` UNIQUE, migración 0001); pruebas RC-02 de duplicados, también simultáneos
 - [x] Eventos fuera de orden: pruebas RC-03 (el aviso adelantado queda pendiente y se aplica al llegar a PAYMENT_PENDING) y caso 8 del smoke e2e
-- [~] Backoff con jitter (±20 %, `platform/outbox/outbox.go`), DLQ, circuit breaker y outbox: código y pruebas RC-05, RC-06 y RC-07 existen. **Reserva importante:** las pruebas que usan PostgreSQL (las de `issuing_flow_test.go`, `webhook_test.go` y otras) se omiten en el CI porque el job de Go no define `TEST_DATABASE_URL`; solo las cubre el smoke e2e
+- [~] Backoff con jitter (±20 %, `platform/outbox/outbox.go`), DLQ, circuit breaker y outbox: código y pruebas RC-05, RC-06 y RC-07 existen. **Reserva importante:** las pruebas que usan PostgreSQL (las de `issuing_flow_test.go`, `webhook_test.go` y otras) se omiten en el CI porque el job de Go no define `TEST_DATABASE_URL`; solo las cubre el smoke e2e. Ejecutadas el 7 dic con PostgreSQL 17 local: 372 pruebas pasan, 0 fallan (ver sección I)
 - [x] Consulta por referencia externa antes de reintentar: el servicio de emisión consulta al emisor por `ExternalRef` antes de emitir (`IssuePolicyService`, `ILegacyIssuer.FindAsync`) y la reconciliación asegura el mensaje en ISSUING. Reserva: el enunciado la describe en el job de reconciliación; aquí la consulta vive en el servicio de emisión
-- [~] REFUND_REQUIRED sin reembolso automático: el argumento completo está en el ADR-0003 (opciones A, B y C), pero el README §7 lo resume en una fila; falta ampliarlo y enlazar el ADR, porque el enunciado pide explicarlo en el README
+- [x] REFUND_REQUIRED sin reembolso automático: el README §7 ahora explica el porqué (riesgo de devolver dinero de una póliza emitida, o de emitir dos veces), el costo y cuándo se automatizaría, y enlaza el ADR-0003 con el argumento completo (7 dic)
 - [x] Correlation-id: orquestador, servicio de emisión, consola y simulador (`httpx.Correlation`); el caso del smoke comprueba que llega al servicio de emisión
-- [x] Sin datos sensibles en logs: el smoke (caso 9, RC-10) revisa que placa, documento, contraseña y token no aparezcan en los logs del orquestador ni de emisión, y el servicio de emisión tiene `SensitiveTextTests`. Reserva: el smoke se leyó, no se ejecutó hoy
+- [x] Sin datos sensibles en logs: el smoke (paso final de trazabilidad, RC-10; tiene 8 casos más ese paso) revisa que placa, documento, contraseña y token no aparezcan en los logs del orquestador ni de emisión, y el servicio de emisión tiene `SensitiveTextTests`. Reserva: el smoke se leyó; VS Code lo ejecutó el 7 dic (26 comprobaciones en verde, ver el historial al final)
 - [x] Servicio de emisión en C#: consulta antes de emitir, validación y pruebas (`RequestValidatorTests`, `IssuePolicyServiceTests`, `IssuingEndpointTests`, `LegacyIssuerClientTests`, `SensitiveTextTests`, `SharedValidationRulesTests`)
 - [x] Consola: `strict: true`, sin `any`, y tipos derivados del contrato con Zod (`shared/contract.ts` usa `z.infer`, validado en ejecución)
 - [x] Consola: filtros y búsqueda por estado y placa exacta (`filters.ts`), línea de tiempo (`order-detail.tsx`), acciones con confirmación y motivo (`order-actions.tsx`), operador registrado (smoke caso 5) y SSE con `EventSource` (`use-order-stream.ts`)
 - [x] Simulador: modo de caída del emisor, `TIMEOUT_BUT_ISSUED`, `duplicateRate` configurable por `POST /chaos`, cotizador con 5 % de error por defecto y latencia configurable
-- [ ] Simulador: 5 % de peticiones con formato inválido (no existe ningún modo de formato inválido)
-- [ ] Simulador: duplicados al 10 % **por defecto** (hoy el valor por defecto no define `duplicateRate`, es decir, 0)
-- [ ] Simulador: latencia del cotizador por defecto de 50 a 300 ms; el Anexo B pide 100 ms a 3 s. Y falta el timeout de 8 s del emisor. Corregir o declararlo en "Decisiones y renuncias"
+- [~] Simulador: 5 % de formato inválido. Hecho el 7 dic (commit `721d165`): `psp.invalidRate` (webhook corrupto firmado sobre los bytes enviados) y `quoter.invalidRate` (200 con cuerpo cortado; el cliente del orquestador ya lo trata como ilegible, con prueba). Pruebas de Go en verde y cobertura del simulador de 68,0 % a 69,0 %. Reserva: se verificó con pruebas unitarias y leyendo `handler.go` (400 antes de procesar); no se corrió de punta a punta con el perfil activo
+- [~] Simulador: duplicados al 10 %. Disponible en el perfil opcional `CHAOS_PROFILE=annex-b` (commits `721d165` y `aec215d`); el valor por defecto sigue en 0 para no romper el smoke. Se declara en "Decisiones y renuncias"
+- [~] Simulador: latencia del cotizador de 100 ms a 3 s en el perfil `annex-b` (por defecto sigue en 50 a 300 ms). El timeout del emisor no se baja a 8 s: el orquestador espera 10 s (ADR-0005), así que se activa a pedido con `POST /chaos` y `TIMEOUT_BUT_ISSUED`. Declarado en "Decisiones y renuncias"
 - [~] `./start.sh` levanta todo con un comando: el script valida Docker y `.env`, y el compose tiene `healthcheck` y `depends_on: service_healthy` en los servicios; no se ejecutó hoy. **Antes del video, correrlo en limpio** en tu equipo
 - [x] Diseño coherente con 10.000 órdenes al día y picos de 50 rps (arc42 §10: unos 0,12 rps de media y picos de 50 rps)
 - [~] Historial de commits real e incremental: 185 commits del 3 al 7 dic, con mensajes descriptivos y ninguno "initial commit"; **sigue abierto** hasta el último commit y debe revisarse al cierre
@@ -101,14 +101,14 @@ Todo en `/lead/README.md` (hoy dice "Pendiente"). Respuestas cortas y específic
 
 ## G. Decisiones y renuncias (README §7, wiki, `docs/adr/decisiones-y-renuncias.md`)
 
-- [ ] Cabecera "Sincronizado el 2026-12-06": actualizar
-- [ ] Referenciar el ADR-0012 (dependencias entre dominios): hoy 0 menciones
-- [ ] Vaciar la sección "Pendiente" vencida (el tope de 8 s de `POST /orders` y `X-Api-Key` ya están decididos en los contratos)
-- [ ] Quitar "(propuesta)" de `POST /orders/{id}/actions`: ya está implementado
-- [ ] Terraform: "validado el 7 dic, no aplicado"
-- [ ] Renuncias reales: sin despliegue en AWS, sin pruebas de carga, simulador sin el 5 % inválido ni el Anexo B, 21 SVG de la wiki sin re-exportar
-- [ ] Decisiones de calidad: cobertura 60 % y 65 %, `staticcheck`, `govulncheck`, Dependabot sin saltos mayores de TypeScript, `SECURITY.md`, Node 26
-- [ ] README §7: replicar y ajustar "Qué se haría con más tiempo"
+- [x] Cabecera "Sincronizado" actualizada al 2026-12-07 (wiki primero, luego el repo)
+- [x] ADR-0012 referenciado en "Decisiones tomadas", junto con el ADR-0004
+- [x] Sección "Pendiente" depurada: el tope de 8 s y `X-Api-Key` pasaron a decididos; quedan solo la recalibración (P-15) y los valores provisionales del cotizador
+- [x] Quitado "(propuesta)" de `POST /orders/{id}/actions`: decidido el 6 dic e implementado
+- [x] Terraform: "validado el 7 dic, no aplicado", ahora también con la llave KMS
+- [~] Renuncias reales agregadas a la wiki, al repo y al README: sin despliegue en AWS, sin pruebas de carga ni de caos sostenido, y Anexo B del simulador solo como perfil opcional. **Falta decidir** si los 21 SVG de la wiki sin re-exportar van aquí: no se incluyeron porque no hay evidencia en el repo de qué falta exactamente
+- [x] Decisiones de calidad agregadas (sección propia): cobertura 60 % y 65 %, `staticcheck`, `govulncheck`, Dependabot sin saltos mayores de TypeScript, `SECURITY.md`, Node 26; cada una contrastada con `ci.yml`, `dependabot.yml`, `SECURITY.md` y `console/package.json`
+- [~] README §7: tabla de renuncias ampliada (3 filas nuevas y reembolsos explicado) y "con más tiempo" con una línea nueva; falta releer todo el §7 de corrido al cerrar
 
 ## H. Video (5 %), obligatorio
 
@@ -119,8 +119,8 @@ Todo en `/lead/README.md` (hoy dice "Pendiente"). Respuestas cortas y específic
 ## I. Cierre y entrega
 
 - [ ] Cerrar el historial de commits y reconfirmar el CI en verde tras el último merge
-- [ ] CI: los tests de Go que usan PostgreSQL no corren (falta `TEST_DATABASE_URL`): agregar el servicio de base de datos al job de Go o declararlo en la estrategia de pruebas
-- [ ] Correr `./start.sh` en limpio en tu equipo y el smoke e2e antes de grabar el video
+- [~] CI: los tests de Go que usan PostgreSQL no corren (falta `TEST_DATABASE_URL`). Verificado el 7 dic con PostgreSQL 17 local: 372 pruebas pasan, 0 fallan, 0 omitidas, cobertura del orquestador 82,8 % con base de datos y 61,1 % sin ella. Pendiente decidir: agregar el servicio al job de Go (no se tocó `ci.yml`) o declararlo en la estrategia de pruebas
+- [~] Correr `./start.sh` en limpio en tu equipo antes de grabar el video. El smoke e2e ya se ejecutó el 7 dic (26 comprobaciones en verde, sin `CHAOS_PROFILE`); `annex-b` no se debe usar con el smoke
 - [ ] README en el orden exigido: levantar, video, diagrama, decisiones técnicas, móvil, reporte de IA, decisiones y renuncias
 - [ ] `CHANGELOG.md` revisado contra el 6 y 7 dic
 - [ ] P-24 (README maestro y ADR) en Azure Boards: decidir A (dejar Committed con comentario) o B (cerrar)
@@ -141,7 +141,7 @@ Todo en `/lead/README.md` (hoy dice "Pendiente"). Respuestas cortas y específic
 ## Orden de trabajo acordado
 
 1. G y F (documentación ya definida), en un solo PR con la wiki primero.
-2. D y A (huecos del Bloque 4 y del simulador); la re-verificación de los `[?]` ya se hizo, con tope a las 02:45.
+2. D (huecos del Bloque 4); el simulador (A) ya se implementó como perfil opcional; la re-verificación de los `[?]` ya se hizo, con tope a las 02:45.
 3. B, E, C y F-6.4, en ese orden, a partir de las 02:45.
 4. H, I.
 
@@ -150,3 +150,5 @@ Todo en `/lead/README.md` (hoy dice "Pendiente"). Respuestas cortas y específic
 - 7 dic 2026, 01:55: creado a partir del PDF del enunciado, la wiki y el repositorio. Correcciones respecto de listas previas de la sesión: el PR del Bloque 2 es uno solo en un solo fork; se agregó el filtro para contratar un senior (§5.4); el Bloque 4 debe estar en el README.
 - 7 dic 2026, 02:15: se detectó que ítems como "historial de commits" se habían marcado como hechos sin verificar. Se introdujo la marca `[?]` y se revisó cada `[x]` contra el repositorio: 10 de 20 quedaron verificados.
 - 7 dic 2026, 02:40: segunda pasada sobre los 10 ítems restantes (código, pruebas y scripts leídos, nada ejecutado). Hallazgos nuevos: el CI no corre las pruebas de Go que usan PostgreSQL; el simulador tiene por defecto latencia de 50 a 300 ms (Anexo B: 100 ms a 3 s) y duplicados en 0.
+- 7 dic 2026, mañana: VS Code implementó el perfil `annex-b` (commits `721d165`, `aec215d`, `c5edd48`) y ejecutó pruebas reales: simulador con `gofmt`, `go vet`, `staticcheck` y `go test -race` en verde, cobertura de 68,0 % a 69,0 %; orquestador con `go vet` y `go test -race` en verde; smoke e2e con 26 comprobaciones en verde; `GET /chaos` con `CHAOS_PROFILE=annex-b` devuelve los valores del perfil. Con PostgreSQL 17 local, 372 pruebas del orquestador pasan (cobertura 82,8 %). Corrección: el smoke tiene 8 casos y un paso final de trazabilidad, no 9 casos. Una corrida de `orders/domain` falló solo porque se montó únicamente `orchestrator/` (la prueba lee `tests/contract/`); con la raíz del repo pasa. No verificado: el rechazo del webhook corrupto de punta a punta con `annex-b` activo y la recuperación por reconciliación (leídos en código y ADR-0005).
+- 7 dic 2026, mañana: bloque G hecho (wiki primero, luego `docs/adr/decisiones-y-renuncias.md` y README §7). Cada afirmación nueva se contrastó con el repo: `ci.yml` (umbrales 60 y 65, `staticcheck` v0.8.2, `govulncheck` v1.9.0, Node 26), `dependabot.yml`, `SECURITY.md`, `infra/terraform` (RDS y KMS), migración 0001 (`numeric(14,2)`) y ADR-0003 y ADR-0012. Quedó fuera lo de los 21 SVG por falta de evidencia.

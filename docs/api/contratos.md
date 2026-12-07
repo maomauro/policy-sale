@@ -1,6 +1,6 @@
 # Contratos de API y de eventos
 
-> Fuente: wiki del proyecto, página `/Arquitectura/Contratos-de-API`. Sincronizado el 2026-12-06. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Arquitectura/Contratos-de-API`. Sincronizado el 2026-12-07. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Estado: borrador derivado de los ADR y de los diagramas (C4, estados y secuencias 8a a 8e). Lo que no está decidido se marca *por definir*; lo que es una propuesta, *propuesta*. Los nombres exactos de campos y rutas se cierran al implementar. El detalle del cotizador, la pasarela y el emisor legado está en la sección 6.
 
@@ -171,7 +171,7 @@ Cualquier otra respuesta, un cuerpo ilegible, una conexión cortada o pasar los 
 - **Errores y trazabilidad.** Los errores usan *Problem Details* con `status`, `code`, `detail` y `correlationId`. El `X-Correlation-Id` se acepta con las reglas de la sección 1 y se reenvía al emisor. Los logs salen en JSON, como los del orquestador, y cada línea de una emisión (también las del cliente HTTP hacia el emisor) lleva `correlationId` y `externalRef` como *scope*.
 
 ## 6. Simulador de terceros
-Un solo servicio (`simulator/`, puerto `8081`) que simula el cotizador, la pasarela de pagos y el emisor legado (decidido el 6 dic 2026, P-11). Con la configuración por defecto hace el camino feliz, salvo el 5 % de fallos del cotizador; el resto de los fallos se activan a pedido con `/chaos`. Las pruebas de punta a punta deben mandar primero `{"quoter":{"errorRate":0}}` para que no fallen al azar. Guarda su estado en memoria, así que al reiniciar empieza de cero, y no tiene lógica de negocio real. Los errores usan *Problem Details* y todas las respuestas llevan `X-Correlation-Id`. Los valores numéricos de caos (5 %, latencias, 1.000 ms) son iniciales, sin medir. Registra en su log cada cambio de `/chaos` y cada webhook entregado, con `orderId`, `eventId` y correlation-id.
+Un solo servicio (`simulator/`, puerto `8081`) que simula el cotizador, la pasarela de pagos y el emisor legado (decidido el 6 dic 2026, P-11). Con la configuración por defecto hace el camino feliz, salvo el 5 % de fallos del cotizador; el resto de los fallos se activan a pedido con `/chaos`, o todos juntos con el perfil opcional `annex-b` (ver 6.5). Las pruebas de punta a punta deben mandar primero `{"quoter":{"errorRate":0}}` para que no fallen al azar. Guarda su estado en memoria, así que al reiniciar empieza de cero, y no tiene lógica de negocio real. Los errores usan *Problem Details* y todas las respuestas llevan `X-Correlation-Id`. Los valores numéricos de caos (5 %, latencias, 1.000 ms) son iniciales, sin medir. Registra en su log cada cambio de `/chaos` y cada webhook entregado, con `orderId`, `eventId` y correlation-id.
 
 ### 6.1 Cotizador (lo llama el orquestador)
 | Ruta | Entrada | Respuesta | Caos por defecto |
@@ -199,13 +199,13 @@ Webhook: unos 1.000 ms después de crear el pago envía `POST /webhooks/payments
 |---|---|
 | `POST /chaos` | Fusiona lo enviado con la configuración vigente (lo que no se envía no cambia) y devuelve el resultado. `400` si hay valores inválidos o campos desconocidos; en ese caso no cambia nada |
 | `GET /chaos` | Devuelve la configuración vigente |
-| `POST /chaos/reset` | Vuelve a la configuración por defecto |
+| `POST /chaos/reset` | Vuelve a la configuración por defecto (el camino feliz), no al perfil con el que arrancó el simulador |
 
 Valores por defecto:
 ```json
 {
-  "quoter": { "errorRate": 0.05, "latencyMs": { "min": 50, "max": 300 }, "validitySeconds": 2592000 },
-  "psp": { "outcome": "APPROVED", "webhookDelayMs": 1000, "duplicateRate": 0, "webhookBeforeResponse": false },
+  "quoter": { "errorRate": 0.05, "invalidRate": 0, "latencyMs": { "min": 50, "max": 300 }, "validitySeconds": 2592000 },
+  "psp": { "outcome": "APPROVED", "webhookDelayMs": 1000, "duplicateRate": 0, "invalidRate": 0, "webhookBeforeResponse": false },
   "issuer": { "mode": "OK", "timeoutMs": 30000 }
 }
 ```
@@ -213,16 +213,38 @@ Valores por defecto:
 | Campo | Valores | Efecto |
 |---|---|---|
 | `quoter.errorRate` | 0 a 1 | Proporción de cotizaciones que fallan con `500` |
+| `quoter.invalidRate` | 0 a 1 | Proporción de cotizaciones que responden `200` con el cuerpo cortado a la mitad. El cliente del orquestador lo trata como respuesta ilegible (`ErrorUnavailable`, con prueba) |
 | `quoter.latencyMs` | `min` y `max`, en ms | Latencia aleatoria dentro del rango |
 | `quoter.validitySeconds` | 0 o más | Vigencia de la cotización en segundos (30 días por defecto); con 0 nace vencida, útil para probar el flujo de cotización vencida |
 | `psp.outcome` | `APPROVED` o `REJECTED` | Estado del pago en el webhook |
 | `psp.webhookDelayMs` | 0 o más | Espera antes de enviar el webhook |
 | `psp.duplicateRate` | 0 a 1 | Proporción de webhooks que se envían dos veces con el mismo `eventId` |
+| `psp.invalidRate` | 0 a 1 | Proporción de webhooks que salen con el cuerpo corrupto (JSON cortado o un campo con el tipo equivocado), con la firma HMAC calculada sobre los bytes que de verdad se envían |
 | `psp.webhookBeforeResponse` | `true` o `false` | Si es `true`, el webhook se envía antes de responder el `202` de la creación del pago |
 | `issuer.mode` | `OK`; `ERROR_BUSINESS` (`422`, `ISSUER_BUSINESS_ERROR`); `ERROR_TECHNICAL` (`503`, `ISSUER_TECHNICAL_ERROR`); `DOWN` (corta la conexión sin responder); `TIMEOUT_BUT_ISSUED` (emite, pero responde pasado `timeoutMs`; `201` si la póliza es nueva y `200` si ya existía) | Comportamiento del emisor legado |
 | `issuer.timeoutMs` | 0 o más | Cuánto tarda en responder en `TIMEOUT_BUT_ISSUED`; la póliza ya existe y se puede consultar con `GET` |
 
-### 6.5 Acceso
+### 6.5 Perfil de caos `annex-b` (opcional, decidido el 7 dic 2026)
+El enunciado (Anexo B y §4.2 D) pide fallos mínimos de los terceros. El simulador arranca por defecto en el camino feliz de 6.4; para reproducir esos fallos se elige un perfil al arrancar con la variable de entorno `CHAOS_PROFILE=annex-b`. Vacía, queda el camino feliz; un perfil desconocido hace fallar el arranque. `docker-compose.yml` y `.env.example` la documentan sin activarla.
+
+| Parámetro | Por defecto | `annex-b` |
+|---|---|---|
+| `quoter.errorRate` | 0,05 | 0,05 |
+| `quoter.latencyMs` | 50 a 300 | 100 a 3000 |
+| `quoter.invalidRate` | 0 | 0 |
+| `psp.duplicateRate` | 0 | 0,10 |
+| `psp.invalidRate` | 0 | 0,05 |
+| `psp.webhookDelayMs` | 1000 | 1000 |
+| `issuer.mode` | `OK` | `OK` |
+| `issuer.timeoutMs` | 30000 | 30000 |
+
+- **Webhook con formato inválido.** Sale en un solo intento, sin reintentos. El orquestador responde `400` antes de procesar el aviso, así que la orden no cambia de estado. El pago ya quedó decidido en la pasarela, y la reconciliación lo recupera con `GET /psp/payments?orderId=` (ADR-0005).
+- **Timeout con póliza emitida.** No va dentro del perfil: se activa a pedido con `POST /chaos` y `issuer.mode` en `TIMEOUT_BUT_ISSUED`. `issuer.timeoutMs` se queda en 30000: el orquestador espera 10 s al servicio de emisión (ADR-0005), así que un valor de 8 s o menos nunca llegaría al timeout.
+- **`quoter.invalidRate` en el perfil.** Queda en 0 porque el Anexo B no lo pide; el campo existe para probarlo a pedido con `POST /chaos`.
+- **Pruebas de punta a punta.** `tests/e2e/smoke.sh` supone el camino feliz: no se ejecuta con `annex-b` activo.
+- **Alcance.** Los valores de este perfil son los mínimos del enunciado, no una medición. La carga y el caos sostenido contra AWS quedan fuera (ver *Decisiones y renuncias*).
+
+### 6.6 Acceso
 Acceso (decidido el 5 dic 2026): el simulador publica el puerto `8081` solo en la máquina local (`127.0.0.1:8081`), además de estar en la red interna. Así el evaluador llama a `POST /chaos` desde su equipo, y nadie más. El código no filtra por IP: lo garantiza la publicación del puerto en `docker-compose.yml`.
 
 ## 7. Pendiente
