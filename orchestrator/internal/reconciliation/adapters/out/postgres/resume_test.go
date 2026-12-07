@@ -41,12 +41,6 @@ func (q *fakeQuoter) Quote(_ context.Context, req quotingapp.Request) (quotingap
 	}, nil
 }
 
-func (q *fakeQuoter) set(err error) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	q.err = err
-}
-
 func (q *fakeQuoter) count() int {
 	q.mu.Lock()
 	defer q.mu.Unlock()
