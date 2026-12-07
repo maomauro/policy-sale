@@ -82,9 +82,11 @@ La bitácora completa de uso, con lo que se aceptó, cambió y descartó en cada
 
 | Herramienta | Para qué |
 |---|---|
-| Claude, en un único chat del proyecto DevCore | Análisis del alcance, diseño de la arquitectura, borradores de ADR, arc42 y diagramas, estructura del repositorio, redacción de commits y PR, y auditorías de la documentación |
-| Claude con acceso a Azure DevOps (desde ese mismo chat) | Crear y mantener el backlog, el plan y la wiki, y validar enlaces y estados |
-| Navegador integrado de Claude | Comprobar visualmente la wiki, los diagramas, GitHub y el tablero |
+| Claude, en el chat del proyecto DevCore (hasta el 5 dic fue el único lugar de trabajo) | Análisis del alcance, diseño de la arquitectura, borradores de ADR, arc42 y diagramas, estructura del repositorio, código de los servicios, redacción de commits y PR, y auditorías |
+| Claude con acceso a Azure DevOps (desde ese mismo chat) | Crear y mantener el backlog, el plan, el tablero y la wiki, y validar enlaces y estados |
+| Navegador integrado de Claude | Comprobar visualmente la wiki, los diagramas, GitHub, SonarCloud y el tablero |
+| Claude en VS Code (sesión paralela, desde el 6 dic) | Cambios que se ejecutan en el equipo de Edgar: pruebas, el perfil de caos del simulador y la exportación de diagramas. Lo que reporta se contrasta con el repositorio antes de aceptarlo |
+| draw.io (aplicación y línea de comandos) | Fuente editable de los diagramas (`policy-sale-diagramas.drawio`) y exportación a SVG |
 
 Todo lo que genera la IA pasa por revisión antes de entrar: cada decisión de arquitectura la elige y la acepta una persona, y cada cambio llega por rama y pull request con CI en verde.
 
@@ -102,8 +104,13 @@ Los prompts que más pesaron en el proyecto, con lo que se aceptó, cambió o de
 | 4 dic | Cuatro auditorías de la documentación con prompts de rol: arquitecto de software senior, líder técnico, Product Owner y auditor independiente | **Aceptado:** la mayoría de los hallazgos, aplicados cada uno en su rama y pull request. **Descartado:** el documento de "primer día" y la comprobación automática entre la wiki y `docs/` |
 | 4 dic | Revisar si se protege `main` (P-25) | **Aceptado:** no aplica con el plan actual, porque GitHub no aplica las reglas en repositorios privados de cuentas gratuitas; se cerró con criterio de reversión |
 | 4 dic | Revisar las versiones base de los contenedores con las páginas oficiales | **Aceptado:** Go 1.27, .NET 10, Node 26 y PostgreSQL 17; se actualizaron los Dockerfile y el CI |
+| 5 dic | Revisar si el modelo de datos tenía faltantes y cómo queda el flujo cuando el aviso de pago llega antes de que exista el pago | **Cambiado:** la IA propuso ligar el aviso al pago con un `payment_id` opcional; Edgar preguntó cómo lo resolvía el flujo y se cambió a ligarlo por `orderId` ([ADR-0011](docs/adr/0011-consistencia-del-circuito-de-pago.md)). **Descartado:** crear el pago por el outbox, porque obligaba a rehacer cuatro diagramas |
+| 6 dic | Auditoría técnica del repositorio ya con código: archivos sobrantes, arquitectura, documentación y diagramas, deuda técnica e informe en `docs/calidad` (prompt 5) | **Aceptado:** el informe [`auditoria-tecnica-2026-12-06.md`](docs/calidad/auditoria-tecnica-2026-12-06.md), con 18 mejoras y un checklist de entrega. **Declarado por el informe:** lo que no pudo verificar (el CI en GitHub, la wiki y el tablero, el aspecto de los diagramas y `terraform validate`) |
+| 6 a 7 dic | Atender el informe de la auditoría técnica en un solo pull request, sin dejar nada pendiente | **Aceptado:** CI con `staticcheck` y `govulncheck`, Dependabot, `SECURITY.md` y smoke con webhook duplicado y fuera de orden. **Cambiado:** el umbral de cobertura del simulador subió de 60 % a 65 % al medirlo (68,0 %). **Descartado:** re-exportar los otros 21 SVG de la wiki |
+| 7 dic | El log en rojo del job `console` («typescript-eslint does not support TS 7.0») | **Aceptado:** la causa era un pull request de Dependabot (TypeScript 6.0.3 a 7.0.2); se cerró y se ignoran los saltos mayores de TypeScript |
+| 7 dic | Validar contra el enunciado que no faltara nada de lo hecho | **Aceptado:** los huecos que halló en el Bloque 4 y en el simulador. **Cambiado:** el 10 % de duplicados y el 5 % de formato inválido quedaron como perfil opcional `annex-b`, no como valor por defecto, para que el smoke siga siendo predecible |
 
-Los cuatro prompts de auditoría los escribió Edgar y siguen la misma estructura: rol, contexto, tarea, restricciones y formato de salida. Las restricciones son parte del prompt, por ejemplo "no inventes métricas, fechas ni autores" y "separa vacío real de decisión razonable". El texto literal de cada uno está en la wiki, página Auditorías de IA.
+Los cinco prompts de auditoría los escribió Edgar: cuatro sobre la documentación (4 dic) y uno sobre el repositorio ya con código (6 dic). Los cuatro primeros siguen la misma estructura: rol, contexto, tarea, restricciones y formato de salida. Las restricciones son parte del prompt, por ejemplo "no inventes métricas, fechas ni autores" y "separa vacío real de decisión razonable". El quinto pide una auditoría técnica en cinco pasos: archivos sobrantes, arquitectura, documentación y diagramas, deuda técnica e informe en Markdown. El texto literal de los cinco, tal como se escribieron, está en [`docs/ia/prompts-literales.md`](docs/ia/prompts-literales.md) y en la wiki, página Auditorías de IA.
 
 ### 6.3 La alucinación
 
@@ -112,8 +119,11 @@ Casos reales de este proyecto en los que la IA se equivocó, y cómo se detectar
 1. **Enlaces de la wiki que no funcionaban.** La IA validó los enlaces comparando las rutas con los guiones normalizados, y los dio por buenos. Al abrirlos en Azure DevOps, varios mostraban "Page does not exist", porque Azure resuelve las rutas de otra forma. Se detectó al hacer clic en los enlaces, no leyendo las rutas. Se corrigió renombrando las páginas y se verificó recorriendo todos los enlaces.
 2. **Horas del plan "perdidas".** La IA afirmó que las horas planificadas se habían perdido en el tablero. No era cierto: estaban en las descripciones de las historias. Al restaurarlas, se vio que la estimación que la IA había puesto era inflada (76 h frente a unas 33 h reales). Se detectó al contrastar las descripciones con el campo de esfuerzo.
 3. **Diagrama dado por huérfano.** La IA propuso eliminar un diagrama SVG como si no se usara, pero estaba incrustado en una página. Se detectó al comprobar las referencias antes de borrar; el diagrama se conservó y se actualizó.
+4. **Pull request con el cuerpo de ejemplo.** Para abrir el PR #53 la IA dio un `gh pr create` con un `--body-file` de ejemplo; se ejecutó tal cual y el PR salió con ese cuerpo. Se detectó al ver el PR en GitHub y se corrigió con `gh pr edit`.
+5. **Un «Security Hotspot» que no existía.** La IA dijo que había que corregir un hotspot de SonarCloud («To review: 1»). Al abrir la página no había ninguno: era el contador de un filtro, y el problema real era que el análisis se había cancelado.
+6. **Terraform en Docker con el comando equivocado.** El primer `docker run` para validar el Terraform falló (`terraform has no command named "sh"`) porque la imagen oficial ya trae `terraform` como comando de entrada. Se corrigió con `--entrypoint sh` y se repitió la validación.
 
-La lección común: la IA da por verificado lo que solo comprobó por texto. Por eso cada cambio se valida por la vía que usará quien lo lea (abrir el enlace, mirar el tablero, correr el CI).
+La lección común: la IA da por verificado lo que solo comprobó por texto, y entrega como definitivo lo que era un ejemplo o una hipótesis. Por eso cada cambio se valida por la vía que usará quien lo lea (abrir el enlace, mirar el tablero, correr el CI).
 
 ### 6.4 IA aplicada al code review
 
