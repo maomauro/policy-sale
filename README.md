@@ -2,7 +2,7 @@
 
 Plataforma de venta de pólizas de seguro de vehículos: cotización, pago y emisión, con orquestación resiliente. Una orden no se pierde ni se duplica aunque los terceros fallen.
 
-> Estado: los cuatro servicios (orquestador, emisión, simulador y consola) están en `main`, con el CI en verde y una prueba de punta a punta. Siguen pendientes, y marcados como tales: el video (§2), la arquitectura móvil (§5) y los entregables de `review/`, `lead/` y `mobile/`.
+> Estado: los cuatro servicios (orquestador, emisión, simulador y consola) están en `main`, con el CI en verde y una prueba de punta a punta. Pendiente: el video (§2). No se entregan, por decisión del 7 dic 2026 y declarados en [§7](docs/adr/decisiones-y-renuncias.md#entregables-del-enunciado-que-no-se-entregan): la arquitectura móvil (§5) y los entregables de `review/`, `lead/` y `mobile/`.
 
 ## 1. Cómo levantar todo en un comando
 
@@ -104,7 +104,7 @@ flowchart LR
 
 ## 5. Arquitectura móvil
 
-Pendiente.
+No se entrega. Decisión del 7 dic 2026: el Bloque 3 (móvil) no se alcanza a hacer con la calidad que se pide. No hay memorando sobre `mauron85/react-native-background-geolocation` ni respuestas sobre offline first, batería, consumo de datos, distribución y permisos, y la librería no se recomienda ni se descarta. Ver [Entregables del enunciado que no se entregan](docs/adr/decisiones-y-renuncias.md#entregables-del-enunciado-que-no-se-entregan).
 
 ## 6. Reporte de IA
 
@@ -159,6 +159,8 @@ La lección común: la IA da por verificado lo que solo comprobó por texto, y e
 
 ### 6.4 IA aplicada al code review
 
+**No hay pasada de IA sobre un repositorio de terceros.** El Bloque 2 (code review) no se entrega (§7), así que falta la comparación de qué vio la IA y qué no en un repositorio ajeno. Lo que sigue es lo que sí se hizo: la IA aplicada a la documentación y a la auditoría del código propio, y el método que se seguiría con el código.
+
 Hasta el 4 dic no había código de servicios, así que la IA se aplicó primero a revisar la documentación y el repositorio. De ese uso sale el método que se sigue con el código. El 6 dic se hizo una auditoría técnica de todo el repositorio ya con código: [`docs/calidad/auditoria-tecnica-2026-12-06.md`](docs/calidad/auditoria-tecnica-2026-12-06.md).
 
 **Lo que se hizo (4 dic).** Cuatro auditorías, cada una con un prompt de rol propio:
@@ -196,7 +198,10 @@ Si falta tiempo se recorta alcance funcional, no calidad. El registro completo e
 
 | Renuncia | Motivo |
 |---|---|
-| App móvil y notificaciones al cliente (prototipo opcional) | Fuera del alcance construido; se entregan por documento las decisiones de arquitectura móvil |
+| App móvil y notificaciones al cliente (prototipo opcional) | Fuera del alcance construido; tampoco se entregan el memorando ni las decisiones de arquitectura móvil (§5) |
+| Bloque 2: code review de repositorios de terceros (`review/`) | No se entrega: sin fork, informe, PR en un fork ni mensaje al desarrollador. Falta la pasada de IA sobre un repositorio ajeno (§6.4). No se abrió ningún PR contra un repositorio de terceros |
+| Bloque 3: móvil (`mobile/`) | No se entrega: sin memorando de la librería, respuestas de arquitectura móvil ni prototipo (§5) |
+| Bloque 5: liderazgo (`lead/`) | No se entrega: sin plan de 30, 60 y 90 días, ADR de lenguajes, conversación difícil, métricas ni deuda técnica. La estimación con equipo de 5 existe en `docs/estimacion/` y no se llevó a `lead/` |
 | Telemetría vehicular opcional | No se construye; si se usara, quedaría fuera del camino crítico de la compra |
 | Cancelación de órdenes y interfaz de cliente final | No hay cancelación: las órdenes sin completar vencen por `valid_until`. El canal de venta es simulado |
 | Peajes, asistencias y analítica | Son contexto de la plataforma, no parte de la solución |
@@ -228,9 +233,9 @@ Si falta tiempo se recorta alcance funcional, no calidad. El registro completo e
 | `issuing-service/` | Servicio de emisión; capa anticorrupción del emisor legado | C# / .NET |
 | `console/` | Consola de operaciones | Next.js + TypeScript |
 | `simulator/` | Simulador de terceros con inyección de caos | Go |
-| `mobile/` | Prototipo móvil (opcional) | React Native |
-| `review/` | Informe de code review y enlace al PR en el fork | Markdown |
-| `lead/` | Liderazgo técnico: plan, ADR, métricas, estimación | Markdown |
+| `mobile/` | No se entrega (declarado en §7) | |
+| `review/` | No se entrega (declarado en §7) | |
+| `lead/` | No se entrega (declarado en §7) | |
 | `docs/` | Documentación como código (arc42, ADR, C4, seguridad, operación) | Markdown / draw.io |
 | `infra/` | Terraform para AWS (RDS y KMS); el Compose está en la raíz y cada servicio trae su Dockerfile | |
 | `tests/` | Pruebas e2e, de contrato y de caos | |

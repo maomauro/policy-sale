@@ -8,7 +8,7 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 
 | Renuncia | Motivo y alcance |
 |---|---|
-| App móvil y notificaciones al cliente, incluido el prototipo React Native opcional | Fuera del alcance construido. Sí se entregan por documento el memorando de decisión de librería y las respuestas de arquitectura móvil (B3). |
+| App móvil y notificaciones al cliente, incluido el prototipo React Native opcional | Fuera del alcance construido. Tampoco se entregan el memorando ni las respuestas de arquitectura móvil: ver «Entregables del enunciado que no se entregan». |
 | Telemetría vehicular opcional (validar vehículo activo antes de cotizar) | No se construye. Se menciona como extensión en [arc42](../arc42/arc42.md): si se usara, quedaría aparte del camino crítico de la compra. |
 | Cancelación de órdenes por el cliente | No hay cancelación. Una orden en QUOTED cuya cotización vence (`valid_until`, 30 días) sin que se cree el pago pasa a FAILED. Una orden en PAYMENT_PENDING no vence por `valid_until`: espera el resultado de la pasarela y, si se atasca, la reconciliación la consulta. Quien quiera decidir después, recotiza con una orden nueva. |
 | Interfaz de cliente final | El canal de venta es simulado; lo que se construye es la API y la consola del operador. |
@@ -24,6 +24,16 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 | Pruebas de carga y de caos sostenido | No se hicieron. Lo que hay son pruebas de caos puntuales con el simulador (`POST /chaos`) y el smoke de punta a punta; `tests/chaos` solo trae un README. Por eso los parámetros de resiliencia siguen sin medición (P-15). |
 | Anexo B del simulador como comportamiento por defecto | El simulador arranca en camino feliz, con el cotizador al 5 % de error y 50 a 300 ms. Los fallos mínimos del Anexo B (10 % de webhooks duplicados, 5 % con formato inválido, cotizador de 100 ms a 3 s) están en el perfil opcional `annex-b` (`CHAOS_PROFILE=annex-b`), para que el smoke de punta a punta sea predecible. El timeout con póliza emitida se activa a pedido con `POST /chaos`. No se fija en 8 s porque el orquestador espera 10 s al servicio de emisión ([ADR-0005](0005-resiliencia-ante-fallas-de-terceros.md)): con 8 s nunca llegaría al timeout. Detalle en [Contratos de API §6.5](../api/contratos.md). |
 | Re-exportar todos los diagramas SVG de la wiki | Tras la auditoría técnica del 6 dic se revisaron los textos de 1b, 8e, 9e y CU-10 y solo se re-exportaron a la wiki los SVG de 8e, 9c y 9e. Los otros 21 SVG no se re-exportaron porque no se encontró el conversor que los generó. La fuente editable es `docs/diagramas/policy-sale-diagramas.drawio`; no se verificó que esos 21 reflejen los últimos cambios del `.drawio`. |
+
+## Entregables del enunciado que no se entregan
+
+Decisión del 7 dic 2026: el tiempo se concentra en el Bloque 1 (el código), el Bloque 4 (AWS, costos y operación), el reporte de IA y el video. Los Bloques 2, 3 y 5 no se alcanzan a hacer con la calidad que se pide y **no se entregan**. No hay contenido a medias que pueda leerse como un entregable.
+
+| Entregable | Qué no hay | Consecuencia |
+|---|---|---|
+| Bloque 2: code review de repositorios de terceros (`review/`) | Fork de los 3 repositorios con su SHA, informe de hallazgos, comparación de los 3 stacks, PR en un fork, mensaje al desarrollador, checklist de PR con Definition of Done y filtro técnico para un senior fullstack | Tampoco hay pasada de IA sobre un repositorio ajeno (README §6.4) y no se abrió ningún PR contra un repositorio de terceros |
+| Bloque 3: móvil (`mobile/`) | Memorando sobre `mauron85/react-native-background-geolocation`, respuestas de arquitectura móvil (offline first, batería, consumo de datos, distribución y permisos) y prototipo React Native | La decisión sobre la librería móvil no se toma aquí: sin evidencia del repositorio no se recomienda ni se descarta |
+| Bloque 5: liderazgo (`lead/`) | Plan de 30, 60 y 90 días, ADR de lenguajes, conversación difícil, métricas de ingeniería y deuda técnica en lenguaje de negocio | La estimación del Bloque 1 con equipo de 5 existe (`docs/estimacion/P-22-estimacion-rango-y-supuestos.xlsx`), pero no se llevó a `lead/` |
 
 ## Decisiones tomadas
 
@@ -84,7 +94,7 @@ Registro de lo que se decidió y de lo que se dejó fuera. Si falta tiempo se re
 - **Escala:** 10.000 órdenes al día y picos de 50 rps, argumentado en [arc42 §10](../arc42/arc42.md).
 
 ### Calidad del código y de la cadena de entrega
-- **Cobertura mínima en el CI de Go:** 60 % en el orquestador y 65 % en el simulador, medida sobre las pruebas que corren sin base de datos. El umbral se sube cuando la cobertura sube.
+- **Cobertura mínima en el CI de Go:** 60 % en el orquestador y 65 % en el simulador, fijados midiendo sin base de datos (61,0 % en el orquestador). Desde el 7 dic el job de Go también levanta PostgreSQL 17 y el orquestador mide 82,8 % en local; los umbrales no se subieron y se suben cuando la cobertura del CI lo justifique.
 - **Análisis estático y vulnerabilidades:** `staticcheck` y `govulncheck` en cada pull request de Go, con versiones fijadas.
 - **Dependencias:** Dependabot semanal para Go, NuGet, npm, Docker y GitHub Actions, con los cambios menores y de parche agrupados. En la consola ignora los saltos mayores de TypeScript, porque `typescript-eslint` aún no soporta TypeScript 7.
 - **Node 26:** la consola y el CI usan Node 26 (`engines` en `console/package.json`).

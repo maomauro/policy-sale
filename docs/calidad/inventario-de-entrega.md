@@ -19,7 +19,7 @@ Pasada del 7 dic, 02:15: de 20 ítems que se habían marcado como hechos, 10 que
 - [x] Máquina de estados explícita con 9 estados y el mapa de transiciones permitidas (`orders/domain/status.go`), con pruebas RC-08 (solo las permitidas, los finales sin salida)
 - [x] `POST /webhooks/payments` con firma HMAC (`payments/adapters/httpapi/handler.go`) e idempotencia por evento (`provider_event_id` UNIQUE, migración 0001); pruebas RC-02 de duplicados, también simultáneos
 - [x] Eventos fuera de orden: pruebas RC-03 (el aviso adelantado queda pendiente y se aplica al llegar a PAYMENT_PENDING) y caso 8 del smoke e2e
-- [~] Backoff con jitter (±20 %, `platform/outbox/outbox.go`), DLQ, circuit breaker y outbox: código y pruebas RC-05, RC-06 y RC-07 existen. **Reserva importante:** las pruebas que usan PostgreSQL (las de `issuing_flow_test.go`, `webhook_test.go` y otras) se omiten en el CI porque el job de Go no define `TEST_DATABASE_URL`; solo las cubre el smoke e2e. Ejecutadas el 7 dic con PostgreSQL 17 local: 372 pruebas pasan, 0 fallan (ver sección I)
+- [~] Backoff con jitter (±20 %, `platform/outbox/outbox.go`), DLQ, circuit breaker y outbox: código y pruebas RC-05, RC-06 y RC-07 existen. **Reserva importante:** las pruebas que usan PostgreSQL (las de `issuing_flow_test.go`, `webhook_test.go` y otras) se omitían en el CI porque el job de Go no definía `TEST_DATABASE_URL`; solo las cubría el smoke e2e. El 7 dic se agregó PostgreSQL 17 al job de Go (`ci.yml`, commit `a5b6519`) y falta ver su primera ejecución en el PR. Ejecutadas el 7 dic con PostgreSQL 17 local: 372 pruebas pasan, 0 fallan (ver sección I)
 - [x] Consulta por referencia externa antes de reintentar: el servicio de emisión consulta al emisor por `ExternalRef` antes de emitir (`IssuePolicyService`, `ILegacyIssuer.FindAsync`) y la reconciliación asegura el mensaje en ISSUING. Reserva: el enunciado la describe en el job de reconciliación; aquí la consulta vive en el servicio de emisión
 - [x] REFUND_REQUIRED sin reembolso automático: el README §7 ahora explica el porqué (riesgo de devolver dinero de una póliza emitida, o de emitir dos veces), el costo y cuándo se automatizaría, y enlaza el ADR-0003 con el argumento completo (7 dic)
 - [x] Correlation-id: orquestador, servicio de emisión, consola y simulador (`httpx.Correlation`); el caso del smoke comprueba que llega al servicio de emisión
@@ -37,9 +37,9 @@ Pasada del 7 dic, 02:15: de 20 ítems que se habían marcado como hechos, 10 que
 - [x] Bonus pruebas de contrato (+3): `tests/contract/validation-cases.json` lo consumen las pruebas de Go (`order_request_test.go`) y de C# (`SharedValidationRulesTests.cs`)
 - [?] Bonus CI verde en el proyecto propio (+3): se vio la ejecución #123 en verde; reconfirmar tras el último merge. Pruebas de carga o de caos: no hechas (`tests/chaos` solo tiene un README)
 
-## B. Bloque 2: code review (25 %), sin empezar
+## B. Bloque 2: code review (25 %), no se entrega
 
-Todo en `/review/README.md` (hoy dice "Pendiente").
+**No se entrega** (decisión del 7 dic 2026, 09:57). Declarado en «Decisiones y renuncias», README §7 y la carpeta. Los ítems siguientes quedan sin hacer a propósito: no son pendientes. Carpeta: `/review/README.md`.
 
 - [ ] Fork de los 3 repos y SHA exacto de cada uno (`git rev-parse HEAD`)
 - [ ] Informe: tabla por repo con la plantilla del Anexo C (ID, severidad, repo y SHA, archivo y línea, evidencia, impacto en negocio, recomendación, esfuerzo)
@@ -52,7 +52,9 @@ Todo en `/review/README.md` (hoy dice "Pendiente").
 - [ ] Filtro técnico para un senior fullstack (§5.4, máximo 1 página): ejercicio, señales a favor y en contra, cómo evaluar a quien usó IA, qué no vale la pena evaluar
 - [ ] Citar las licencias de los repos revisados
 
-## C. Bloque 3: móvil (10 %), sin empezar
+## C. Bloque 3: móvil (10 %), no se entrega
+
+**No se entrega** (decisión del 7 dic 2026, 09:57). Declarado en «Decisiones y renuncias», README §7 y la carpeta. Los ítems siguientes quedan sin hacer a propósito: no son pendientes. Carpeta: `/mobile/README.md`; README §5.
 
 - [ ] Memorando de máximo 2 páginas sobre `mauron85/react-native-background-geolocation`: ¿se adopta?, alternativas con costo total (licencia comercial y mantener un fork), recomendación y condiciones de reversa, con evidencia del repo
 - [ ] README §5: offline first (lote, compresión, backpressure, idempotencia en servidor)
@@ -79,9 +81,9 @@ El enunciado pide que esté **en el README** con diagrama. Hecho el 7 dic: READM
 - [x] Consistencia y borrado: base, copias de seguridad, caché (no hay) y almacenamiento analítico (no se construye; regla de diseño) con cuadro de rezagos, en la sección 4. Reserva: `DELETION_REQUESTS` solo guarda `document_hash`; las solicitudes por placa pedirían `plate_hash` (cambio de modelo, no hecho)
 - [~] Integrar o enlazar todo lo anterior en una sección del README, con el diagrama: hecho en README §4.1; **falta ver el diagrama Mermaid renderizado en GitHub** (no hay `mmdc` en este equipo), y el nombre exacto del bloque 4 no se reordena (el README conserva el orden exigido)
 
-## E. Bloque 5: liderazgo (15 %), sin empezar
+## E. Bloque 5: liderazgo (15 %), no se entrega
 
-Todo en `/lead/README.md` (hoy dice "Pendiente"). Respuestas cortas y específicas.
+**No se entrega** (decisión del 7 dic 2026, 09:57). Declarado en «Decisiones y renuncias», README §7 y la carpeta. Los ítems siguientes quedan sin hacer a propósito: no son pendientes. Carpeta: `/lead/README.md`. Lo único hecho es la estimación (`docs/estimacion/`).
 
 - [ ] Plan de 30, 60 y 90 días para 8 personas (2 senior, 4 semi senior, 2 practicantes; Go, C# y dos frontends Next.js), con lo que se mide desde el día 1
 - [ ] ADR real: estandarizar en un lenguaje, mantener ambos o regla de asignación (contexto, opciones, decisión, consecuencias, criterios de reversa)
@@ -95,7 +97,7 @@ Todo en `/lead/README.md` (hoy dice "Pendiente"). Respuestas cortas y específic
 - [x] 6.1 Herramientas: actualizada (chat de DevCore, Azure DevOps, navegador integrado, VS Code desde el 6 dic y draw.io)
 - [x] 6.2 Bitácora: 5 prompts **completos, tal como los escribiste** (las 5 auditorías, texto literal en `docs/ia/prompts-literales.md`) y filas hasta el 7 dic
 - [x] 6.3 La alucinación: 6 casos (los 3 anteriores y PR #53 con cuerpo de ejemplo, "hotspot" de SonarCloud inexistente, `docker run` con el entrypoint equivocado)
-- [ ] 6.4 IA aplicada al code review: pasada de IA sobre un repo del Bloque 2 y comparación (qué vio la IA y tú no, al revés, y qué reportó mal). Depende de B
+- [ ] 6.4 IA aplicada al code review: pasada de IA sobre un repo del Bloque 2 y comparación (qué vio la IA y tú no, al revés, y qué reportó mal). **No se hace**: depende del Bloque 2, que no se entrega; la sección 6.4 del README lo declara al inicio
 - [x] 6.5 Política de uso de IA: unas 250 palabras, cabe en una página. Reserva: la regla 8 dice que la entrada que no se puede explicar se borra; hoy hay 13 en estudio (ver abajo)
 - [~] Wiki "Registro de IA": 31 entradas. "Qué se pidió" de las entradas 22 a 27: no se conserva (Edgar no lo recuerda; está declarado en la página y no se rellenó de memoria); la 28 ya tiene su prompt. "¿Puedo explicarlo?" respondido el 7 dic: 18 en Sí y 13 **En estudio** (14 a 20 y 22 a 27, de las cuales 24 a 27 son el código). Pendiente: repasarlas con Claude y pasarlas a Sí antes de la entrega; las que no se puedan explicar se borran. El repo no tiene copia del registro
 
@@ -115,17 +117,18 @@ Todo en `/lead/README.md` (hoy dice "Pendiente"). Respuestas cortas y específic
 - [ ] 10 a 15 min, YouTube "No listado", cámara encendida y voz propia
 - [ ] Agenda: arquitectura y 2 decisiones (3 min), demo en vivo con compra exitosa y compra que falla y se recupera (4), hallazgo más importante del code review (3), decisión de la librería móvil (2), qué harías distinto con un mes y un equipo (2)
 - [ ] Enlace en README §2
+- [ ] Con el foco 2 fuera, propuesta (por confirmar con Edgar): la agenda se reduce a arquitectura y 2 decisiones, demo (compra exitosa y compra que falla y se recupera) y qué harías distinto con un mes y un equipo; decir en el video que el code review y la decisión móvil no se entregan
 
 ## I. Cierre y entrega
 
 - [ ] Cerrar el historial de commits y reconfirmar el CI en verde tras el último merge
-- [~] CI: los tests de Go que usan PostgreSQL no corren (falta `TEST_DATABASE_URL`). Verificado el 7 dic con PostgreSQL 17 local: 372 pruebas pasan, 0 fallan, 0 omitidas, cobertura del orquestador 82,8 % con base de datos y 61,1 % sin ella. Pendiente decidir: agregar el servicio al job de Go (no se tocó `ci.yml`) o declararlo en la estrategia de pruebas
+- [~] CI: los tests de Go que usan PostgreSQL no corrían (faltaba `TEST_DATABASE_URL`). Verificado el 7 dic con PostgreSQL 17 local: 372 pruebas pasan, 0 fallan, 0 omitidas, cobertura del orquestador 82,8 % con base de datos y 61,1 % sin ella. Decidido el 7 dic: se agregó el servicio al job de Go (`ci.yml`, commit `a5b6519`, ya en la rama); **falta ver la primera ejecución en verde en el PR**, y la estrategia de pruebas ya lo refleja
 - [~] Correr `./start.sh` en limpio en tu equipo antes de grabar el video. El smoke e2e ya se ejecutó el 7 dic (26 comprobaciones en verde, sin `CHAOS_PROFILE`); `annex-b` no se debe usar con el smoke
 - [ ] README en el orden exigido: levantar, video, diagrama, decisiones técnicas, móvil, reporte de IA, decisiones y renuncias
-- [ ] `CHANGELOG.md` revisado contra el 6 y 7 dic
-- [ ] P-24 (README maestro y ADR) en Azure Boards: decidir A (dejar Committed con comentario) o B (cerrar)
-- [ ] Cerrar épicas E1 a E3 y features F1 a F9
-- [ ] Informe de auditoría técnica: actualizar la última línea (entregar o declarar `review/`, `lead/`, `mobile/`, video y arquitectura móvil)
+- [x] `CHANGELOG.md` revisado contra el 6 y 7 dic: corregido el conteo del smoke y agregadas las entradas del 7 dic (7 dic)
+- [x] P-24 (README maestro y ADR) en Azure Boards: se dejó en Committed con un comentario que corrige el del 4 dic y lista lo pendiente (7 dic, opción A)
+- [~] Cerrar épicas E1 a E3 y features F1 a F9: hechos E1, E2 y F1 a F8 (Done, 7 dic). Siguen abiertos E3 y F9 porque P-24 está en Committed hasta que el README quede completo
+- [x] Informe de auditoría técnica: última línea actualizada (`review/`, `lead/`, `mobile/` y arquitectura móvil declarados como no entregados; el video sigue pendiente)
 - [ ] Revisión final contra los descalificadores: código que no puedas explicar, PR contra un repo de terceros, hallazgos inventados, entrega sin video
 - [ ] `main` actualizado en GitHub y en Azure; no publicar el enunciado
 - [ ] Entrega a las 9:00
@@ -142,7 +145,7 @@ Todo en `/lead/README.md` (hoy dice "Pendiente"). Respuestas cortas y específic
 
 1. G y F (documentación ya definida), en un solo PR con la wiki primero.
 2. D (huecos del Bloque 4); el simulador (A) ya se implementó como perfil opcional; la re-verificación de los `[?]` ya se hizo, con tope a las 02:45.
-3. B, E, C y F-6.4, en ese orden, a partir de las 02:45.
+3. B, E, C y F-6.4: fuera de la entrega por decisión del 7 dic, 09:57 (se declaran, no se hacen).
 4. H, I.
 
 ## Historial de este inventario
@@ -154,3 +157,4 @@ Todo en `/lead/README.md` (hoy dice "Pendiente"). Respuestas cortas y específic
 - 7 dic 2026, mañana: bloque G hecho (wiki primero, luego `docs/adr/decisiones-y-renuncias.md` y README §7). Cada afirmación nueva se contrastó con el repo: `ci.yml` (umbrales 60 y 65, `staticcheck` v0.8.2, `govulncheck` v1.9.0, Node 26), `dependabot.yml`, `SECURITY.md`, `infra/terraform` (RDS y KMS), migración 0001 (`numeric(14,2)`) y ADR-0003 y ADR-0012. Los 21 SVG se agregaron como renuncia después de hallar la evidencia en el informe de auditoría. Bloque G cerrado.
 - 7 dic 2026, mañana: bloque F cerrado salvo 6.4: 5 prompts literales, 6 casos de alucinación, herramientas actualizadas y Registro de IA con "¿Puedo explicarlo?" respondido (18 Sí y 13 En estudio) y "Qué se pidió" de 22 a 27 declarado como no conservado.
 - 7 dic 2026, mañana: bloque D cerrado salvo la vista del diagrama en GitHub. Wiki primero (Operación en AWS y Costo anual en AWS), luego el espejo en `docs/operacion/` y README §4.1. Cuentas verificadas con código: las 13 líneas del costo suman 4.045,75; el mes da 337,15; las cuatro partidas a 10 veces suman +1.851,12 (total 5.896,87). Datos externos contrastados con la fuente oficial: EKS USD 0,10 por clúster-hora y tiempo de inactividad del ALB de 60 s. Hallazgo: una orden en REFUND_REQUIRED no tiene aviso y depende de que alguien mire la consola; queda declarado.
+- 7 dic 2026, 09:57: Edgar decide no entregar el foco 2 (Bloques 2, 3 y 5 y la parte 6.4). Se declara en la wiki (Decisiones y renuncias), en el README (§5, §6.4, §7 y tabla de componentes) y en `review/`, `lead/` y `mobile/`. Boards: E1, E2 y F1 a F8 en Done; P-24 en Committed con comentario. Corrección de paso: la nota de cobertura en renuncias decía que se medía sin base de datos y ya no es así.
