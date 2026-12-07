@@ -64,20 +64,20 @@ Todo en `/review/README.md` (hoy dice "Pendiente").
 
 ## D. Bloque 4: AWS, costos y operación (12 %)
 
-El enunciado pide que esté **en el README** con diagrama. Hoy vive en `docs/operacion/` y el README no lo contiene ni lo enlaza como sección.
+El enunciado pide que esté **en el README** con diagrama. Hecho el 7 dic: README §4.1 con diagrama Mermaid y los siete puntos, que enlazan a `docs/operacion/` (wiki primero, luego el repo).
 
 - [x] Arquitectura objetivo en AWS (ECS Fargate, RDS Multi-AZ, ALB con WAF) en `docs/operacion/operacion-en-aws.md`
-- [ ] Razonamiento de las alternativas (EKS o Lambda; SQS, SNS o EventBridge; Aurora o DynamoDB; API Gateway o ALB): por qué no
-- [x] Fragmento de IaC real: `infra/terraform` (RDS), `terraform validate` pasado el 7 dic, no aplicado
+- [x] Razonamiento de las alternativas (EKS o Lambda; SQS, SNS o EventBridge; Aurora o DynamoDB; API Gateway o ALB): sección 1.1 de Operación en AWS. Dato verificado en fuente oficial: el plano de control de EKS cuesta USD 0,10 por clúster-hora; el ALB cierra la conexión inactiva a los 60 s y el orquestador envía una línea de vida cada 15 s (`main.go`, `streamHeartbeat`)
+- [x] Fragmento de IaC real: `infra/terraform` (RDS y llave KMS), `terraform validate` pasado el 7 dic, no aplicado
 - [x] Secretos y configuración (`docs/seguridad/secretos-y-configuracion.md`: variables por servicio, rotación y Secrets Manager)
 - [x] 3 SLI con SLO y alertas (`operacion-en-aws.md` §2). Reservas: los umbrales de alerta son una propuesta y el runbook sigue pendiente
-- [ ] Alertas que deliberadamente **no** se disparan, y por qué
-- [x] Estimación de costo: USD 4.045,75 al año (`docs/operacion/costo-anual-aws.md`)
-- [ ] Línea mensual con supuestos (≈ USD 337 al mes) que pide el enunciado
-- [ ] Primera partida de costo que se dispara al crecer 10 veces
-- [x] Primer cuello de botella: el emisor legado (`operacion-en-aws.md` §3)
-- [~] Consistencia y borrado: base y copias de seguridad cubiertas (§4); faltan caché y almacenamiento analítico y el rezago
-- [ ] Integrar o enlazar todo lo anterior en una sección del README, con el diagrama
+- [x] Alertas que deliberadamente **no** se disparan, y por qué (sección 2.1: 7 señales, con dónde se ven). Reserva escrita: una orden en REFUND_REQUIRED no avisa y el aviso por antigüedad queda para el runbook
+- [x] Estimación de costo: USD 4.045,75 al año (`docs/operacion/costo-anual-aws.md`); la suma de las 13 líneas se recalculó el 7 dic
+- [x] Línea mensual con supuestos: USD 337,15 al mes (4.045,75 entre 12), con columna mensual por línea
+- [x] Primera partida de costo que se dispara al crecer 10 veces: los logs de CloudWatch (19 veces); el ALB sube más en dinero; cómputo y base de datos dependen de pruebas de carga, que no se hicieron. Total a 10 veces con las cuatro partidas que escalan con el tráfico: unos USD 5.896,87 al año
+- [x] Primer cuello de botella: el emisor legado (`operacion-en-aws.md` §3), con cómo se detecta antes que el cliente (edad del mensaje más antiguo del outbox; el umbral de 2,5 minutos es propuesta)
+- [x] Consistencia y borrado: base, copias de seguridad, caché (no hay) y almacenamiento analítico (no se construye; regla de diseño) con cuadro de rezagos, en la sección 4. Reserva: `DELETION_REQUESTS` solo guarda `document_hash`; las solicitudes por placa pedirían `plate_hash` (cambio de modelo, no hecho)
+- [~] Integrar o enlazar todo lo anterior en una sección del README, con el diagrama: hecho en README §4.1; **falta ver el diagrama Mermaid renderizado en GitHub** (no hay `mmdc` en este equipo), y el nombre exacto del bloque 4 no se reordena (el README conserva el orden exigido)
 
 ## E. Bloque 5: liderazgo (15 %), sin empezar
 
@@ -92,12 +92,12 @@ Todo en `/lead/README.md` (hoy dice "Pendiente"). Respuestas cortas y específic
 
 ## F. Bloque 6: reporte de IA (8 %) en el README §6
 
-- [~] 6.1 Herramientas: desactualizada (dice "un único chat"; falta VS Code y draw.io)
-- [~] 6.2 Bitácora: al menos 5 prompts **completos, tal como los escribiste**; hay 4 literales (las auditorías) y llega hasta el 5 dic
-- [~] 6.3 La alucinación: hay 3 casos; agregar los 3 de esta sesión (PR #53 con cuerpo de ejemplo, "hotspot" de SonarCloud inexistente, `docker run` con el entrypoint equivocado)
+- [x] 6.1 Herramientas: actualizada (chat de DevCore, Azure DevOps, navegador integrado, VS Code desde el 6 dic y draw.io)
+- [x] 6.2 Bitácora: 5 prompts **completos, tal como los escribiste** (las 5 auditorías, texto literal en `docs/ia/prompts-literales.md`) y filas hasta el 7 dic
+- [x] 6.3 La alucinación: 6 casos (los 3 anteriores y PR #53 con cuerpo de ejemplo, "hotspot" de SonarCloud inexistente, `docker run` con el entrypoint equivocado)
 - [ ] 6.4 IA aplicada al code review: pasada de IA sobre un repo del Bloque 2 y comparación (qué vio la IA y tú no, al revés, y qué reportó mal). Depende de B
-- [x] 6.5 Política de uso de IA: unas 250 palabras, cabe en una página
-- [~] Wiki "Registro de IA": 31 entradas (verificado leyendo la página); faltan "Qué se pidió" de las entradas 22 a 28 y confirmar "¿Puedo explicarlo?" en las 31
+- [x] 6.5 Política de uso de IA: unas 250 palabras, cabe en una página. Reserva: la regla 8 dice que la entrada que no se puede explicar se borra; hoy hay 13 en estudio (ver abajo)
+- [~] Wiki "Registro de IA": 31 entradas. "Qué se pidió" de las entradas 22 a 27: no se conserva (Edgar no lo recuerda; está declarado en la página y no se rellenó de memoria); la 28 ya tiene su prompt. "¿Puedo explicarlo?" respondido el 7 dic: 18 en Sí y 13 **En estudio** (14 a 20 y 22 a 27, de las cuales 24 a 27 son el código). Pendiente: repasarlas con Claude y pasarlas a Sí antes de la entrega; las que no se puedan explicar se borran. El repo no tiene copia del registro
 
 ## G. Decisiones y renuncias (README §7, wiki, `docs/adr/decisiones-y-renuncias.md`)
 
@@ -152,3 +152,5 @@ Todo en `/lead/README.md` (hoy dice "Pendiente"). Respuestas cortas y específic
 - 7 dic 2026, 02:40: segunda pasada sobre los 10 ítems restantes (código, pruebas y scripts leídos, nada ejecutado). Hallazgos nuevos: el CI no corre las pruebas de Go que usan PostgreSQL; el simulador tiene por defecto latencia de 50 a 300 ms (Anexo B: 100 ms a 3 s) y duplicados en 0.
 - 7 dic 2026, mañana: VS Code implementó el perfil `annex-b` (commits `721d165`, `aec215d`, `c5edd48`) y ejecutó pruebas reales: simulador con `gofmt`, `go vet`, `staticcheck` y `go test -race` en verde, cobertura de 68,0 % a 69,0 %; orquestador con `go vet` y `go test -race` en verde; smoke e2e con 26 comprobaciones en verde; `GET /chaos` con `CHAOS_PROFILE=annex-b` devuelve los valores del perfil. Con PostgreSQL 17 local, 372 pruebas del orquestador pasan (cobertura 82,8 %). Corrección: el smoke tiene 8 casos y un paso final de trazabilidad, no 9 casos. Una corrida de `orders/domain` falló solo porque se montó únicamente `orchestrator/` (la prueba lee `tests/contract/`); con la raíz del repo pasa. No verificado: el rechazo del webhook corrupto de punta a punta con `annex-b` activo y la recuperación por reconciliación (leídos en código y ADR-0005).
 - 7 dic 2026, mañana: bloque G hecho (wiki primero, luego `docs/adr/decisiones-y-renuncias.md` y README §7). Cada afirmación nueva se contrastó con el repo: `ci.yml` (umbrales 60 y 65, `staticcheck` v0.8.2, `govulncheck` v1.9.0, Node 26), `dependabot.yml`, `SECURITY.md`, `infra/terraform` (RDS y KMS), migración 0001 (`numeric(14,2)`) y ADR-0003 y ADR-0012. Los 21 SVG se agregaron como renuncia después de hallar la evidencia en el informe de auditoría. Bloque G cerrado.
+- 7 dic 2026, mañana: bloque F cerrado salvo 6.4: 5 prompts literales, 6 casos de alucinación, herramientas actualizadas y Registro de IA con "¿Puedo explicarlo?" respondido (18 Sí y 13 En estudio) y "Qué se pidió" de 22 a 27 declarado como no conservado.
+- 7 dic 2026, mañana: bloque D cerrado salvo la vista del diagrama en GitHub. Wiki primero (Operación en AWS y Costo anual en AWS), luego el espejo en `docs/operacion/` y README §4.1. Cuentas verificadas con código: las 13 líneas del costo suman 4.045,75; el mes da 337,15; las cuatro partidas a 10 veces suman +1.851,12 (total 5.896,87). Datos externos contrastados con la fuente oficial: EKS USD 0,10 por clúster-hora y tiempo de inactividad del ALB de 60 s. Hallazgo: una orden en REFUND_REQUIRED no tiene aviso y depende de que alguien mire la consola; queda declarado.

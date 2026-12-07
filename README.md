@@ -70,6 +70,38 @@ Las decisiones se registran como ADR en [`docs/adr/`](docs/adr/).
 
 Resumen de la arquitectura: hexagonal (puertos y adaptadores) con Screaming Architecture; cada servicio se organiza por dominio y, dentro de cada dominio, `domain`, `application` y `adapters`.
 
+### 4.1 Arquitectura en AWS, costos y operación
+
+Es un **diseño**: no hay nada desplegado en AWS. Detalle y fuentes en [`docs/operacion/operacion-en-aws.md`](docs/operacion/operacion-en-aws.md) y [`docs/operacion/costo-anual-aws.md`](docs/operacion/costo-anual-aws.md).
+
+```mermaid
+flowchart LR
+    U([Canal de venta y operador]) --> WAF[WAF]
+    WAF --> ALB[ALB<br/>subredes públicas, 2 zonas]
+    ALB --> ORQ
+    ALB --> CON
+    subgraph VPC["VPC us-east-1: tareas y base en subredes privadas, 2 zonas"]
+        ORQ[Orquestador<br/>ECS Fargate, 2 tareas]
+        CON[Consola<br/>ECS Fargate, 2 tareas]
+        ORQ --> ISS[Servicio de emisión<br/>ECS Fargate, 2 tareas]
+        ORQ --> RDS[(RDS PostgreSQL<br/>Multi-AZ, KMS)]
+    end
+    ISS --> NAT[NAT Gateway<br/>una por zona]
+    ORQ --> NAT
+    NAT --> LEG([Emisor legado, cotizador y pasarela])
+    PSP([Pasarela]) -. webhook firmado .-> WAF
+    ORQ -.-> SM[Secrets Manager]
+    ORQ -.-> CW[CloudWatch] --> SNS[SNS: correo]
+```
+
+1. **Qué y por qué no lo otro.** ECS Fargate (no EKS: el plano de control cuesta unos USD 876 al año; no Lambda: el flujo en vivo y el relay necesitan procesos y conexiones largas). Outbox en PostgreSQL (no SQS, SNS ni EventBridge: estado y evento deben guardarse juntos y hay un solo consumidor). RDS PostgreSQL Multi-AZ (no Aurora ni DynamoDB: el modelo es relacional y transaccional, y a 0,12 rps de media no hace falta más). ALB con WAF (no API Gateway: un solo canal de venta y una conexión larga para el flujo en vivo). El razonamiento completo está en la [sección 1.1](docs/operacion/operacion-en-aws.md#11-por-qué-estas-opciones-y-no-las-otras).
+2. **Infraestructura como código.** [`infra/terraform/`](infra/terraform/) define la base de datos (RDS y su llave KMS). `terraform validate` pasa; no se aplicó.
+3. **Secretos y rotación.** Secrets Manager y KMS; variables por servicio y rotación en [`docs/seguridad/secretos-y-configuracion.md`](docs/seguridad/secretos-y-configuracion.md).
+4. **Observabilidad.** Tres SLO: disponibilidad de `POST /orders` 99,9 %; de PAID a ISSUED en menos de 5 minutos en el 99 % de las órdenes; cero órdenes atascadas más de 30 minutos. Las alertas críticas y de aviso, y las que **deliberadamente no** se disparan (CPU de una tarea, un reintento, el circuit breaker abierto, una orden en REFUND_REQUIRED, webhooks duplicados) están en las secciones [2](docs/operacion/operacion-en-aws.md#2-sli-slo-y-alertas) y [2.1](docs/operacion/operacion-en-aws.md#21-alertas-que-deliberadamente-no-se-disparan).
+5. **Costo.** USD 337,15 al mes, USD 4.045,75 al año, con supuestos explícitos y sin pruebas de carga. Al crecer 10 veces, la primera partida que se dispara son los logs de CloudWatch (19 veces, unos USD 540 más al año); el cómputo y la base de datos pueden dar un salto mayor, pero solo se sabe con pruebas de carga. Ver [Qué se dispara al crecer 10 veces](docs/operacion/costo-anual-aws.md#qué-se-dispara-al-crecer-10-veces).
+6. **Qué se rompe primero.** El emisor legado: es lento y ambiguo en los timeouts, y toda orden pagada pasa por él. La API no depende de él (outbox) y lo que sufre es el SLO de emisión. Se detecta por la edad del mensaje más antiguo del outbox, que sube antes de que un cliente espere 5 minutos ([sección 3](docs/operacion/operacion-en-aws.md#3-cuello-de-botella-el-emisor-legado)).
+7. **Consistencia y borrado (habeas data).** No hay caché ni almacenamiento analítico; si se agrega analítica, no recibe placa ni documento. El borrado se hace en PostgreSQL dentro del plazo de 15 días hábiles (Ley 1581 de 2012, art. 15) y las copias de seguridad expiran solas en un máximo de 7 días, con las solicitudes ya ejecutadas reaplicadas si se restaura. Cuadro de rezagos en la [sección 4](docs/operacion/operacion-en-aws.md#4-habeas-data-borrado-en-la-base-en-las-copias-de-seguridad-y-en-otros-almacenes).
+
 ## 5. Arquitectura móvil
 
 Pendiente.
