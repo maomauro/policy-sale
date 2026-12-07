@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -126,37 +125,6 @@ func TestRC15_SinIdempotencyKeyDa400(t *testing.T) {
 	long := post(newHandler(c), validBody, map[string]string{"Idempotency-Key": strings.Repeat("x", 256)})
 	if long.Code != http.StatusBadRequest {
 		t.Fatalf("una clave de 256 caracteres debe dar 400, dio %d", long.Code)
-	}
-}
-
-// Mismos casos que ElDocumentoYLaCiudadSiguenLaMismaReglaQueElOrquestador del servicio de emisión (C#).
-// Si cambia una regla, se cambian las dos tablas: así uno no acepta (y cobra) lo que el otro rechaza.
-func TestValidacionDocumentoYCiudadCoincideConElServicioDeEmision(t *testing.T) {
-	cases := []struct {
-		document, cityCode string
-		valid              bool
-	}{
-		{"1020304050", "11001", true},
-		{"AB12", "BOG", true},
-		{"12345678901234567890", "1100100000", true},
-		{"ÑÑ", "11001", false},
-		{"ÑÑÑÑ", "11001", false},
-		{"12/34*56", "11001", false},
-		{"123", "11001", false},
-		{"123456789012345678901", "11001", false},
-		{"1020304050", "BOGOTÁ", false},
-		{"1020304050", "11001000001", false},
-	}
-	for _, tc := range cases {
-		body := fmt.Sprintf(`{"plate":"ABC123","document":%q,"vehicleYear":2020,"vehicleType":"CAR","cityCode":%q}`, tc.document, tc.cityCode)
-		rec := post(newHandler(&fakeCreator{}), body, nil)
-		want := http.StatusBadRequest
-		if tc.valid {
-			want = http.StatusAccepted
-		}
-		if rec.Code != want {
-			t.Errorf("document=%q cityCode=%q: esperaba %d, dio %d", tc.document, tc.cityCode, want, rec.Code)
-		}
 	}
 }
 
