@@ -107,17 +107,17 @@ Cabecera de firma (decidido el 6 dic 2026): `X-Signature`, con el HMAC-SHA256 en
 - La pasarela permite consultar el estado de un pago por `orderId`. Lo usa la reconciliación.
 - Ambas condiciones se cumplen en el simulador porque se construye aquí; con una pasarela real serían requisitos del contrato.
 
-## 4. Acciones del operador (propuesta)
+## 4. Acciones del operador (decidido el 6 dic 2026)
 `POST /orders/{id}/actions`, con una acción (`retry-issue` o `mark-reversal`) y un motivo (`reason`). Reglas:
 - Requiere sesión autenticada; el operador se toma de la sesión, nunca de una cabecera enviada por el cliente (ADR-0008).
-- La consola pide confirmación antes de enviarla.
+- La consola pide confirmación antes de enviarla: un diálogo con la orden, el efecto de la acción, el operador que la ejecuta y un motivo obligatorio. Solo ofrece las acciones cuando la orden está en REFUND_REQUIRED.
 - Cada acción se guarda en `OPS_ACTIONS` con el operador, la acción y el motivo.
 - `retry-issue` solo aplica desde REFUND_REQUIRED, el único estado que permite volver a ISSUING (diagrama de estados).
 - `mark-reversal` solo aplica desde REFUND_REQUIRED y lleva la orden a REFUNDED.
-- Inicio y cierre de sesión: ver 4.1.
 - Respuesta `200` con `{"orderId", "status", "action"}`. El cuerpo no admite otros campos; `reason` va sin espacios sobrantes, de 1 a 500 caracteres.
 - `400 INVALID_REQUEST` (acción o motivo inválidos), `401 INVALID_SESSION`, `404 ORDER_NOT_FOUND`, `409 INVALID_ORDER_STATE` (la orden no está en REFUND_REQUIRED) y `409 ORDER_CHANGED` (otro proceso la cambió mientras se procesaba: se vuelve a consultar).
 - El cambio de estado, el evento, la fila de `OPS_ACTIONS` y, con `retry-issue`, el mensaje de emisión se guardan en una sola transacción.
+- Inicio y cierre de sesión: ver 4.1.
 
 ### 4.1 Sesión del operador (decidido el 6 dic 2026, ADR-0008)
 - `POST /auth/login`, cuerpo `{"username","password"}` (usuario ≤100 caracteres, contraseña ≤1024). Respuesta `200` con `{"token","expiresAt","operator"}`.
