@@ -96,7 +96,7 @@ No se encontraron ficheros `.log`, `.tmp`, `.DS_Store`, claves, `*.tfvars` ni `n
 12. Añadir `.github/dependabot.yml` y un `SECURITY.md`. Hoy `.github/` solo tiene la plantilla de PR y el workflow. **Atendido** en `71ab472`.
 
 **Baja**
-13. Decidir qué hacer con los 11 HTML de circuitos (8,9 MB en total).
+13. Decidir qué hacer con los 11 HTML de circuitos (8,9 MB en total). **Atendido:** se quedan versionados; el `.drawio` es la fuente, el README de diagramas documenta cómo regenerarlos y los circuitos 8e y 9e se regeneraron con los textos nuevos.
 14. Eliminar `fakeQuoter.set`, el único código muerto.
 15. Corregir el comentario de `tests/e2e/smoke.sh`: dice «tres casos» y enumera seis. **Atendido** en `da76dec` (ahora son nueve casos).
 16. Actualizar la fecha de sincronización de `docs/architecture.md`. **Atendido:** 2026-12-06.
