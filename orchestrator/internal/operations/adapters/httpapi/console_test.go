@@ -219,7 +219,7 @@ func TestDetalle_OrdenInexistenteDa404(t *testing.T) {
 	}
 }
 
-func TestAcciones_AplicaConElOperadorDeLaSesionYNoDeLaCabecera(t *testing.T) {
+func TestRC11_AccionesAplicaConElOperadorDeLaSesionYNoDeLaCabecera(t *testing.T) {
 	f := &fakeConsole{actOrder: ordersdomain.Order{ID: "o1", Status: ordersdomain.StatusIssuing}}
 	headers := map[string]string{"Authorization": "Bearer tok-ana", "X-Operator": "intruso", "X-Correlation-Id": "corr-9"}
 	rec := do(newConsoleMux(f), "POST", "/orders/o1/actions", `{"action":"retry-issue","reason":"  el emisor volvió  "}`, headers)
