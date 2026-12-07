@@ -3507,7 +3507,7 @@
         <mxCell id="p8e-2" parent="1" style="text;html=1;fontSize=16;fontStyle=1;align=left;" value="policy-sale: operación sobre una orden en REFUND_REQUIRED" vertex="1">
           <mxGeometry height="30" width="1100" x="20" y="15" as="geometry" />
         </mxCell>
-        <mxCell id="p8e-3" parent="1" style="text;html=1;fontSize=10;align=left;fontColor=#666666;" value="La ruta de la acción es una propuesta. Toda acción pide confirmación y registra quién la ejecuta." vertex="1">
+        <mxCell id="p8e-3" parent="1" style="text;html=1;fontSize=10;align=left;fontColor=#666666;" value="La acción se envía a POST /orders/{id}/actions (retry-issue o mark-reversal). Toda acción pide confirmación y registra quién la ejecuta." vertex="1">
           <mxGeometry height="18" width="1500" x="20" y="42" as="geometry" />
         </mxCell>
         <mxCell id="p8e-4" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="Operador" vertex="1">
@@ -4041,7 +4041,7 @@
         <mxCell id="p9e-5" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Operador&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Persona]&lt;/i&gt;&lt;br&gt;Revisa órdenes y actúa" vertex="1">
           <mxGeometry height="70" width="260" x="330" y="75" as="geometry" />
         </mxCell>
-        <mxCell id="p9e-6" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Lista de órdenes&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Pantalla]&lt;/i&gt;&lt;br&gt;Filtro por estado y búsqueda" vertex="1">
+        <mxCell id="p9e-6" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Lista de órdenes&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Pantalla]&lt;/i&gt;&lt;br&gt;Filtro por estado y placa exacta" vertex="1">
           <mxGeometry height="100" width="250" x="70" y="210" as="geometry" />
         </mxCell>
         <mxCell id="p9e-7" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Detalle de la orden&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Pantalla]&lt;/i&gt;&lt;br&gt;Línea de tiempo: qué pasó, cuándo y con qué respuesta del tercero" vertex="1">
