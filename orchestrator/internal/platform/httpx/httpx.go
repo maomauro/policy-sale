@@ -80,6 +80,12 @@ func RandomHex(n int) string {
 // HTTP y el cuerpo de la respuesta. Un fallo de transporte (conexión, tiempo
 // agotado) se devuelve como error; un código 4xx o 5xx no es error aquí.
 func PostJSON(ctx context.Context, hc *http.Client, url, correlationID string, in any) (int, []byte, error) {
+	return PostJSONWithHeaders(ctx, hc, url, correlationID, nil, in)
+}
+
+// PostJSONWithHeaders es PostJSON con cabeceras adicionales, por ejemplo la clave de API de un
+// servicio interno. Las cabeceras no se registran en ningún log.
+func PostJSONWithHeaders(ctx context.Context, hc *http.Client, url, correlationID string, headers map[string]string, in any) (int, []byte, error) {
 	payload, err := json.Marshal(in)
 	if err != nil {
 		return 0, nil, fmt.Errorf("httpx: serializar la solicitud: %w", err)
@@ -92,6 +98,9 @@ func PostJSON(ctx context.Context, hc *http.Client, url, correlationID string, i
 	req.Header.Set("Accept", "application/json")
 	if correlationID != "" {
 		req.Header.Set("X-Correlation-Id", correlationID)
+	}
+	for name, value := range headers {
+		req.Header.Set(name, value)
 	}
 	resp, err := hc.Do(req)
 	if err != nil {

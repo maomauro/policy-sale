@@ -4,7 +4,7 @@
   "private": true,
   "description": "Consola de operaciones de policy-sale (Next.js, React y TypeScript estricto)",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=26"
   },
   "scripts": {
     "dev": "next dev",

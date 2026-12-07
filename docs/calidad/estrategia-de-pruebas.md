@@ -2,16 +2,16 @@
 
 > Fuente: wiki del proyecto, página `/Proceso/Estrategia-de-pruebas`. Sincronizado el 2026-12-06. La wiki es la fuente única: se edita allí y se copia aquí.
 
-Estado: borrador. Aún no hay código de servicios, por eso las carpetas `tests/chaos`, `tests/contract` y `tests/e2e` están vacías. Este documento define qué se prueba y cómo se comprueba el DoD cuando lleguen los servicios.
+Estado: vigente. Las pruebas unitarias y de integración viven dentro de cada servicio. `tests/contract` guarda los casos de validación compartidos entre Go y C#, `tests/e2e` el smoke de punta a punta y `tests/chaos` declara qué escenarios de caos cubre ese smoke.
 
 ## 1. Niveles
 | Nivel | Dónde | Qué cubre | Dónde corre |
 |---|---|---|---|
 | Unitarias | Dentro de cada servicio | Dominio: máquina de estados, vigencia, idempotencia, clasificación de resultados | CI, en cada push y PR |
-| Integración con PostgreSQL | Dentro del orquestador | Restricciones de unicidad, outbox con reclamo `IN_FLIGHT` y un solo mensaje activo por orden, estado y mensaje en una transacción | CI, con una base PostgreSQL de servicio (por definir) |
-| Contrato | `tests/contract` | Resultados tipados entre orquestador y emisión; respuestas del webhook | CI (por definir) |
-| E2E | `tests/e2e` | Compra exitosa de punta a punta con `docker compose` | Local; paso a CI por decidir |
-| Caos | `tests/chaos` | Fallos de terceros provocados con `POST /chaos` | Local; paso a CI por decidir |
+| Integración con PostgreSQL | Dentro del orquestador | Restricciones de unicidad, outbox con reclamo `IN_FLIGHT` y un solo mensaje activo por orden, estado y mensaje en una transacción | Local con `TEST_DATABASE_URL`; en CI se omiten y el job `e2e` ejercita la base real |
+| Contrato | `tests/contract` | Casos de validación compartidos (`validation-cases.json`) que leen la prueba de Go y la de C#; resultados tipados y respuestas del webhook, en las pruebas de cada servicio | CI, dentro de las pruebas de cada servicio |
+| E2E | `tests/e2e` | Nueve casos con `docker compose`: camino feliz, emisor tardío, error de negocio, sesión, consola, flujo en vivo, webhook duplicado, webhook fuera de orden y logs sin datos personales | CI (job `e2e`) y local |
+| Caos | `tests/chaos` | Fallos de terceros provocados con `POST /chaos`, ejecutados desde el smoke (ver `tests/chaos/README.md`) | CI (job `e2e`) y local |
 
 ## 2. Reglas críticas con prueba obligatoria
 Cada fila debe tener al menos una prueba cuyo nombre incluya su identificador (RC-01, RC-02...), para poder revisarla en el PR.
@@ -41,9 +41,9 @@ Cada fila debe tener al menos una prueba cuyo nombre incluya su identificador (R
 | RC-21 | Al agotarse los 3 intentos de reconciliación, una orden en CREATED, QUOTED o PAYMENT_PENDING pasa a FAILED; un pago aprobado que llegue después sobre ella la pasa a REFUND_REQUIRED | ADR-0005, ADR-0011 | Integración, caos |
 
 ## 3. Cómo se verifica el DoD
-- **Pruebas con cobertura en las reglas críticas:** en el PR se revisa que cada regla que toca el cambio tenga su prueba RC. La cobertura de líneas se puede reportar con las herramientas de cada lenguaje (`go test -cover`, `dotnet test --collect:"XPlat Code Coverage"` y la de la consola); el umbral numérico está por decidir.
-- **Linter y análisis estático:** ya los ejecuta el CI (`go vet`, `dotnet format --verify-no-changes`, `npm run lint`).
-- **Análisis de dependencias (OWASP A06):** hoy el CI no lo ejecuta. Se agrega cuando exista código; opciones: `govulncheck`, `dotnet list package --vulnerable` y `npm audit`.
+- **Pruebas con cobertura en las reglas críticas:** en el PR se revisa que cada regla que toca el cambio tenga su prueba RC. En Go el CI exige un umbral de cobertura total por servicio (`min-coverage` en `ci.yml`); en .NET y en la consola la cobertura no se exige todavía.
+- **Linter y análisis estático:** los ejecuta el CI (`go vet`, `staticcheck`, `dotnet format --verify-no-changes`, `npm run lint`, `tsc` estricto).
+- **Análisis de dependencias (OWASP A06):** lo ejecuta el CI con `govulncheck`, `dotnet list package --vulnerable` y `npm audit --omit=dev`; además, Dependabot propone las actualizaciones cada semana.
 
 ## 4. Checklist OWASP: cómo se comprobará cada ítem
 | Ítem | Control | Comprobación |
@@ -53,15 +53,15 @@ Cada fila debe tener al menos una prueba cuyo nombre incluya su identificador (R
 | A03 | Consultas parametrizadas y validación de entrada | Unitarias del repositorio y de los adaptadores de entrada |
 | A04 | Idempotencia, límites y circuit breaker | RC-01, RC-06, RC-15 |
 | A05 | Emisión privada y WAF | Revisión de configuración al desplegar |
-| A06 | Análisis de dependencias | Job de CI por agregar |
+| A06 | Análisis de dependencias | Pasos de vulnerabilidades del CI y Dependabot |
 | A07 | Autenticación de la consola y del canal de venta | RC-11, RC-15 y pruebas de inicio de sesión |
 | A08 | Firma HMAC del webhook | RC-04 |
 | A09 | Correlation-id y alertas por SLO | Revisión de logs; alertas pendientes (arc42 §10) |
 | A10 | Llamadas salientes solo a destinos configurados | Revisión de configuración |
 
-Ningún ítem está marcado todavía: no hay código que lo evidencie.
+El estado de cada control se revisa en la [auditoría técnica](auditoria-tecnica-2026-12-06.md).
 
 ## 5. Pendiente
-- Umbral de cobertura.
-- Si los niveles de integración, E2E y caos corren en CI o solo en local.
+- Subir el umbral de cobertura de Go cuando la cobertura suba, y exigir uno en .NET y en la consola.
+- Una prueba de reconciliación con el intervalo acortado: hoy la cubren las pruebas de integración, no el smoke.
 - Datos de prueba y operador inicial (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)).

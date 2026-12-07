@@ -28,6 +28,12 @@ services:
       WEBHOOK_SECRET_CURRENT: ${WEBHOOK_SECRET_CURRENT:?Define WEBHOOK_SECRET_CURRENT en .env}
     ports:
       - "127.0.0.1:8081:8081"  # solo tu máquina: el evaluador llama POST /chaos
+    healthcheck:
+      test: ["CMD", "/simulator", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+      start_period: 10s
     networks: [backend, edge]
 
   issuing-service:
@@ -35,7 +41,16 @@ services:
     image: policy-sale/issuing-service:${TAG:-dev}
     environment:
       LEGACY_ISSUER_URL: http://simulator:8081
-    depends_on: [simulator]
+      ISSUING_API_KEY: ${ISSUING_API_KEY:?Define ISSUING_API_KEY en .env}
+    depends_on:
+      simulator:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8082/healthz"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+      start_period: 10s
     networks: [backend]  # privado: sin puertos publicados
 
   orchestrator:
@@ -50,6 +65,7 @@ services:
       FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?Define FIELD_ENCRYPTION_KEY en .env}
       SEARCH_HASH_KEY: ${SEARCH_HASH_KEY:?Define SEARCH_HASH_KEY en .env}
       CHANNEL_API_KEY: ${CHANNEL_API_KEY:?Define CHANNEL_API_KEY en .env}
+      ISSUING_API_KEY: ${ISSUING_API_KEY:?Define ISSUING_API_KEY en .env}
       CONSOLE_SESSION_SECRET: ${CONSOLE_SESSION_SECRET:?Define CONSOLE_SESSION_SECRET en .env}
       CONSOLE_SESSION_TTL: ${CONSOLE_SESSION_TTL:-}
       SEED_OPERATOR_USERNAME: ${SEED_OPERATOR_USERNAME:?Define SEED_OPERATOR_USERNAME en .env}
@@ -58,11 +74,17 @@ services:
       postgres:
         condition: service_healthy
       simulator:
-        condition: service_started
+        condition: service_healthy
       issuing-service:
-        condition: service_started
+        condition: service_healthy
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"  # solo tu máquina, igual que el simulador; la consola y el simulador entran por la red
+    healthcheck:
+      test: ["CMD", "/orchestrator", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+      start_period: 10s
     networks: [backend, edge]
 
   console:
@@ -71,9 +93,17 @@ services:
     environment:
       ORCHESTRATOR_URL: http://orchestrator:8080
       COOKIE_SECURE: ${COOKIE_SECURE:-false}  # true detrás de HTTPS; en local se entra por http://localhost
-    depends_on: [orchestrator]
+    depends_on:
+      orchestrator:
+        condition: service_healthy
     ports:
       - "3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/login"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+      start_period: 10s
     networks: [edge]
 
 networks:

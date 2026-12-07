@@ -664,7 +664,7 @@
         <mxCell id="p1-80" parent="1" style="rounded=1;dashed=1;fillColor=#fff2cc;strokeColor=#d6b656;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=8;" value="&lt;b&gt;Nota transversal: trazabilidad (✓8)&lt;/b&gt;&lt;br&gt;El correlation-id nace al crear la orden y viaja en la cabecera de cada llamada (orquestador → cotizador, pasarela y emisión; emisión → emisor legado) y en cada línea de log. Los logs usan la placa enmascarada y nunca el documento." vertex="1">
           <mxGeometry height="70" width="900" x="20" y="890" as="geometry" />
         </mxCell>
-        <mxCell id="p1-81" parent="1" style="rounded=1;dashed=1;fillColor=#fff2cc;strokeColor=#d6b656;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=8;" value="&lt;b&gt;Nota: contratos de los terceros&lt;/b&gt;&lt;br&gt;El cotizador falla con 500 en ~5 % de las llamadas y puede superar los 3 s: se reintenta con backoff antes de FAILED y su timeout es mayor que 3 s. Antes de crear el pago se valida valid_until; si la cotización venció, la orden pasa a FAILED. Un pago aprobado después del vencimiento igual se emite, con el precio cotizado. El emisor legado es lento: su timeout y el umbral de «orden atascada» quedan por encima de su latencia normal (valores por fijar al implementar).&lt;br&gt;&lt;br&gt;POST /orders espera a cotizar y a crear el pago, con un tope de tiempo total (valor por fijar al implementar). Si se agota, responde 202 con el estado actual y la reconciliación continúa la orden. Si un tercero está caído o su circuit breaker está abierto, la orden pasa de inmediato a FAILED y el cliente recibe 202 con ese estado (ADR-0011)." vertex="1">
+        <mxCell id="p1-81" parent="1" style="rounded=1;dashed=1;fillColor=#fff2cc;strokeColor=#d6b656;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;spacing=8;" value="&lt;b&gt;Nota: contratos de los terceros&lt;/b&gt;&lt;br&gt;El cotizador falla con 500 en ~5 % de las llamadas y puede superar los 3 s: se reintenta con backoff antes de FAILED y cada llamada espera como máximo 2 s (ADR-0005). Antes de crear el pago se valida valid_until; si la cotización venció, la orden pasa a FAILED. Un pago aprobado después del vencimiento igual se emite, con el precio cotizado. El emisor legado es lento: su timeout es de 8 s en el servicio de emisión (el orquestador espera hasta 10 s) y el umbral de «orden atascada» es de 30 min, ambos por encima de su latencia normal.&lt;br&gt;&lt;br&gt;POST /orders espera a cotizar y a crear el pago, con un tope de tiempo total de 8 s. Si se agota, responde 202 con el estado actual y la reconciliación continúa la orden. Si un tercero está caído o su circuit breaker está abierto, la orden pasa de inmediato a FAILED y el cliente recibe 202 con ese estado (ADR-0011)." vertex="1">
           <mxGeometry height="70" width="1000" x="960" y="890" as="geometry" />
         </mxCell>
       </root>
@@ -1957,7 +1957,7 @@
         <mxCell id="p4-16" edge="1" parent="1" source="p4-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" target="p4-9" value="contrato legado">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p4-17" parent="1" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;html=1;whiteSpace=wrap;align=left;spacingLeft=6;" value="&lt;b&gt;Cola = outbox en Postgres&lt;/b&gt; (el relay corre dentro del Orquestador). &lt;b&gt;Sin cache ni Redis, por decisión:&lt;/b&gt; una sola pieza de estado, suficiente para 50 rps de pico." vertex="1">
+        <mxCell id="p4-17" parent="1" style="rounded=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;html=1;whiteSpace=wrap;align=left;spacingLeft=6;" value="&lt;b&gt;Cola = outbox en Postgres&lt;/b&gt; (el relay corre dentro del Orquestador). &lt;b&gt;Sin cache ni Redis, por decisión (los avisos a la consola salen por pg_notify, ADR-0010):&lt;/b&gt; una sola pieza de estado, suficiente para 50 rps de pico." vertex="1">
           <mxGeometry height="80" width="180" x="40" y="450" as="geometry" />
         </mxCell>
         <mxCell id="p4-18" parent="1" style="text;html=1;fontStyle=1;align=left;" value="Leyenda" vertex="1">
@@ -3507,7 +3507,7 @@
         <mxCell id="p8e-2" parent="1" style="text;html=1;fontSize=16;fontStyle=1;align=left;" value="policy-sale: operación sobre una orden en REFUND_REQUIRED" vertex="1">
           <mxGeometry height="30" width="1100" x="20" y="15" as="geometry" />
         </mxCell>
-        <mxCell id="p8e-3" parent="1" style="text;html=1;fontSize=10;align=left;fontColor=#666666;" value="La ruta de la acción es una propuesta. Toda acción pide confirmación y registra quién la ejecuta." vertex="1">
+        <mxCell id="p8e-3" parent="1" style="text;html=1;fontSize=10;align=left;fontColor=#666666;" value="La acción se envía a POST /orders/{id}/actions (retry-issue o mark-reversal). Toda acción pide confirmación y registra quién la ejecuta." vertex="1">
           <mxGeometry height="18" width="1500" x="20" y="42" as="geometry" />
         </mxCell>
         <mxCell id="p8e-4" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="Operador" vertex="1">
@@ -3826,7 +3826,7 @@
         <mxCell id="p9c-5" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Consola de operaciones&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Contenedor]&lt;/i&gt;&lt;br&gt;Next.js" vertex="1">
           <mxGeometry height="70" width="300" x="120" y="75" as="geometry" />
         </mxCell>
-        <mxCell id="p9c-6" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;API de órdenes&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Adaptador de entrada]&lt;/i&gt;&lt;br&gt;POST /orders con Idempotency-Key, GET /orders, GET /orders/{id} y SSE" vertex="1">
+        <mxCell id="p9c-6" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;API de órdenes&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Adaptador de entrada]&lt;/i&gt;&lt;br&gt;POST /orders con Idempotency-Key, GET /orders, GET /orders/{id} y GET /events (SSE, con sesión)" vertex="1">
           <mxGeometry height="110" width="250" x="70" y="210" as="geometry" />
         </mxCell>
         <mxCell id="p9c-7" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;API de operación&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Adaptador de entrada]&lt;/i&gt;&lt;br&gt;Reintentar emisión y registrar el reverso ya hecho; exige operador autenticado y registra quién actúa" vertex="1">
@@ -3850,7 +3850,7 @@
         <mxCell id="p9c-13" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Resiliencia&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Dominio / aplicación]&lt;/i&gt;&lt;br&gt;Circuit breaker, reintentos con backoff y jitter, DLQ y paso a REFUND_REQUIRED" vertex="1">
           <mxGeometry height="100" width="290" x="400" y="530" as="geometry" />
         </mxCell>
-        <mxCell id="p9c-14" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Repositorio de órdenes&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Adaptador de salida]&lt;/i&gt;&lt;br&gt;Órdenes, eventos, idempotencia y outbox" vertex="1">
+        <mxCell id="p9c-14" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Repositorio de órdenes&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Adaptador de salida]&lt;/i&gt;&lt;br&gt;Órdenes, eventos, idempotencia y outbox; un disparador de orders avisa por pg_notify (ADR-0010)" vertex="1">
           <mxGeometry height="100" width="210" x="720" y="530" as="geometry" />
         </mxCell>
         <mxCell id="p9c-15" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Clientes de cotizador y pasarela&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Adaptador de salida]&lt;/i&gt;&lt;br&gt;Cotizar, iniciar pago y consultar el estado del pago" vertex="1">
@@ -4041,7 +4041,7 @@
         <mxCell id="p9e-5" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Operador&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Persona]&lt;/i&gt;&lt;br&gt;Revisa órdenes y actúa" vertex="1">
           <mxGeometry height="70" width="260" x="330" y="75" as="geometry" />
         </mxCell>
-        <mxCell id="p9e-6" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Lista de órdenes&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Pantalla]&lt;/i&gt;&lt;br&gt;Filtro por estado y búsqueda" vertex="1">
+        <mxCell id="p9e-6" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Lista de órdenes&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Pantalla]&lt;/i&gt;&lt;br&gt;Filtro por estado y placa exacta" vertex="1">
           <mxGeometry height="100" width="250" x="70" y="210" as="geometry" />
         </mxCell>
         <mxCell id="p9e-7" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Detalle de la orden&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Pantalla]&lt;/i&gt;&lt;br&gt;Línea de tiempo: qué pasó, cuándo y con qué respuesta del tercero" vertex="1">
@@ -4050,7 +4050,7 @@
         <mxCell id="p9e-8" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Acciones de operación&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Componente]&lt;/i&gt;&lt;br&gt;Reintentar emisión y registrar el reverso ya hecho, con confirmación y registro del operador" vertex="1">
           <mxGeometry height="110" width="250" x="650" y="210" as="geometry" />
         </mxCell>
-        <mxCell id="p9e-9" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Actualización en vivo&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Componente (SSE)]&lt;/i&gt;&lt;br&gt;Refresca lista y detalle sin recargar la página" vertex="1">
+        <mxCell id="p9e-9" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Actualización en vivo&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Componente (SSE)]&lt;/i&gt;&lt;br&gt;Refresca lista y detalle sin recargar la página; abre /api/events, que reenvía con el token de la cookie" vertex="1">
           <mxGeometry height="110" width="190" x="930" y="210" as="geometry" />
         </mxCell>
         <mxCell id="p9e-10" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Cliente de la API&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Componente]&lt;/i&gt;&lt;br&gt;GET /orders, GET /orders/{id} y acciones; envía la sesión autenticada" vertex="1">

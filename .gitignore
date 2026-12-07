@@ -18,7 +18,7 @@ issuing-service/**/obj/
 *.user
 
 # Node / Next.js
-console/node_modules/
+**/node_modules/
 console/.next/
 console/out/
 npm-debug.log*
@@ -29,6 +29,10 @@ infra/terraform/**/.terraform/
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
+
+# Registros y temporales
+*.log
+*.tmp
 
 # IDE / SO
 .idea/

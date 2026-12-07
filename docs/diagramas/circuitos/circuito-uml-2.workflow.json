@@ -251,7 +251,7 @@
       "type": "frontend",
       "label": "Tope agotado",
       "sublabel": "202 con el estado actual · sigue la reconciliación",
-      "explanation": "Página 8a y Contratos §2. ⚠ sin verificar: valor del tope de tiempo total (por fijar al implementar).",
+      "explanation": "Página 8a y Contratos §2. Tope de tiempo total: 8 s (valor inicial, sin medir).",
       "width": 320
     },
     {
@@ -515,7 +515,7 @@
       "type": "frontend",
       "label": "4 · retry-issue",
       "sublabel": "POST /orders/{id}/actions",
-      "explanation": "Contratos §4. ⚠ sin verificar: la ruta de la acción es una propuesta.",
+      "explanation": "Contratos §4. POST /orders/{id}/actions (retry-issue o mark-reversal).",
       "width": 320
     },
     {

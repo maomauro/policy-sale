@@ -12,6 +12,8 @@ Estado: borrador derivado de los ADR y de los diagramas (C4, estados y secuencia
 | Trazabilidad | correlation-id en todas las llamadas y registros; cabecera `X-Correlation-Id`. Si el cliente envía uno, se acepta con hasta 64 caracteres de `A-Z a-z 0-9 . _ -`; si falta o no cumple, el orquestador genera uno (decidido el 6 dic 2026) | arc42 §8 (decidido el 5 dic 2026) |
 | Formato de errores | Un solo formato para todos los errores: *Problem Details* (RFC 9457, `application/problem+json`) con `status`, un `code` propio, un mensaje (`detail`) y el `correlationId`. El cliente decide siempre por `status` y `code` | Decidido el 5 dic 2026 |
 | Autenticación del canal de venta | Clave de API del canal de venta en `POST /orders`, en la cabecera `X-Api-Key` (decidido el 6 dic 2026); `401` si falta o es inválida. El orquestador la lee de la variable `CHANNEL_API_KEY` | Checklist de seguridad (decidido el 5 dic 2026) |
+| Autenticación entre el orquestador y el servicio de emisión | Clave de API del orquestador en `POST /issuing/policies`, en la cabecera `X-Api-Key` (decidido el 6 dic 2026); `401 UNAUTHORIZED` si falta o es inválida. Ambos servicios la leen de la variable `ISSUING_API_KEY`; ver 5.1 | Auditoría técnica del 6 dic 2026 (riesgo R5) |
+| Autenticación de la consola | Sesión del operador: `Authorization: Bearer <token>` (ver 4.1); `401 INVALID_SESSION` si falta, es inválida o venció | ADR-0008 (decidido el 6 dic 2026) |
 | Datos personales | Placa y documento se devuelven enmascarados y nunca van en claro a los logs | ADR-0007 |
 
 ## 2. Orquestador: API de órdenes (consola y canal de venta simulado)
@@ -105,17 +107,17 @@ Cabecera de firma (decidido el 6 dic 2026): `X-Signature`, con el HMAC-SHA256 en
 - La pasarela permite consultar el estado de un pago por `orderId`. Lo usa la reconciliación.
 - Ambas condiciones se cumplen en el simulador porque se construye aquí; con una pasarela real serían requisitos del contrato.
 
-## 4. Acciones del operador (propuesta)
+## 4. Acciones del operador (decidido el 6 dic 2026)
 `POST /orders/{id}/actions`, con una acción (`retry-issue` o `mark-reversal`) y un motivo (`reason`). Reglas:
 - Requiere sesión autenticada; el operador se toma de la sesión, nunca de una cabecera enviada por el cliente (ADR-0008).
-- La consola pide confirmación antes de enviarla.
+- La consola pide confirmación antes de enviarla: un diálogo con la orden, el efecto de la acción, el operador que la ejecuta y un motivo obligatorio. Solo ofrece las acciones cuando la orden está en REFUND_REQUIRED.
 - Cada acción se guarda en `OPS_ACTIONS` con el operador, la acción y el motivo.
 - `retry-issue` solo aplica desde REFUND_REQUIRED, el único estado que permite volver a ISSUING (diagrama de estados).
 - `mark-reversal` solo aplica desde REFUND_REQUIRED y lleva la orden a REFUNDED.
-- Inicio y cierre de sesión: ver 4.1.
 - Respuesta `200` con `{"orderId", "status", "action"}`. El cuerpo no admite otros campos; `reason` va sin espacios sobrantes, de 1 a 500 caracteres.
 - `400 INVALID_REQUEST` (acción o motivo inválidos), `401 INVALID_SESSION`, `404 ORDER_NOT_FOUND`, `409 INVALID_ORDER_STATE` (la orden no está en REFUND_REQUIRED) y `409 ORDER_CHANGED` (otro proceso la cambió mientras se procesaba: se vuelve a consultar).
 - El cambio de estado, el evento, la fila de `OPS_ACTIONS` y, con `retry-issue`, el mensaje de emisión se guardan en una sola transacción.
+- Inicio y cierre de sesión: ver 4.1.
 
 ### 4.1 Sesión del operador (decidido el 6 dic 2026, ADR-0008)
 - `POST /auth/login`, cuerpo `{"username","password"}` (usuario ≤100 caracteres, contraseña ≤1024). Respuesta `200` con `{"token","expiresAt","operator"}`.
@@ -140,7 +142,9 @@ El orquestador envía el contrato limpio, con `externalRef` igual al `orderId`. 
 **Solicitud inválida** (decidido el 4 dic 2026): cuando el validador de solicitud del servicio de emisión rechaza la solicitud, devuelve `ErrorDeNegocio` con `code` `SolicitudInválida`. No se crea un quinto resultado y no se reintenta, porque una solicitud inválida no mejora al repetirla. Se mantienen los cuatro resultados del ADR-0002.
 
 ### 5.1 Llamada del orquestador al servicio de emisión (decidido el 6 dic 2026)
-`POST /issuing/policies`. La hace el relay del outbox al procesar un mensaje `ISSUE_POLICY`, y es la única llamada del orquestador a este servicio. Va por la red interna y el orquestador la localiza con `ISSUING_URL`. Lleva la cabecera `X-Correlation-Id` (sección 1) y espera como máximo 10 s (ADR-0005).
+`POST /issuing/policies`. La hace el relay del outbox al procesar un mensaje `ISSUE_POLICY`, y es la única llamada del orquestador a este servicio. Va por la red interna y el orquestador la localiza con `ISSUING_URL`. Lleva las cabeceras `X-Correlation-Id` (sección 1) y `X-Api-Key` (ver Autenticación) y espera como máximo 10 s (ADR-0005).
+
+**Autenticación** (decidido el 6 dic 2026). El orquestador envía en `X-Api-Key` el valor de `ISSUING_API_KEY`, y el servicio de emisión lo compara en tiempo constante antes de leer el cuerpo. Sin la cabecera, o con otro valor, responde `401` con `code` `UNAUTHORIZED` y no llama al emisor. El servicio no arranca sin `ISSUING_API_KEY`. `GET /healthz` no pide la clave: lo usa el healthcheck de Compose y no expone nada. La clave no se escribe en los logs. Es una protección mínima sobre la red interna; el camino a producción es la identidad de servicio de la plataforma (IAM) o mTLS.
 
 **Solicitud.** JSON con `externalRef` (el `orderId`), `plate` y `document` (normalizados), `vehicleYear`, `vehicleType`, `cityCode`, `premium` (decimal en texto) y `currency`. El `premium` y la `currency` son los de la cotización de la orden. La placa y el documento viajan en claro solo en esta llamada: el relay los descifra para enviarlos, y ni el orquestador ni el servicio de emisión los guardan o los escriben en los logs (ADR-0007).
 
@@ -149,6 +153,7 @@ El orquestador envía el contrato limpio, con `externalRef` igual al `orderId`. 
 | HTTP | Resultado | Cuerpo | Qué hace el orquestador |
 |---|---|---|---|
 | `200` | `Emitida` | `{"result":"ISSUED","externalRef":"…","policyNumber":"…"}` | La orden pasa a ISSUED con el número de póliza y el mensaje queda `DONE` |
+| `401` | `ErrorTécnico` | *Problem Details* con `code` `UNAUTHORIZED` | La póliza no se emitió: es un error de configuración (clave ausente o distinta). Se reintenta con backoff hasta que se corrija |
 | `422` | `ErrorDeNegocio` | *Problem Details* con `code` (`SolicitudInválida` u otro) y `detail` | Final: no se reintenta. El mensaje pasa a la DLQ con ese motivo y la orden a REFUND_REQUIRED (ADR-0003) |
 | `503` | `ErrorTécnico` | *Problem Details* con `code` `ISSUER_TECHNICAL_ERROR` y la causa en `detail` | Reintento con backoff (ADR-0005) |
 | `504` | `ResultadoDesconocido` | *Problem Details* con `code` `ISSUER_RESULT_UNKNOWN` y `externalRef` | Reintento con la misma `externalRef` |
@@ -221,6 +226,5 @@ Valores por defecto:
 Acceso (decidido el 5 dic 2026): el simulador publica el puerto `8081` solo en la máquina local (`127.0.0.1:8081`), además de estar en la red interna. Así el evaluador llama a `POST /chaos` desde su equipo, y nadie más. El código no filtra por IP: lo garantiza la publicación del puerto en `docker-compose.yml`.
 
 ## 7. Pendiente
-- Autenticación entre el orquestador y el servicio de emisión: hoy solo los protege la red interna (sección 5.1).
 - Tiempo de conservación de las claves de idempotencia (ADR-0006).
 - Recalibrar el tope de 8 s y los reintentos del cotizador con las pruebas de caos (P-15).

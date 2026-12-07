@@ -1,0 +1,227 @@
+{
+  "currentYear": 2026,
+  "base": {
+    "plate": "ABC123",
+    "document": "1234567890",
+    "vehicleYear": 2020,
+    "vehicleType": "CAR",
+    "cityCode": "11001"
+  },
+  "cases": [
+    {
+      "name": "solicitud completa",
+      "change": {},
+      "problem": ""
+    },
+    {
+      "name": "placa vacía",
+      "change": {
+        "plate": ""
+      },
+      "problem": "plate es obligatoria, de hasta 10 letras o dígitos"
+    },
+    {
+      "name": "placa de 10 caracteres",
+      "change": {
+        "plate": "ABCDEFGHIJ"
+      },
+      "problem": ""
+    },
+    {
+      "name": "placa de 11 caracteres",
+      "change": {
+        "plate": "ABCDEFGHIJK"
+      },
+      "problem": "plate es obligatoria, de hasta 10 letras o dígitos"
+    },
+    {
+      "name": "placa en minúsculas",
+      "change": {
+        "plate": "abc123"
+      },
+      "problem": "plate es obligatoria, de hasta 10 letras o dígitos"
+    },
+    {
+      "name": "placa con guion",
+      "change": {
+        "plate": "AB-123"
+      },
+      "problem": "plate es obligatoria, de hasta 10 letras o dígitos"
+    },
+    {
+      "name": "placa con eñe",
+      "change": {
+        "plate": "ÑÑÑ123"
+      },
+      "problem": "plate es obligatoria, de hasta 10 letras o dígitos"
+    },
+    {
+      "name": "documento de 3 caracteres",
+      "change": {
+        "document": "123"
+      },
+      "problem": "document es obligatorio, de 4 a 20 letras o dígitos"
+    },
+    {
+      "name": "documento de 4 caracteres",
+      "change": {
+        "document": "1234"
+      },
+      "problem": ""
+    },
+    {
+      "name": "documento con letras",
+      "change": {
+        "document": "AB12"
+      },
+      "problem": ""
+    },
+    {
+      "name": "documento de 20 caracteres",
+      "change": {
+        "document": "12345678901234567890"
+      },
+      "problem": ""
+    },
+    {
+      "name": "documento de 21 caracteres",
+      "change": {
+        "document": "123456789012345678901"
+      },
+      "problem": "document es obligatorio, de 4 a 20 letras o dígitos"
+    },
+    {
+      "name": "documento con símbolos",
+      "change": {
+        "document": "12/34*56"
+      },
+      "problem": "document es obligatorio, de 4 a 20 letras o dígitos"
+    },
+    {
+      "name": "documento con eñe corto",
+      "change": {
+        "document": "ÑÑ"
+      },
+      "problem": "document es obligatorio, de 4 a 20 letras o dígitos"
+    },
+    {
+      "name": "documento con eñe largo",
+      "change": {
+        "document": "ÑÑÑÑ"
+      },
+      "problem": "document es obligatorio, de 4 a 20 letras o dígitos"
+    },
+    {
+      "name": "año 1949",
+      "change": {
+        "vehicleYear": 1949
+      },
+      "problem": "vehicleYear está fuera de rango"
+    },
+    {
+      "name": "año 1950",
+      "change": {
+        "vehicleYear": 1950
+      },
+      "problem": ""
+    },
+    {
+      "name": "año siguiente al actual",
+      "change": {
+        "vehicleYear": 2027
+      },
+      "problem": ""
+    },
+    {
+      "name": "año dos después del actual",
+      "change": {
+        "vehicleYear": 2028
+      },
+      "problem": "vehicleYear está fuera de rango"
+    },
+    {
+      "name": "tipo MOTORCYCLE",
+      "change": {
+        "vehicleType": "MOTORCYCLE"
+      },
+      "problem": ""
+    },
+    {
+      "name": "tipo TRUCK",
+      "change": {
+        "vehicleType": "TRUCK"
+      },
+      "problem": ""
+    },
+    {
+      "name": "tipo desconocido",
+      "change": {
+        "vehicleType": "BOAT"
+      },
+      "problem": "vehicleType debe ser CAR, MOTORCYCLE o TRUCK"
+    },
+    {
+      "name": "tipo en minúsculas",
+      "change": {
+        "vehicleType": "car"
+      },
+      "problem": "vehicleType debe ser CAR, MOTORCYCLE o TRUCK"
+    },
+    {
+      "name": "tipo vacío",
+      "change": {
+        "vehicleType": ""
+      },
+      "problem": "vehicleType debe ser CAR, MOTORCYCLE o TRUCK"
+    },
+    {
+      "name": "ciudad vacía",
+      "change": {
+        "cityCode": ""
+      },
+      "problem": "cityCode es obligatorio, de hasta 10 letras o dígitos"
+    },
+    {
+      "name": "ciudad con letras",
+      "change": {
+        "cityCode": "BOG"
+      },
+      "problem": ""
+    },
+    {
+      "name": "ciudad en minúsculas",
+      "change": {
+        "cityCode": "bog"
+      },
+      "problem": ""
+    },
+    {
+      "name": "ciudad de 10 caracteres",
+      "change": {
+        "cityCode": "1100100000"
+      },
+      "problem": ""
+    },
+    {
+      "name": "ciudad de 11 caracteres",
+      "change": {
+        "cityCode": "11001000001"
+      },
+      "problem": "cityCode es obligatorio, de hasta 10 letras o dígitos"
+    },
+    {
+      "name": "ciudad con tilde",
+      "change": {
+        "cityCode": "BOGOTÁ"
+      },
+      "problem": "cityCode es obligatorio, de hasta 10 letras o dígitos"
+    },
+    {
+      "name": "ciudad con guion",
+      "change": {
+        "cityCode": "11-001"
+      },
+      "problem": "cityCode es obligatorio, de hasta 10 letras o dígitos"
+    }
+  ]
+}

@@ -519,7 +519,7 @@
       "col": 1,
       "type": "frontend",
       "label": "1 · Lista de órdenes",
-      "sublabel": "filtro por estado y búsqueda",
+      "sublabel": "filtro por estado y placa exacta",
       "width": 320
     },
     {

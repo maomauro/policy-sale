@@ -248,7 +248,7 @@ const SCENARIOS = [
         "CU-03 · ADR-0011 (vigencia): PAYMENT_PENDING no vence por valid_until.", "8a", { state: "PAYMENT_PENDING" }),
       S("orq", "canal", "202 orderId, status", "<code>status: PAYMENT_PENDING</code>: el cliente espera el resultado del pago.", "202",
         "Contratos §2: POST /orders espera a cotizar y crear el pago, con un tope de tiempo total.", "8a",
-        { nv: "Valor del tope de tiempo total de POST /orders: por fijar al implementar (contratos §2)." }),
+        { nv: "Tope de tiempo total de POST /orders: 8 s, valor inicial sin medir (contratos §2)." }),
       webhookIn("APPROVED", "8a"),
       validateWebhook("1a", "Firma y formato válidos; <code>eventId</code> nuevo; la orden existe y está en PAYMENT_PENDING: se aplica el evento."),
       S("orq", "db", "PAID + outbox (1 transacción)", "Cambio de estado y mensaje de emisión en la misma transacción.", "—",

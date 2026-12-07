@@ -185,7 +185,7 @@ Si falta tiempo se recorta alcance funcional, no calidad. El registro completo e
 | `review/` | Informe de code review y enlace al PR en el fork | Markdown |
 | `lead/` | Liderazgo técnico: plan, ADR, métricas, estimación | Markdown |
 | `docs/` | Documentación como código (arc42, ADR, C4, seguridad, operación) | Markdown / draw.io |
-| `infra/` | Docker, Compose para local y Terraform para AWS | |
+| `infra/` | Terraform para AWS (RDS y KMS); el Compose está en la raíz y cada servicio trae su Dockerfile | |
 | `tests/` | Pruebas e2e, de contrato y de caos | |
 
 Datos: PostgreSQL (sin caché). Despliegue objetivo: AWS (ECS Fargate, RDS Multi-AZ).

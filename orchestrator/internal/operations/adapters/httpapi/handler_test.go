@@ -176,7 +176,7 @@ func TestRequire_SinTokenOConTokenInvalidoDa401(t *testing.T) {
 	}
 }
 
-func TestRequire_ElOperadorSaleDelTokenYNoDeLaCabeceraXOperator(t *testing.T) {
+func TestRC11_ElOperadorSaleDelTokenYNoDeLaCabeceraXOperator(t *testing.T) {
 	h := New(&fakeAuth{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	var seen Operator
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -129,7 +129,7 @@
       "type": "backend",
       "label": "4 · Guardar clave y orden",
       "sublabel": "CREATED · 1 transacción · correlation-id",
-      "explanation": "ADR-0006: la clave y la orden CREATED se guardan en la misma transacción, antes de llamar a terceros. ✓8: el correlation-id nace aquí. Tope de tiempo total de POST /orders: ⚠ sin verificar (Contratos §2 y Decisiones y renuncias: «por fijar al implementar»).",
+      "explanation": "ADR-0006: la clave y la orden CREATED se guardan en la misma transacción, antes de llamar a terceros. ✓8: el correlation-id nace aquí. Tope de tiempo total de POST /orders: 8 s (Contratos §2; valor inicial, sin medir).",
       "width": 320
     },
     {

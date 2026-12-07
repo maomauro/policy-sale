@@ -25,7 +25,7 @@ Otras carpetas: `review/` (informe de code review), `lead/` (liderazgo técnico)
 
 ## Arquitectura
 
-- Hexagonal (puertos y adaptadores) con Screaming Architecture: carpetas por dominio de negocio y, dentro de cada uno, `domain/`, `application/`, `adapters/in/`, `adapters/out/`.
+- Hexagonal (puertos y adaptadores) con Screaming Architecture: carpetas por dominio de negocio y, dentro de cada uno, `application/`, `adapters/` y, solo donde hay reglas de negocio propias (hoy `orders` y `operations`), `domain/`. Los adaptadores se agrupan por tecnología (`httpapi`, `postgres`) o, para terceros, en `adapters/out/<cliente>`.
 - Dominios del orquestador: `orders`, `quoting`, `payments`, `issuing`, `reconciliation`, `operations`; transversales en `internal/platform/` (outbox, resiliencia, observabilidad, configuración).
 - El dominio no importa nada de `adapters/`. Las dependencias apuntan hacia el dominio.
 - Máquina de estados de la orden: CREATED → QUOTED → PAYMENT_PENDING → PAID → ISSUING → ISSUED, más FAILED, REFUND_REQUIRED y REFUNDED (cierre del reverso manual). No hay reembolsos automáticos: una orden pagada que no se puede emitir pasa a REFUND_REQUIRED y la resuelve una persona.
@@ -41,7 +41,7 @@ Otras carpetas: `review/` (informe de code review), `lead/` (liderazgo técnico)
 - `issuing-service` :8082, solo en `backend` (sin puertos publicados) → emisor legado del simulador.
 - `simulator` :8081: un solo binario (`cmd/simulator`) que sirve cotizador, pasarela y emisor legado; `quoter/`, `psp/` y `legacy-issuer/` son paquetes internos. El caos se inyecta con `POST /chaos`.
 - `console` :3000, solo en `edge`, habla únicamente con el orquestador. Su Dockerfile exige `output: "standalone"` en `next.config`.
-- Variables obligatorias en `.env`: `POSTGRES_PASSWORD`, `WEBHOOK_SECRET_CURRENT` (`WEBHOOK_SECRET_PREVIOUS` para la rotación), `FIELD_ENCRYPTION_KEY`, `SEARCH_HASH_KEY`, `CHANNEL_API_KEY`, `CONSOLE_SESSION_SECRET`, `SEED_OPERATOR_USERNAME` y `SEED_OPERATOR_PASSWORD`: compose no arranca sin ellas. Las demás (ADR-0008): ver `.env.example` y `docs/seguridad/secretos-y-configuracion.md`.
+- Variables obligatorias en `.env`: `POSTGRES_PASSWORD`, `WEBHOOK_SECRET_CURRENT` (`WEBHOOK_SECRET_PREVIOUS` para la rotación), `FIELD_ENCRYPTION_KEY`, `SEARCH_HASH_KEY`, `CHANNEL_API_KEY`, `ISSUING_API_KEY`, `CONSOLE_SESSION_SECRET`, `SEED_OPERATOR_USERNAME` y `SEED_OPERATOR_PASSWORD`: compose no arranca sin ellas. Las demás (ADR-0008): ver `.env.example` y `docs/seguridad/secretos-y-configuracion.md`.
 
 ## Convenciones
 

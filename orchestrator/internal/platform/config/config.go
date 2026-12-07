@@ -45,6 +45,10 @@ type Config struct {
 	// IssuingURL es la dirección base del servicio de emisión, al que llama el relay del outbox.
 	IssuingURL string
 
+	// IssuingAPIKey es la clave que el orquestador presenta al servicio de emisión en la
+	// cabecera X-Api-Key (Contratos de API, sección 5.1).
+	IssuingAPIKey string
+
 	// RequestTimeout es el tope total de POST /orders para cotizar y crear el pago.
 	RequestTimeout time.Duration
 
@@ -66,7 +70,7 @@ type Config struct {
 }
 
 // Load lee las variables de entorno. Son obligatorias DATABASE_URL,
-// FIELD_ENCRYPTION_KEY, SEARCH_HASH_KEY, CHANNEL_API_KEY, WEBHOOK_SECRET_CURRENT y
+// FIELD_ENCRYPTION_KEY, SEARCH_HASH_KEY, CHANNEL_API_KEY, ISSUING_API_KEY, WEBHOOK_SECRET_CURRENT y
 // CONSOLE_SESSION_SECRET (al menos 32 caracteres). CONSOLE_SESSION_TTL (por defecto 1h) es lo que
 // dura la sesión; SEED_OPERATOR_USERNAME y SEED_OPERATOR_PASSWORD van juntas o ninguna. SIMULATOR_URL
 // (por defecto http://simulator:8081) es la dirección por defecto de QUOTER_URL y PSP_URL;
@@ -76,6 +80,7 @@ func Load() (Config, error) {
 		DatabaseURL:    os.Getenv("DATABASE_URL"),
 		HTTPAddr:       os.Getenv("HTTP_ADDR"),
 		ChannelAPIKey:  os.Getenv("CHANNEL_API_KEY"),
+		IssuingAPIKey:  os.Getenv("ISSUING_API_KEY"),
 		RequestTimeout: defaultRequestTimeout,
 
 		ReconciliationInterval:   defaultReconciliationInterval,
@@ -97,6 +102,9 @@ func Load() (Config, error) {
 	}
 	if cfg.ChannelAPIKey == "" {
 		return Config{}, errors.New("config: CHANNEL_API_KEY es obligatoria")
+	}
+	if cfg.IssuingAPIKey == "" {
+		return Config{}, errors.New("config: ISSUING_API_KEY es obligatoria")
 	}
 	if cfg.WebhookSecretCurrent == "" {
 		return Config{}, errors.New("config: WEBHOOK_SECRET_CURRENT es obligatoria")

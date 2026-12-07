@@ -72,28 +72,4 @@ public class RequestValidatorTests
         Assert.DoesNotContain(Samples.Plate, problem);
         Assert.DoesNotContain("12", problem);
     }
-
-    // Mismos casos que TestValidacionDocumentoYCiudadCoincideConElServicioDeEmision del orquestador (Go).
-    // Si cambia una regla, se cambian las dos tablas: así no vuelve a pasar que uno acepte lo que el otro rechaza.
-    [Theory]
-    [InlineData("1020304050", "11001", true)]
-    [InlineData("AB12", "BOG", true)]
-    [InlineData("12345678901234567890", "1100100000", true)]
-    [InlineData("ÑÑ", "11001", false)]
-    [InlineData("ÑÑÑÑ", "11001", false)]
-    [InlineData("12/34*56", "11001", false)]
-    [InlineData("123", "11001", false)]
-    [InlineData("123456789012345678901", "11001", false)]
-    [InlineData("1020304050", "BOGOTÁ", false)]
-    [InlineData("1020304050", "11001000001", false)]
-    public void ElDocumentoYLaCiudadSiguenLaMismaReglaQueElOrquestador(string document, string cityCode, bool valid)
-    {
-        var request = Samples.Request() with
-        {
-            Document = new SensitiveText(document, visibleTail: 0),
-            CityCode = cityCode,
-        };
-
-        Assert.Equal(valid, RequestValidator.Validate(request, Year) is null);
-    }
 }

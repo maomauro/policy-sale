@@ -9,7 +9,7 @@ Documentación como código: vive y se versiona junto al código.
 | `arc42/` | Arquitectura en las 12 secciones de arc42 |
 | `adr/` | Decisiones de arquitectura (una por archivo, `NNNN-titulo.md`), índice y registro de decisiones y renuncias |
 | `diagramas/` | Fuentes editables de los diagramas C4, BPMN y UML (`.drawio`) |
-| `api/` | Contratos de API y de eventos (borrador) |
+| `api/` | Contratos de API y de eventos |
 | `calidad/` | Estrategia de pruebas |
 | `datos/` | Modelo de datos y reglas de migración |
 | `seguridad/` | Checklist OWASP Top 10, gestión de secretos y datos personales |
