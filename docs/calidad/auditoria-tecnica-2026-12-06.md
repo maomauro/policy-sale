@@ -125,4 +125,6 @@ No se encontraron ficheros `.log`, `.tmp`, `.DS_Store`, claves, `*.tfvars` ni `n
 - [x] Subir la cobertura de `httpx` y `database` (`320aba6`)
 - [x] Declarar las dependencias entre dominios (ADR-0012, `90f885d`, `b55a52f`)
 - [ ] Entregar o declarar `review/`, `lead/`, `mobile/`, el video y la arquitectura móvil
-- [ ] Verificar a mano lo no verificable: ejecución real del CI en Node 26 (se verá en el PR) y `terraform validate`. Diagramas: se revisaron los textos de 1b, 8e, 9e y CU-10 contra el código y se re-exportaron a la wiki los SVG de 8e, 9c y 9e (`215e9bb` en la wiki); los otros 21 SVG de la wiki no se re-exportaron porque el conversor que los generó ya no existe.
+- [x] Verificar los diagramas contra el código: se revisaron los textos de 1b, 8e, 9e y CU-10, se regeneraron los circuitos 8e y 9e y se re-exportaron a la wiki los SVG de 8e, 9c y 9e (`215e9bb` en la wiki). Los otros 21 SVG de la wiki no se re-exportaron porque no se encontró el conversor que los generó
+- [ ] Verificar la ejecución real del CI en Node 26 (se verá en el PR)
+- [ ] Ejecutar `terraform validate` (en el equipo del autor)
