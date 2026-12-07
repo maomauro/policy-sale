@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Emission.Application;
@@ -12,6 +14,12 @@ namespace Emission.Adapters.In;
 public static class IssuingEndpoint
 {
     public const string CorrelationHeader = "X-Correlation-Id";
+
+    /// <summary>Cabecera con la clave de API del orquestador y variable de entorno que la fija.</summary>
+    public const string ApiKeyHeader = "X-Api-Key";
+
+    public const string ApiKeySetting = "ISSUING_API_KEY";
+
     private const int MaxCorrelationLength = 64;
 
     private const string CorrelationItem = "Emission.CorrelationId";
@@ -37,9 +45,39 @@ public static class IssuingEndpoint
 
     public static IEndpointRouteBuilder MapIssuing(this IEndpointRouteBuilder routes)
     {
-        routes.MapPost("/issuing/policies", HandleAsync);
+        routes.MapPost("/issuing/policies", HandleAsync).AddEndpointFilter(RequireApiKeyAsync);
         routes.MapGet("/healthz", () => Results.Ok(new { status = "ok" }));
         return routes;
+    }
+
+    /// <summary>
+    /// Deja pasar solo a quien presenta la clave de API del orquestador. Se comprueba antes de
+    /// leer el cuerpo y en tiempo constante; la clave nunca se escribe en los logs. /healthz queda
+    /// abierto: lo usa el healthcheck de Compose y no expone nada.
+    /// </summary>
+    private static async ValueTask<object?> RequireApiKeyAsync(
+        EndpointFilterInvocationContext context,
+        EndpointFilterDelegate next)
+    {
+        var http = context.HttpContext;
+        var expected = http.RequestServices.GetRequiredService<IConfiguration>()[ApiKeySetting] ?? string.Empty;
+        var supplied = http.Request.Headers[ApiKeyHeader].ToString();
+
+        var valid = expected.Length > 0
+            && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(supplied), Encoding.UTF8.GetBytes(expected));
+        if (valid)
+        {
+            return await next(context);
+        }
+
+        var correlationId = http.Items[CorrelationItem] as string ?? ReadCorrelationId(http);
+        return Problem(
+            StatusCodes.Status401Unauthorized,
+            "UNAUTHORIZED",
+            "No autorizado",
+            "falta la clave de API o no es válida",
+            null,
+            correlationId);
     }
 
     private static async Task<IResult> HandleAsync(

@@ -81,14 +81,28 @@ public class IssuingEndpointTests
         }
     }
 
+    private const string ApiKey = "emision-secreta";
+
     private sealed class IssuingFactory : WebApplicationFactory<Program>
     {
         public FakeLegacyIssuer Legacy { get; } = new();
+
+        /// <summary>Si es falso, los clientes no presentan la clave de API.</summary>
+        public bool SendApiKey { get; init; } = true;
+
+        protected override void ConfigureClient(HttpClient client)
+        {
+            if (SendApiKey)
+            {
+                client.DefaultRequestHeaders.Add("X-Api-Key", ApiKey);
+            }
+        }
 
         public CapturingLoggerProvider Logs { get; } = new();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            builder.UseSetting("ISSUING_API_KEY", ApiKey);
             builder.ConfigureLogging(logging => logging.AddProvider(Logs));
             builder.ConfigureTestServices(services =>
             {
@@ -117,6 +131,61 @@ public class IssuingEndpointTests
     {
         var text = await response.Content.ReadAsStringAsync();
         return JsonDocument.Parse(text).RootElement.Clone();
+    }
+
+    [Fact]
+    public async Task SinLaClaveDeApi_Responde401SinLlamarAlEmisorNiLeerElCuerpo()
+    {
+        using var factory = new IssuingFactory { SendApiKey = false };
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsync("/issuing/policies", Body(ValidPayload()));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var body = await ReadAsync(response);
+        Assert.Equal("UNAUTHORIZED", body.GetProperty("code").GetString());
+        Assert.Equal(0, factory.Legacy.FindCalls + factory.Legacy.IssueCalls);
+    }
+
+    [Theory]
+    [InlineData("otra-clave")]
+    [InlineData("emision-secret")]
+    [InlineData("emision-secreta-y-mas")]
+    public async Task ConUnaClaveDeApiIncorrecta_Responde401(string key)
+    {
+        using var factory = new IssuingFactory { SendApiKey = false };
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/issuing/policies") { Content = Body(ValidPayload()) };
+        request.Headers.Add("X-Api-Key", key);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(0, factory.Legacy.FindCalls + factory.Legacy.IssueCalls);
+    }
+
+    [Fact]
+    public async Task ElHealthcheckNoPideLaClaveDeApi()
+    {
+        using var factory = new IssuingFactory { SendApiKey = false };
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync("/healthz");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public void SinLaClaveDeApiConfigurada_ElServicioNoArranca()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ISSUING_API_KEY", "");
+            builder.UseSetting("LEGACY_ISSUER_URL", "http://legacy.test");
+        });
+
+        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+        Assert.Contains("ISSUING_API_KEY", error.ToString());
     }
 
     [Fact]

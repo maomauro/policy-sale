@@ -29,6 +29,14 @@ builder.Services.AddSingleton(new IssuanceOptions(IssuanceOptions.DefaultTimeout
 builder.Services.AddScoped<IssuePolicyService>();
 
 var app = builder.Build();
+
+// El servicio no arranca sin la clave con la que reconoce al orquestador (Contratos de API, 5.1).
+// Se lee después de Build para ver también los valores que fijan las pruebas.
+if (string.IsNullOrWhiteSpace(app.Configuration[IssuingEndpoint.ApiKeySetting]))
+{
+    throw new InvalidOperationException($"Falta {IssuingEndpoint.ApiKeySetting} (clave de API del orquestador).");
+}
+
 app.UseCorrelation();
 app.MapIssuing();
 app.Run();
