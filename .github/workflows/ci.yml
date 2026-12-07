@@ -16,11 +16,28 @@ concurrency:
 jobs:
   go:
     runs-on: ubuntu-latest
+    # PostgreSQL para las pruebas de integración del orquestador (testdb.Pool crea un esquema
+    # nuevo por prueba). El simulador no lo usa.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: policy_sale_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d policy_sale_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     strategy:
       fail-fast: false
       matrix:
-        # min-coverage: umbral de cobertura total de las pruebas que corren sin base de datos
-        # (las de PostgreSQL se omiten sin TEST_DATABASE_URL). Se sube cuando la cobertura sube.
+        # min-coverage: umbral de cobertura total. Se fijó midiendo sin base de datos (61,0 % y
+        # 68,0 %); con PostgreSQL el orquestador mide más (82,8 % en local). Se sube cuando la
+        # cobertura sube.
         include:
           - service: orchestrator
             min-coverage: 60
@@ -43,6 +60,8 @@ jobs:
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
       - name: Pruebas
         working-directory: ${{ matrix.service }}
+        env:
+          TEST_DATABASE_URL: postgres://test:test@localhost:5432/policy_sale_test?sslmode=disable
         run: go test -race -coverprofile=coverage.out ./...
       - name: Umbral de cobertura
         working-directory: ${{ matrix.service }}

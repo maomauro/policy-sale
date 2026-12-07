@@ -1,6 +1,6 @@
 # Estrategia de pruebas
 
-> Fuente: wiki del proyecto, página `/Proceso/Estrategia-de-pruebas`. Sincronizado el 2026-12-06. La wiki es la fuente única: se edita allí y se copia aquí.
+> Fuente: wiki del proyecto, página `/Proceso/Estrategia-de-pruebas`. Sincronizado el 2026-12-07. La wiki es la fuente única: se edita allí y se copia aquí.
 
 Estado: vigente. Las pruebas unitarias y de integración viven dentro de cada servicio. `tests/contract` guarda los casos de validación compartidos entre Go y C#, `tests/e2e` el smoke de punta a punta y `tests/chaos` declara qué escenarios de caos cubre ese smoke.
 
@@ -8,9 +8,9 @@ Estado: vigente. Las pruebas unitarias y de integración viven dentro de cada se
 | Nivel | Dónde | Qué cubre | Dónde corre |
 |---|---|---|---|
 | Unitarias | Dentro de cada servicio | Dominio: máquina de estados, vigencia, idempotencia, clasificación de resultados | CI, en cada push y PR |
-| Integración con PostgreSQL | Dentro del orquestador | Restricciones de unicidad, outbox con reclamo `IN_FLIGHT` y un solo mensaje activo por orden, estado y mensaje en una transacción | Local con `TEST_DATABASE_URL`; en CI se omiten y el job `e2e` ejercita la base real |
+| Integración con PostgreSQL | Dentro del orquestador | Restricciones de unicidad, outbox con reclamo `IN_FLIGHT` y un solo mensaje activo por orden, estado y mensaje en una transacción | CI (servicio PostgreSQL 17 del job de Go, con `TEST_DATABASE_URL`) y local; además el job `e2e` ejercita la base real |
 | Contrato | `tests/contract` | Casos de validación compartidos (`validation-cases.json`) que leen la prueba de Go y la de C#; resultados tipados y respuestas del webhook, en las pruebas de cada servicio | CI, dentro de las pruebas de cada servicio |
-| E2E | `tests/e2e` | Nueve casos con `docker compose`: camino feliz, emisor tardío, error de negocio, sesión, consola, flujo en vivo, webhook duplicado, webhook fuera de orden y logs sin datos personales | CI (job `e2e`) y local |
+| E2E | `tests/e2e` | Ocho casos con `docker compose` (camino feliz, emisor tardío, error de negocio, sesión, consola, flujo en vivo, webhook duplicado y webhook fuera de orden) y un paso final de trazabilidad: logs sin datos personales | CI (job `e2e`) y local |
 | Caos | `tests/chaos` | Fallos de terceros provocados con `POST /chaos`, ejecutados desde el smoke (ver `tests/chaos/README.md`) | CI (job `e2e`) y local |
 
 ## 2. Reglas críticas con prueba obligatoria
@@ -62,6 +62,6 @@ Cada fila debe tener al menos una prueba cuyo nombre incluya su identificador (R
 El estado de cada control se revisa en la [auditoría técnica](auditoria-tecnica-2026-12-06.md).
 
 ## 5. Pendiente
-- Subir el umbral de cobertura de Go cuando la cobertura suba, y exigir uno en .NET y en la consola.
+- Subir el umbral de cobertura de Go cuando la cobertura suba, y exigir uno en .NET y en la consola. El umbral actual se fijó midiendo sin base de datos (orquestador 61,0 %, simulador 68,0 %); con PostgreSQL el orquestador mide 82,8 % en local, así que se puede subir una vez que el CI lo confirme.
 - Una prueba de reconciliación con el intervalo acortado: hoy la cubren las pruebas de integración, no el smoke.
 - Datos de prueba y operador inicial (ver [Secretos y configuración](../seguridad/secretos-y-configuracion.md)).

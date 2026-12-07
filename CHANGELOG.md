@@ -31,5 +31,6 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - El puerto 8080 del orquestador se publica solo en `127.0.0.1`.
 - Se quitó el esqueleto de carpetas vacías sin uso; CLAUDE.md describe el layout real de adaptadores.
 - Dependabot ignora los saltos mayores de TypeScript hasta que `typescript-eslint` los soporte (el PR de TypeScript 7 rompía el job de la consola).
+- CI: el job de Go levanta PostgreSQL 17 y define `TEST_DATABASE_URL`, así que las pruebas de integración del orquestador ya no se omiten.
 - Umbral de cobertura del simulador en 65 % (el del orquestador sigue en 60 %).
 - Las acciones del operador rechazan cuerpos que no son UTF-8; la consola muestra «Volver a las órdenes» como botón.
