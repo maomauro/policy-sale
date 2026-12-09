@@ -33,9 +33,22 @@ export const OrderSummary = z.object({
 });
 export type OrderSummary = z.infer<typeof OrderSummary>;
 
+/**
+ * Un elemento de GET /orders: el resumen más los datos del cliente y del vehículo (la placa viene
+ * enmascarada y el documento nunca viene) y la línea de tiempo, los estados por los que pasó, en orden.
+ */
+export const OrderListItem = OrderSummary.extend({
+  plateMasked: z.string(),
+  vehicleType: z.string(),
+  vehicleYear: z.number().int(),
+  cityCode: z.string(),
+  timeline: z.array(OrderStatus),
+});
+export type OrderListItem = z.infer<typeof OrderListItem>;
+
 /** Respuesta de GET /orders: de la más nueva a la más antigua, con cursor opaco y el total que cumple los filtros. */
 export const OrderPage = z.object({
-  items: z.array(OrderSummary),
+  items: z.array(OrderListItem),
   nextCursor: z.string().nullable(),
   total: z.number().int().nonnegative(),
 });

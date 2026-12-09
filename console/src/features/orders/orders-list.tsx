@@ -127,7 +127,7 @@ export function OrdersList({ initialRows, initialCursor, initialTotal }: Props) 
   const shown = sortRows(rows, sort);
 
   return (
-    <section aria-labelledby="orders-title">
+    <section className="wide" aria-labelledby="orders-title">
       <h1 id="orders-title">Órdenes</h1>
 
       <form ref={formRef} onSubmit={onSubmit} className="card filters">
@@ -196,7 +196,9 @@ export function OrdersList({ initialRows, initialCursor, initialTotal }: Props) 
                   #
                 </th>
                 <th scope="col">Orden</th>
+                <th scope="col">Placa</th>
                 <SortHeader label="Estado" sortKey="status" sort={sort} onSort={onSort} />
+                <th scope="col">Línea de tiempo</th>
                 <SortHeader label="Valor" sortKey="amount" sort={sort} onSort={onSort} />
                 <SortHeader label="Creada" sortKey="createdAt" sort={sort} onSort={onSort} />
                 <SortHeader label="Actualizada" sortKey="updatedAt" sort={sort} onSort={onSort} />
@@ -211,8 +213,18 @@ export function OrdersList({ initialRows, initialCursor, initialTotal }: Props) 
                       {row.shortId}
                     </Link>
                   </td>
+                  <td>{row.plateMasked}</td>
                   <td>
                     <StatusBadge status={row.status} />
+                  </td>
+                  <td className="state-flow-cell">
+                    <ol className="state-flow" aria-label="Línea de tiempo de estados">
+                      {row.timeline.map((step, position) => (
+                        <li key={`${position}-${step.status}`}>
+                          <StatusBadge status={step.status} />
+                        </li>
+                      ))}
+                    </ol>
                   </td>
                   <td>{row.amountLabel}</td>
                   <td>{row.createdLabel}</td>

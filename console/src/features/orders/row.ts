@@ -1,6 +1,6 @@
 // Presentación de las órdenes. Todo el texto se prepara en el servidor (fechas, valores): así el
 // navegador pinta exactamente lo mismo que el servidor y no hay diferencias al hidratar.
-import type { OperatorAction, OrderStatus, OrderSummary } from "@/shared/contract";
+import type { OperatorAction, OrderListItem, OrderStatus } from "@/shared/contract";
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {
   CREATED: "Creada",
@@ -24,6 +24,17 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
   RECONCILIATION_ATTEMPT: "Intento de reconciliación",
 };
 
+const VEHICLE_TYPE_LABELS: Record<string, string> = {
+  CAR: "Automóvil",
+  MOTORCYCLE: "Moto",
+  TRUCK: "Camión",
+};
+
+/** Tipo y año del vehículo; un tipo que no se conoce se muestra tal como llega. */
+export function formatVehicle(type: string, year: number): string {
+  return `${VEHICLE_TYPE_LABELS[type] ?? type} · ${year}`;
+}
+
 export interface OrderRow {
   id: string;
   shortId: string;
@@ -32,6 +43,12 @@ export interface OrderRow {
   amountLabel: string;
   /** Valor numérico, solo para ordenar; null mientras la orden no tiene cotización. */
   amountValue: number | null;
+  /** Placa enmascarada (el documento nunca llega a la consola). */
+  plateMasked: string;
+  vehicleLabel: string;
+  cityCode: string;
+  /** Estados por los que pasó la orden, en orden, con su texto. */
+  timeline: { status: OrderStatus; label: string }[];
   createdAt: string;
   updatedAt: string;
   createdLabel: string;
@@ -41,7 +58,7 @@ export interface OrderRow {
 const dateTimeFormat = new Intl.DateTimeFormat("es-CO", {
   timeZone: "America/Bogota",
   day: "2-digit",
-  month: "short",
+  month: "2-digit",
   year: "numeric",
   hour: "2-digit",
   minute: "2-digit",
@@ -49,10 +66,14 @@ const dateTimeFormat = new Intl.DateTimeFormat("es-CO", {
   hourCycle: "h23",
 });
 
-/** Fecha y hora de Colombia. Un valor que no es fecha se muestra como raya. */
+/** Fecha y hora de Colombia en formato corto (07/12/2026 14:21:38). Un valor que no es fecha se muestra como raya. */
 export function formatDateTime(iso: string): string {
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? "—" : dateTimeFormat.format(date);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  const part = Object.fromEntries(dateTimeFormat.formatToParts(date).map((p) => [p.type, p.value]));
+  return `${part.day}/${part.month}/${part.year} ${part.hour}:${part.minute}:${part.second}`;
 }
 
 /** Valor con su moneda; raya mientras la orden no tiene cotización. */
@@ -78,7 +99,7 @@ export function formatCount(count: number): string {
   return countFormat.format(count);
 }
 
-export function toRow(order: OrderSummary): OrderRow {
+export function toRow(order: OrderListItem): OrderRow {
   return {
     id: order.id,
     shortId: order.id.slice(0, 8),
@@ -86,6 +107,10 @@ export function toRow(order: OrderSummary): OrderRow {
     statusLabel: STATUS_LABELS[order.status],
     amountLabel: formatMoney(order.amount, order.currency),
     amountValue: order.amount === null || !Number.isFinite(Number(order.amount)) ? null : Number(order.amount),
+    plateMasked: order.plateMasked,
+    vehicleLabel: formatVehicle(order.vehicleType, order.vehicleYear),
+    cityCode: order.cityCode,
+    timeline: order.timeline.map((status) => ({ status, label: STATUS_LABELS[status] })),
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
     createdLabel: formatDateTime(order.createdAt),

@@ -70,13 +70,21 @@ type ListFilter struct {
 }
 
 // OrderSummary es una fila de la lista. Amount es nil si la orden aún no tiene cotización.
+// Los datos del cliente y del vehículo (PlateMasked, VehicleType, VehicleYear, CityCode) y la línea de
+// tiempo (Timeline: los estados por los que pasó, en orden) los llena solo List; Detail los lleva en
+// OrderDetail. La placa sale siempre enmascarada y el documento no sale nunca (ADR-0007).
 type OrderSummary struct {
-	ID        string
-	Status    string
-	Amount    *string
-	Currency  *string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID          string
+	Status      string
+	Amount      *string
+	Currency    *string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	PlateMasked string
+	VehicleType string
+	VehicleYear int
+	CityCode    string
+	Timeline    []string
 }
 
 // Page es una página de la lista; Next es nil en la última. Total es cuántas órdenes cumplen los

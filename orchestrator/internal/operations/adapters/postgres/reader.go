@@ -38,7 +38,10 @@ func (r *Reader) List(ctx context.Context, f application.ListFilter) (applicatio
 	}
 	rows, err := r.pool.Query(ctx, `
 		SELECT o.id::text, o.status, COALESCE(p.amount, q.premium)::text, COALESCE(p.currency, q.currency),
-		       o.created_at, o.updated_at
+		       o.created_at, o.updated_at, o.plate_masked, o.vehicle_type, o.vehicle_year, o.city_code,
+		       ARRAY(SELECT e.to_status FROM order_events e
+		             WHERE e.order_id = o.id AND e.type = 'STATE_CHANGE' AND e.to_status IS NOT NULL
+		             ORDER BY e.created_at, e.id) AS timeline
 		FROM orders o`+valueJoin+`
 		WHERE ($1::text IS NULL OR o.status = $1)
 		  AND ($2::text IS NULL OR o.plate_hash = $2)
@@ -58,8 +61,23 @@ func (r *Reader) List(ctx context.Context, f application.ListFilter) (applicatio
 	var page application.Page
 	for rows.Next() {
 		var s application.OrderSummary
-		if err := rows.Scan(&s.ID, &s.Status, &s.Amount, &s.Currency, &s.CreatedAt, &s.UpdatedAt); err != nil {
+		var plateMasked, vehicleType, cityCode *string
+		var vehicleYear *int
+		if err := rows.Scan(&s.ID, &s.Status, &s.Amount, &s.Currency, &s.CreatedAt, &s.UpdatedAt,
+			&plateMasked, &vehicleType, &vehicleYear, &cityCode, &s.Timeline); err != nil {
 			return application.Page{}, fmt.Errorf("operations: leer una orden de la lista: %w", err)
+		}
+		if plateMasked != nil {
+			s.PlateMasked = *plateMasked
+		}
+		if vehicleType != nil {
+			s.VehicleType = *vehicleType
+		}
+		if vehicleYear != nil {
+			s.VehicleYear = *vehicleYear
+		}
+		if cityCode != nil {
+			s.CityCode = *cityCode
 		}
 		page.Items = append(page.Items, s)
 	}

@@ -100,6 +100,15 @@ h2 {
   gap: 0.75rem;
 }
 
+/* La lista de órdenes aprovecha el ancho de la pantalla; el resto de páginas conserva el ancho de lectura. */
+.wide {
+  position: relative;
+  left: 50%;
+  width: calc(100vw - 3rem);
+  max-width: 84rem;
+  transform: translateX(-50%);
+}
+
 .page {
   max-width: 72rem;
   margin: 0 auto;
@@ -229,6 +238,48 @@ tbody tr:last-child td {
   font-weight: 600;
   background: #e6e9ef;
   color: #2b3445;
+}
+
+td.state-flow-cell {
+  white-space: normal;
+}
+
+/* Celdas más compactas en la lista para que no haga falta scroll horizontal. */
+.table-wrap th,
+.table-wrap td {
+  padding: 0.6rem 0.5rem;
+}
+
+/* En la lista cada fila queda en una sola línea: la última columna también va sin partirse. */
+.table-wrap td:last-child,
+.table-wrap th:last-child {
+  white-space: nowrap;
+}
+
+.state-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.state-flow li + li::before {
+  content: "→";
+  margin-right: 0.2rem;
+  color: #6b7488;
+}
+
+.state-flow li {
+  display: inline-flex;
+  align-items: center;
+}
+
+.state-flow .badge {
+  font-size: 0.72rem;
+  padding: 0.05rem 0.45rem;
 }
 
 .badge-issued {

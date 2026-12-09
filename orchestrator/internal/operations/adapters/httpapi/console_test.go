@@ -108,6 +108,38 @@ func TestLista_SinFiltrosUsaLaPaginaPorDefecto(t *testing.T) {
 	}
 }
 
+func TestLista_CadaFilaTraeElClienteElVehiculoYLaLineaDeTiempo(t *testing.T) {
+	created := time.Date(2026, 12, 6, 17, 0, 0, 0, time.UTC)
+	f := &fakeConsole{page: application.Page{Items: []application.OrderSummary{
+		{ID: "o1", Status: "PAYMENT_PENDING", CreatedAt: created, UpdatedAt: created, PlateMasked: "***123",
+			VehicleType: "CAR", VehicleYear: 2020, CityCode: "11001",
+			Timeline: []string{"CREATED", "QUOTED", "PAYMENT_PENDING"}},
+		{ID: "o2", Status: "CREATED", CreatedAt: created, UpdatedAt: created},
+	}}}
+	rec := do(newConsoleMux(f), "GET", "/orders", "", auth)
+	var out struct {
+		Items []struct {
+			PlateMasked, VehicleType, CityCode string
+			VehicleYear                        int
+			Timeline                           []string
+		}
+	}
+	decode(t, rec, &out)
+	got := out.Items[0]
+	if got.PlateMasked != "***123" || got.VehicleType != "CAR" || got.VehicleYear != 2020 || got.CityCode != "11001" {
+		t.Fatalf("faltan los datos del cliente o del vehículo: %+v", got)
+	}
+	if strings.Join(got.Timeline, ">") != "CREATED>QUOTED>PAYMENT_PENDING" {
+		t.Fatalf("línea de tiempo inesperada: %v", got.Timeline)
+	}
+	if !strings.Contains(rec.Body.String(), `"timeline":[]`) {
+		t.Fatalf("una orden sin eventos debe traer timeline como arreglo vacío: %s", rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "document") {
+		t.Fatalf("el documento no debe salir nunca: %s", rec.Body.String())
+	}
+}
+
 func TestLista_UltimaPaginaNoTraeCursorYLaListaVaciaEsUnArreglo(t *testing.T) {
 	rec := do(newConsoleMux(&fakeConsole{}), "GET", "/orders", "", auth)
 	body := rec.Body.String()
