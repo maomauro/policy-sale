@@ -1,6 +1,6 @@
 <mxfile host="Electron" pages="24">
   <diagram name="0a. Situación actual (as-is)" id="p0">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1875" dy="945" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -137,7 +137,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="0b. Proceso BPMN as-is" id="p0b">
-    <mxGraphModel dx="3248" dy="1509" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="3061" dy="1543" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -671,7 +671,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="1. To-be: proceso principal (2 de 2): emisión y cierre" id="p1b2">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="833" dy="420" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -682,13 +682,13 @@
           <mxGeometry height="18" width="1500" x="20" y="42" as="geometry" />
         </mxCell>
         <mxCell id="p1b2-4" parent="1" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;startSize=36;fontStyle=1;fontSize=11;fillColor=none;strokeColor=#999999;fontColor=#666666;" value="Cliente (app móvil)" vertex="1">
-          <mxGeometry height="130" width="2128" x="20" y="70" as="geometry" />
+          <mxGeometry height="130" width="2282" x="20" y="70" as="geometry" />
         </mxCell>
         <mxCell id="p1b2-8" parent="p1b2-4" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" value="Muestra:&lt;br&gt;«póliza emitida»" vertex="1">
           <mxGeometry height="58" width="124" x="1568" y="36" as="geometry" />
         </mxCell>
         <mxCell id="p1b2-5" parent="1" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;startSize=36;fontStyle=1;fontSize=11;fillColor=none;" value="Orquestador (Go)" vertex="1">
-          <mxGeometry height="340" width="2128" x="20" y="200" as="geometry" />
+          <mxGeometry height="340" width="2282" x="20" y="200" as="geometry" />
         </mxCell>
         <mxCell id="p1b2-9" parent="p1b2-5" style="ellipse;shape=doubleEllipse;aspect=fixed;fillColor=#ffffff;strokeColor=#000000;verticalLabelPosition=bottom;labelPosition=center;verticalAlign=top;fontSize=10;html=1;whiteSpace=nowrap;" value="Pago aprobado&lt;br&gt;(viene de la parte 1)" vertex="1">
           <mxGeometry height="30" width="30" x="75" y="45" as="geometry" />
@@ -721,7 +721,7 @@
           <mxGeometry height="58" width="124" x="1848" y="131" as="geometry" />
         </mxCell>
         <mxCell id="p1b2-6" parent="1" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;startSize=36;fontStyle=1;fontSize=11;fillColor=none;" value="Servicio de emisión (C#, ACL)" vertex="1">
-          <mxGeometry height="130" width="2128" x="20" y="540" as="geometry" />
+          <mxGeometry height="130" width="2282" x="20" y="540" as="geometry" />
         </mxCell>
         <UserObject label="&lt;b&gt;Emitir póliza&lt;br&gt;(capa anticorrupción)&lt;/b&gt;&lt;br&gt;[+] ver detalle" link="data:page/id,p1b" id="p1b2-14">
           <mxCell parent="p1b2-6" style="rounded=1;rounded=1;strokeWidth=3;fillColor=#d5e8d4;strokeColor=#1b5e20;fontSize=11;html=1;whiteSpace=wrap;" vertex="1">
@@ -732,7 +732,7 @@
           <mxGeometry height="40" width="40" x="770" y="45" as="geometry" />
         </mxCell>
         <mxCell id="p1b2-7" parent="1" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;startSize=36;fontStyle=1;fontSize=11;fillColor=none;" value="Operaciones (consola Next.js)" vertex="1">
-          <mxGeometry height="130" width="2128" x="20" y="670" as="geometry" />
+          <mxGeometry height="130" width="2282" x="20" y="670" as="geometry" />
         </mxCell>
         <UserObject label="&lt;b&gt;Operaciones revisa&lt;br&gt;y resuelve&lt;/b&gt;&lt;br&gt;[+] ver detalle" link="data:page/id,p1d" id="p1b2-23">
           <mxCell parent="p1b2-7" style="rounded=1;rounded=1;strokeWidth=3;fillColor=#d5e8d4;strokeColor=#1b5e20;fontSize=11;html=1;whiteSpace=wrap;" vertex="1">
@@ -864,7 +864,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="1a. To-be: procesar webhook" id="p1a">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1500" dy="756" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -1041,7 +1041,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="1b. To-be: emisión y capa anticorrupción" id="p1b">
-    <mxGraphModel dx="2771" dy="1287" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="2206" dy="1112" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -1561,7 +1561,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="3. Modelo entidad-relación" id="p3">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1500" dy="756" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -1902,7 +1902,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="4. Despliegue (docker-compose)" id="p4">
-    <mxGraphModel dx="1884" dy="875" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1500" dy="756" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -1976,7 +1976,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="4b. Despliegue en AWS (objetivo)" id="p4b">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1705" dy="859" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -2327,7 +2327,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="6. UML: estados de la orden" id="p6">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1900" dy="756" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -2443,7 +2443,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="7. UML: modelo de dominio" id="p7">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1402" dy="707" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -2811,7 +2811,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="8a. UML: secuencia, compra exitosa" id="p8a">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="2143" dy="1080" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -3020,7 +3020,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="8b. UML: secuencia, webhook duplicado o fuera de orden" id="p8b">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1744" dy="879" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -3172,7 +3172,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="8c. UML: secuencia, timeout pero sí emitió" id="p8c">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1923" dy="969" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -3342,7 +3342,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="8d. UML: secuencia, emisor caído y circuit breaker" id="p8d">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="2055" dy="1036" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -3500,7 +3500,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="8e. UML: secuencia, operador resuelve una orden" id="p8e">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1807" dy="911" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -3658,75 +3658,75 @@
     </mxGraphModel>
   </diagram>
   <diagram name="9a. C4: contexto" id="p9a">
-    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1500" dy="756" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="p9a-2" value="policy-sale: diagrama de contexto (C4, nivel 1)" style="text;html=1;fontSize=16;fontStyle=1;align=left;" vertex="1" parent="1">
-          <mxGeometry x="20" y="15" width="1100" height="30" as="geometry" />
+        <mxCell id="p9a-2" parent="1" style="text;html=1;fontSize=16;fontStyle=1;align=left;" value="policy-sale: diagrama de contexto (C4, nivel 1)" vertex="1">
+          <mxGeometry height="30" width="1100" x="20" y="15" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-3" value="Quién usa el sistema y con qué sistemas externos habla." style="text;html=1;fontSize=10;align=left;fontColor=#666666;" vertex="1" parent="1">
-          <mxGeometry x="20" y="42" width="1500" height="18" as="geometry" />
+        <mxCell id="p9a-3" parent="1" style="text;html=1;fontSize=10;align=left;fontColor=#666666;" value="Quién usa el sistema y con qué sistemas externos habla." vertex="1">
+          <mxGeometry height="18" width="1500" x="20" y="42" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-4" value="&lt;b&gt;Cliente&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Persona]&lt;/i&gt;&lt;br&gt;Compra una póliza vehicular desde una app (no se construye)" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="60" y="100" width="230" height="100" as="geometry" />
+        <mxCell id="p9a-4" parent="1" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Cliente&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Persona]&lt;/i&gt;&lt;br&gt;Compra una póliza vehicular desde una app (no se construye)" vertex="1">
+          <mxGeometry height="100" width="230" x="60" y="100" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-5" value="&lt;b&gt;Operador&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Persona]&lt;/i&gt;&lt;br&gt;Revisa órdenes y resuelve las atascadas" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="60" y="380" width="230" height="100" as="geometry" />
+        <mxCell id="p9a-5" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Operador&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Persona]&lt;/i&gt;&lt;br&gt;Revisa órdenes y resuelve las atascadas" vertex="1">
+          <mxGeometry height="100" width="230" x="60" y="380" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-6" value="&lt;b&gt;policy-sale&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Sistema de software]&lt;/i&gt;&lt;br&gt;Orquesta cotización, pago y emisión de la póliza sin perder ni duplicar compras" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="440" y="240" width="260" height="130" as="geometry" />
+        <mxCell id="p9a-6" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;policy-sale&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Sistema de software]&lt;/i&gt;&lt;br&gt;Orquesta cotización, pago y emisión de la póliza sin perder ni duplicar compras" vertex="1">
+          <mxGeometry height="130" width="260" x="440" y="240" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-7" value="&lt;b&gt;Cotizador&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Sistema externo (simulado)]&lt;/i&gt;&lt;br&gt;Calcula la prima" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="860" y="60" width="230" height="100" as="geometry" />
+        <mxCell id="p9a-7" parent="1" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Cotizador&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Sistema externo (simulado)]&lt;/i&gt;&lt;br&gt;Calcula la prima" vertex="1">
+          <mxGeometry height="100" width="230" x="860" y="60" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-8" value="&lt;b&gt;Pasarela de pagos&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Sistema externo (simulado)]&lt;/i&gt;&lt;br&gt;Cobra y avisa por webhook" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="860" y="200" width="230" height="100" as="geometry" />
+        <mxCell id="p9a-8" parent="1" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Pasarela de pagos&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Sistema externo (simulado)]&lt;/i&gt;&lt;br&gt;Cobra y avisa por webhook" vertex="1">
+          <mxGeometry height="100" width="230" x="860" y="200" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-9" value="&lt;b&gt;Emisor legado&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Sistema externo (simulado)]&lt;/i&gt;&lt;br&gt;Emite la póliza" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="860" y="340" width="230" height="100" as="geometry" />
+        <mxCell id="p9a-9" parent="1" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Emisor legado&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Sistema externo (simulado)]&lt;/i&gt;&lt;br&gt;Emite la póliza" vertex="1">
+          <mxGeometry height="100" width="230" x="860" y="340" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-10" value="&lt;b&gt;Servicio de telemetría&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Sistema externo]&lt;/i&gt;&lt;br&gt;Validación opcional, no se construye" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="860" y="480" width="230" height="100" as="geometry" />
+        <mxCell id="p9a-10" parent="1" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" value="&lt;b&gt;Servicio de telemetría&lt;/b&gt;&lt;br&gt;&lt;i&gt;[Sistema externo]&lt;/i&gt;&lt;br&gt;Validación opcional, no se construye" vertex="1">
+          <mxGeometry height="100" width="230" x="860" y="480" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-11" value="crea y consulta órdenes&lt;br&gt;[HTTPS, JSON]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;strokeColor=#999999;fontColor=#999999;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" edge="1" parent="1" source="p9a-4" target="p9a-6">
+        <mxCell id="p9a-11" edge="1" parent="1" source="p9a-4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;strokeColor=#999999;fontColor=#999999;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" target="p9a-6" value="crea y consulta órdenes&lt;br&gt;[HTTPS, JSON]">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-12" value="revisa y actúa&lt;br&gt;[HTTPS]" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="p9a-5" target="p9a-6">
+        <mxCell id="p9a-12" edge="1" parent="1" source="p9a-5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.5;entryX=0.5;entryY=1;" target="p9a-6" value="revisa y actúa&lt;br&gt;[HTTPS]">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-13" value="pide cotización" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.15;entryX=0;entryY=0.5;" edge="1" parent="1" source="p9a-6" target="p9a-7">
+        <mxCell id="p9a-13" edge="1" parent="1" source="p9a-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.15;entryX=0;entryY=0.5;" target="p9a-7" value="pide cotización">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-14" value="inicia el pago" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.4;entryX=0;entryY=0.3;" edge="1" parent="1" source="p9a-6" target="p9a-8">
+        <mxCell id="p9a-14" edge="1" parent="1" source="p9a-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.4;entryX=0;entryY=0.3;" target="p9a-8" value="inicia el pago">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-15" value="webhook de pago" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;exitX=0;exitY=0.8;entryX=1;entryY=0.55;" edge="1" parent="1" source="p9a-8" target="p9a-6">
+        <mxCell id="p9a-15" edge="1" parent="1" source="p9a-8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;exitX=0;exitY=0.8;entryX=1;entryY=0.55;" target="p9a-6" value="webhook de pago">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-16" value="emite la póliza y&lt;br&gt;consulta por referencia" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.85;entryX=0;entryY=0.5;" edge="1" parent="1" source="p9a-6" target="p9a-9">
+        <mxCell id="p9a-16" edge="1" parent="1" source="p9a-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;exitX=1;exitY=0.85;entryX=0;entryY=0.5;" target="p9a-9" value="emite la póliza y&lt;br&gt;consulta por referencia">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-17" value="valida el vehículo" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;strokeColor=#999999;fontColor=#999999;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="p9a-6" target="p9a-10">
+        <mxCell id="p9a-17" edge="1" parent="1" source="p9a-6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;fontSize=10;dashed=1;strokeColor=#999999;fontColor=#999999;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" target="p9a-10" value="valida el vehículo">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-18" value="Leyenda" style="text;html=1;fontStyle=1;align=left;" vertex="1" parent="1">
-          <mxGeometry x="20" y="640" width="80" height="20" as="geometry" />
+        <mxCell id="p9a-18" parent="1" style="text;html=1;fontStyle=1;align=left;" value="Leyenda" vertex="1">
+          <mxGeometry height="20" width="80" x="20" y="640" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-19" value="Se construye" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="110" y="640" width="110" height="24" as="geometry" />
+        <mxCell id="p9a-19" parent="1" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;html=1;whiteSpace=wrap;" value="Se construye" vertex="1">
+          <mxGeometry height="24" width="110" x="110" y="640" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-20" value="Simulado (se construye)" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="230" y="640" width="150" height="24" as="geometry" />
+        <mxCell id="p9a-20" parent="1" style="rounded=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;html=1;whiteSpace=wrap;" value="Simulado (se construye)" vertex="1">
+          <mxGeometry height="24" width="150" x="230" y="640" as="geometry" />
         </mxCell>
-        <mxCell id="p9a-21" value="No se construye (solo para entender)" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" vertex="1" parent="1">
-          <mxGeometry x="390" y="640" width="220" height="24" as="geometry" />
+        <mxCell id="p9a-21" parent="1" style="rounded=1;fillColor=#f5f5f5;strokeColor=#999999;dashed=1;fontColor=#666666;fontSize=11;html=1;whiteSpace=wrap;" value="No se construye (solo para entender)" vertex="1">
+          <mxGeometry height="24" width="220" x="390" y="640" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
   </diagram>
   <diagram name="9b. C4: contenedores" id="p9b">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1500" dy="756" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -3810,7 +3810,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="9c. C4: componentes del Orquestador" id="p9c">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1899" dy="957" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -3938,7 +3938,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="9d. C4: componentes del Servicio de emisión" id="p9d">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1500" dy="756" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -4025,7 +4025,7 @@
     </mxGraphModel>
   </diagram>
   <diagram name="9e. C4: componentes de la Consola de operaciones" id="p9e">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1500" dy="756" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
