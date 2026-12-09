@@ -4,7 +4,19 @@ import { nextSort, sortRows } from "@/features/orders/sort";
 import type { OrderStatus } from "@/shared/contract";
 
 function row(id: string, status: OrderStatus, amount: string | null, createdAt: string) {
-  return toRow({ id: `${id}0000000-0000-4000-8000-000000000000`, status, amount, currency: amount ? "COP" : null, createdAt, updatedAt: createdAt });
+  return toRow({
+    id: `${id}0000000-0000-4000-8000-000000000000`,
+    status,
+    amount,
+    currency: amount ? "COP" : null,
+    createdAt,
+    updatedAt: createdAt,
+    plateMasked: "***123",
+    vehicleType: "CAR",
+    vehicleYear: 2020,
+    cityCode: "11001",
+    timeline: [],
+  });
 }
 
 const rows = [

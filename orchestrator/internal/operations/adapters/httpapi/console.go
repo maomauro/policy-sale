@@ -70,6 +70,26 @@ func toSummary(s application.OrderSummary) summaryJSON {
 	return summaryJSON{ID: s.ID, Status: s.Status, Amount: s.Amount, Currency: s.Currency, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt}
 }
 
+// listItemJSON es una fila de la lista: el resumen, los datos del cliente y del vehículo (la placa
+// enmascarada; el documento no sale nunca, ADR-0007) y la línea de tiempo de estados.
+type listItemJSON struct {
+	summaryJSON
+	PlateMasked string   `json:"plateMasked"`
+	VehicleType string   `json:"vehicleType"`
+	VehicleYear int      `json:"vehicleYear"`
+	CityCode    string   `json:"cityCode"`
+	Timeline    []string `json:"timeline"`
+}
+
+func toListItem(s application.OrderSummary) listItemJSON {
+	timeline := s.Timeline
+	if timeline == nil {
+		timeline = []string{}
+	}
+	return listItemJSON{summaryJSON: toSummary(s), PlateMasked: s.PlateMasked, VehicleType: s.VehicleType,
+		VehicleYear: s.VehicleYear, CityCode: s.CityCode, Timeline: timeline}
+}
+
 func (h *ConsoleHandler) list(w http.ResponseWriter, r *http.Request) {
 	f, problem := h.parseFilter(r)
 	if problem != "" {
@@ -82,9 +102,9 @@ func (h *ConsoleHandler) list(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusInternalServerError, "INTERNAL_ERROR", "error interno")
 		return
 	}
-	items := make([]summaryJSON, 0, len(page.Items))
+	items := make([]listItemJSON, 0, len(page.Items))
 	for _, s := range page.Items {
-		items = append(items, toSummary(s))
+		items = append(items, toListItem(s))
 	}
 	var next *string
 	if page.Next != nil {

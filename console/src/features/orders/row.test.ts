@@ -44,8 +44,22 @@ describe("presentación de órdenes", () => {
       currency: "COP",
       createdAt: "2026-12-06T18:30:00Z",
       updatedAt: "2026-12-06T18:35:00Z",
+      plateMasked: "***123",
+      vehicleType: "MOTORCYCLE",
+      vehicleYear: 2020,
+      cityCode: "11001",
+      timeline: ["CREATED", "QUOTED", "PAYMENT_PENDING", "PAID", "ISSUING", "REFUND_REQUIRED"],
     });
     expect(row).toMatchObject({ shortId: "0d0c4f0e", status: "REFUND_REQUIRED", statusLabel: "Requiere reverso" });
+    expect(row).toMatchObject({ plateMasked: "***123", vehicleLabel: "Moto · 2020", cityCode: "11001" });
+    expect(row.timeline.map((step) => step.label)).toEqual([
+      "Creada",
+      "Cotizada",
+      "Pago pendiente",
+      "Pagada",
+      "Emitiendo",
+      "Requiere reverso",
+    ]);
     expect(row.createdLabel).toContain("13:30");
     expect(row.updatedLabel).toContain("13:35");
   });

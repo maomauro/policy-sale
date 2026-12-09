@@ -10,6 +10,15 @@ const summary = {
   updatedAt: "2026-12-06T17:05:00Z",
 };
 
+const listItem = {
+  ...summary,
+  plateMasked: "***123",
+  vehicleType: "CAR",
+  vehicleYear: 2020,
+  cityCode: "11001",
+  timeline: ["CREATED", "QUOTED", "PAYMENT_PENDING"],
+};
+
 const detail = {
   ...summary,
   plateMasked: "***123",
@@ -42,7 +51,7 @@ const detail = {
 
 describe("contrato de órdenes", () => {
   it("acepta una página con cursor y con valores nulos mientras no hay cotización", () => {
-    const page = OrderPage.safeParse({ items: [summary, { ...summary, amount: null, currency: null }], nextCursor: null, total: 2 });
+    const page = OrderPage.safeParse({ items: [listItem, { ...listItem, amount: null, currency: null, timeline: [] }], nextCursor: null, total: 2 });
     expect(page.success).toBe(true);
   });
 
@@ -53,8 +62,15 @@ describe("contrato de órdenes", () => {
   });
 
   it("rechaza un estado que el contrato no define", () => {
-    const page = OrderPage.safeParse({ items: [{ ...summary, status: "PENDING" }], nextCursor: null, total: 1 });
+    const page = OrderPage.safeParse({ items: [{ ...listItem, status: "PENDING" }], nextCursor: null, total: 1 });
     expect(page.success).toBe(false);
+  });
+
+  it("rechaza una fila sin los datos del vehículo o con un estado desconocido en la línea de tiempo", () => {
+    const sinPlaca: Record<string, unknown> = { ...listItem };
+    delete sinPlaca.plateMasked;
+    expect(OrderPage.safeParse({ items: [sinPlaca], nextCursor: null, total: 1 }).success).toBe(false);
+    expect(OrderPage.safeParse({ items: [{ ...listItem, timeline: ["CREATED", "PENDING"] }], nextCursor: null, total: 1 }).success).toBe(false);
   });
 
   it("acepta el detalle con la respuesta del tercero tal como llega", () => {

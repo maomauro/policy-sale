@@ -21,7 +21,7 @@ Estado: borrador derivado de los ADR y de los diagramas (C4, estados y secuencia
 |---|---|---|---|
 | `POST /orders` | Crea una orden. Cuerpo JSON (decidido el 6 dic 2026): `plate`, `document`, `vehicleYear`, `vehicleType` (`CAR`, `MOTORCYCLE` o `TRUCK`) y `cityCode`. No admite otros campos | Ver la tabla de respuestas siguiente | Diseñado (secuencia 8a, ADR-0006) |
 | `GET /orders/{id}` | Detalle de la orden con su línea de tiempo (`ORDER_EVENTS`) y las acciones del operador | `200`, con datos personales enmascarados; `401`; `404 ORDER_NOT_FOUND` | Decidido (6 dic 2026); ver 2.1 |
-| `GET /orders?status=` | Lista filtrable por estado, fecha y placa o documento exactos; campos: id, estado, valor y fechas | `200`; `400`; `401` | Decidido (6 dic 2026); ver 2.1 |
+| `GET /orders?status=` | Lista filtrable por estado, fecha y placa o documento exactos; campos: id, estado, valor, fechas, placa enmascarada, vehículo, ciudad y línea de tiempo de estados | `200`; `400`; `401` | Decidido (6 dic 2026); ver 2.1 |
 | `GET /events` | Flujo en vivo (SSE) con los cambios de estado de las órdenes | `200` con `text/event-stream`; `401`; `503` | Decidido (6 dic 2026, [ADR-0010](../adr/0010-canal-de-actualizacion-de-la-consola.md)); ver 2.2 |
 
 ### 2.1 Consulta de órdenes para la consola (decidido el 6 dic 2026)
@@ -30,7 +30,7 @@ Las dos rutas exigen la sesión del operador (`Authorization: Bearer <token>`, v
 `GET /orders` devuelve `{"items": [...], "nextCursor": "..." | null, "total": N}`, de la orden más nueva a la más antigua. `total` es cuántas órdenes cumplen los filtros en todas las páginas (no cuenta el cursor ni el límite): la consola lo muestra como cantidad de registros.
 - Parámetros (todos opcionales): `status` (uno de los nueve estados), `plate` y `document` (valor exacto; se normalizan igual que en `POST /orders` y se buscan por su huella), `createdFrom` (inclusivo) y `createdTo` (exclusivo) en RFC 3339, `limit` (1 a 100, por defecto 20) y `cursor`.
 - Paginación por cursor: se pide la página siguiente con el `nextCursor` de la anterior; es `null` en la última. El cursor es opaco. Una orden nueva que entra mientras se navega no repite ni salta filas.
-- Cada elemento trae `id`, `status`, `amount`, `currency`, `createdAt` y `updatedAt`. El valor es el del pago si existe y, si no, el de la cotización; es `null` mientras la orden no tiene cotización.
+- Cada elemento trae `id`, `status`, `amount`, `currency`, `createdAt` y `updatedAt`. El valor es el del pago si existe y, si no, el de la cotización; es `null` mientras la orden no tiene cotización. También trae `plateMasked` (la placa siempre enmascarada), `vehicleType`, `vehicleYear`, `cityCode` y `timeline`: los estados por los que ha pasado la orden, en orden (por ejemplo `["CREATED","QUOTED","PAYMENT_PENDING"]`), tomados de los `STATE_CHANGE` de `ORDER_EVENTS`; `[]` si la orden no tiene eventos. El documento no sale nunca (ADR-0007).
 - Un parámetro inválido da `400 INVALID_REQUEST` sin repetir lo recibido.
 
 `GET /orders/{id}` devuelve lo de la lista más `plateMasked`, `vehicleYear`, `vehicleType`, `cityCode`, `policyNumber` (`null` si no está emitida), `correlationId`, `version`, `events` (línea de tiempo: `type`, `fromStatus`, `toStatus`, `thirdPartyResponse`, `correlationId`, `createdAt`; `thirdPartyResponse` es lo que respondió el tercero en ese paso, tal como se guardó, o `null` si el evento no tuvo) y `actions` (acciones del operador: `action`, `reason`, `operator`, `createdAt`). La placa sale enmascarada y el documento no sale nunca (ADR-0007).

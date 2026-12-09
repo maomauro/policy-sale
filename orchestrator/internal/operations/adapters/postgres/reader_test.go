@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -157,6 +158,54 @@ func TestReader_ElValorSaleDelPagoYSiNoDeLaCotizacion(t *testing.T) {
 	}
 	if got[bare.id].Amount != nil || got[bare.id].Currency != nil {
 		t.Fatalf("sin cotización no hay valor: %+v", got[bare.id])
+	}
+}
+
+func TestReader_ListaTraeElClienteElVehiculoYLaLineaDeTiempo(t *testing.T) {
+	pool := testdb.Pool(t)
+	r := NewReader(pool)
+	ctx := context.Background()
+	at := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	withEvents := seedOrder(t, pool, 1, "PAYMENT_PENDING", at)
+	noEvents := seedOrder(t, pool, 2, "CREATED", at.Add(time.Minute))
+
+	steps := []struct{ typ, from, to string }{
+		{"STATE_CHANGE", "", "CREATED"},
+		{"STATE_CHANGE", "CREATED", "QUOTED"},
+		{"RECONCILIATION_ATTEMPT", "", ""}, // no es un cambio de estado: no debe salir en la línea de tiempo
+		{"STATE_CHANGE", "QUOTED", "PAYMENT_PENDING"},
+	}
+	for i, e := range steps {
+		var from, to any
+		if e.from != "" {
+			from = e.from
+		}
+		if e.to != "" {
+			to = e.to
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO order_events (order_id, type, from_status, to_status, correlation_id, created_at)
+			VALUES ($1, $2, $3, $4, 'corr-1', $5)`, withEvents.id, e.typ, from, to, at.Add(time.Duration(i)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	page, err := r.List(ctx, application.ListFilter{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]application.OrderSummary{}
+	for _, it := range page.Items {
+		got[it.ID] = it
+	}
+	row := got[withEvents.id]
+	if row.PlateMasked != "***123" || row.VehicleType != "CAR" || row.VehicleYear != 2020 || row.CityCode != "11001" {
+		t.Fatalf("faltan los datos del cliente o del vehículo: %+v", row)
+	}
+	if strings.Join(row.Timeline, ">") != "CREATED>QUOTED>PAYMENT_PENDING" {
+		t.Fatalf("línea de tiempo inesperada: %v", row.Timeline)
+	}
+	if len(got[noEvents.id].Timeline) != 0 {
+		t.Fatalf("una orden sin eventos no tiene línea de tiempo: %v", got[noEvents.id].Timeline)
 	}
 }
 
