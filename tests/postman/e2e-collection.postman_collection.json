@@ -93,6 +93,22 @@
           "name": "1.3 Crear orden",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Datos de prueba distintos en cada corrida (ficticios): placa, documento, tipo y año.",
+                  "const L = () => String.fromCharCode(65 + Math.floor(Math.random() * 26));",
+                  "const placa = () => L() + L() + L() + String(Math.floor(100 + Math.random() * 900));",
+                  "const tipos = [\"CAR\", \"MOTORCYCLE\", \"TRUCK\"];",
+                  "pm.environment.set(\"plate\", placa());",
+                  "pm.environment.set(\"doc\", String(Math.floor(1e9 + Math.random() * 9e9)));",
+                  "pm.environment.set(\"vehicle_type\", tipos[Math.floor(Math.random() * tipos.length)]);",
+                  "pm.environment.set(\"vehicle_year\", String(2005 + Math.floor(Math.random() * 21)));"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -128,7 +144,7 @@
             "url": "{{base_url}}/orders",
             "body": {
               "mode": "raw",
-              "raw": "{\"plate\":\"QWE789\",\"document\":\"9876543210\",\"vehicleYear\":2020,\"vehicleType\":\"CAR\",\"cityCode\":\"11001\"}",
+              "raw": "{\"plate\":\"{{plate}}\",\"document\":\"{{doc}}\",\"vehicleYear\":{{vehicle_year}},\"vehicleType\":\"{{vehicle_type}}\",\"cityCode\":\"11001\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -413,6 +429,22 @@
           "name": "2.3 Crear orden con el emisor caído",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Datos de prueba distintos en cada corrida (ficticios): placa, documento, tipo y año.",
+                  "const L = () => String.fromCharCode(65 + Math.floor(Math.random() * 26));",
+                  "const placa = () => L() + L() + L() + String(Math.floor(100 + Math.random() * 900));",
+                  "const tipos = [\"CAR\", \"MOTORCYCLE\", \"TRUCK\"];",
+                  "pm.environment.set(\"plate\", placa());",
+                  "pm.environment.set(\"doc\", String(Math.floor(1e9 + Math.random() * 9e9)));",
+                  "pm.environment.set(\"vehicle_type\", tipos[Math.floor(Math.random() * tipos.length)]);",
+                  "pm.environment.set(\"vehicle_year\", String(2005 + Math.floor(Math.random() * 21)));"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -448,7 +480,7 @@
             "url": "{{base_url}}/orders",
             "body": {
               "mode": "raw",
-              "raw": "{\"plate\":\"RTY456\",\"document\":\"1234567890\",\"vehicleYear\":2020,\"vehicleType\":\"CAR\",\"cityCode\":\"11001\"}",
+              "raw": "{\"plate\":\"{{plate}}\",\"document\":\"{{doc}}\",\"vehicleYear\":{{vehicle_year}},\"vehicleType\":\"{{vehicle_type}}\",\"cityCode\":\"11001\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -542,6 +574,22 @@
           "name": "2.6 Crear orden con el cotizador caído",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Datos de prueba distintos en cada corrida (ficticios): placa, documento, tipo y año.",
+                  "const L = () => String.fromCharCode(65 + Math.floor(Math.random() * 26));",
+                  "const placa = () => L() + L() + L() + String(Math.floor(100 + Math.random() * 900));",
+                  "const tipos = [\"CAR\", \"MOTORCYCLE\", \"TRUCK\"];",
+                  "pm.environment.set(\"plate\", placa());",
+                  "pm.environment.set(\"doc\", String(Math.floor(1e9 + Math.random() * 9e9)));",
+                  "pm.environment.set(\"vehicle_type\", tipos[Math.floor(Math.random() * tipos.length)]);",
+                  "pm.environment.set(\"vehicle_year\", String(2005 + Math.floor(Math.random() * 21)));"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -577,7 +625,7 @@
             "url": "{{base_url}}/orders",
             "body": {
               "mode": "raw",
-              "raw": "{\"plate\":\"UIO321\",\"document\":\"5555555555\",\"vehicleYear\":2020,\"vehicleType\":\"CAR\",\"cityCode\":\"11001\"}",
+              "raw": "{\"plate\":\"{{plate}}\",\"document\":\"{{doc}}\",\"vehicleYear\":{{vehicle_year}},\"vehicleType\":\"{{vehicle_type}}\",\"cityCode\":\"11001\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -772,6 +820,24 @@
           "name": "3.3 Crear orden con la Idempotency-Key",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Datos de prueba distintos en cada corrida (ficticios): placa, documento, tipo y año.",
+                  "const L = () => String.fromCharCode(65 + Math.floor(Math.random() * 26));",
+                  "const placa = () => L() + L() + L() + String(Math.floor(100 + Math.random() * 900));",
+                  "const tipos = [\"CAR\", \"MOTORCYCLE\", \"TRUCK\"];",
+                  "pm.environment.set(\"plate\", placa());",
+                  "pm.environment.set(\"doc\", String(Math.floor(1e9 + Math.random() * 9e9)));",
+                  "pm.environment.set(\"vehicle_type\", tipos[Math.floor(Math.random() * tipos.length)]);",
+                  "pm.environment.set(\"vehicle_year\", String(2005 + Math.floor(Math.random() * 21)));",
+                  "let otra = placa(); while (otra === pm.environment.get(\"plate\")) { otra = placa(); }",
+                  "pm.environment.set(\"plate_other\", otra);"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -808,7 +874,7 @@
             "url": "{{base_url}}/orders",
             "body": {
               "mode": "raw",
-              "raw": "{\"plate\":\"QWE789\",\"document\":\"9876543210\",\"vehicleYear\":2020,\"vehicleType\":\"CAR\",\"cityCode\":\"11001\"}",
+              "raw": "{\"plate\":\"{{plate}}\",\"document\":\"{{doc}}\",\"vehicleYear\":{{vehicle_year}},\"vehicleType\":\"{{vehicle_type}}\",\"cityCode\":\"11001\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -850,7 +916,7 @@
             "url": "{{base_url}}/orders",
             "body": {
               "mode": "raw",
-              "raw": "{\"plate\":\"QWE789\",\"document\":\"9876543210\",\"vehicleYear\":2020,\"vehicleType\":\"CAR\",\"cityCode\":\"11001\"}",
+              "raw": "{\"plate\":\"{{plate}}\",\"document\":\"{{doc}}\",\"vehicleYear\":{{vehicle_year}},\"vehicleType\":\"{{vehicle_type}}\",\"cityCode\":\"11001\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -892,7 +958,7 @@
             "url": "{{base_url}}/orders",
             "body": {
               "mode": "raw",
-              "raw": "{\"plate\":\"BBB222\",\"document\":\"9876543210\",\"vehicleYear\":2020,\"vehicleType\":\"CAR\",\"cityCode\":\"11001\"}",
+              "raw": "{\"plate\":\"{{plate_other}}\",\"document\":\"{{doc}}\",\"vehicleYear\":{{vehicle_year}},\"vehicleType\":\"{{vehicle_type}}\",\"cityCode\":\"11001\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -930,7 +996,7 @@
             "url": "{{base_url}}/orders",
             "body": {
               "mode": "raw",
-              "raw": "{\"plate\":\"QWE789\",\"document\":\"9876543210\",\"vehicleYear\":2020,\"vehicleType\":\"CAR\",\"cityCode\":\"11001\"}",
+              "raw": "{\"plate\":\"{{plate}}\",\"document\":\"{{doc}}\",\"vehicleYear\":{{vehicle_year}},\"vehicleType\":\"{{vehicle_type}}\",\"cityCode\":\"11001\"}",
               "options": {
                 "raw": {
                   "language": "json"
