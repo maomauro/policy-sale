@@ -197,8 +197,6 @@ export function OrdersList({ initialRows, initialCursor, initialTotal }: Props) 
                 </th>
                 <th scope="col">Orden</th>
                 <th scope="col">Placa</th>
-                <th scope="col">Vehículo</th>
-                <th scope="col">Ciudad</th>
                 <SortHeader label="Estado" sortKey="status" sort={sort} onSort={onSort} />
                 <th scope="col">Línea de tiempo</th>
                 <SortHeader label="Valor" sortKey="amount" sort={sort} onSort={onSort} />
@@ -216,8 +214,6 @@ export function OrdersList({ initialRows, initialCursor, initialTotal }: Props) 
                     </Link>
                   </td>
                   <td>{row.plateMasked}</td>
-                  <td>{row.vehicleLabel}</td>
-                  <td>{row.cityCode}</td>
                   <td>
                     <StatusBadge status={row.status} />
                   </td>

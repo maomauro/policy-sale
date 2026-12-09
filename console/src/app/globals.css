@@ -104,7 +104,8 @@ h2 {
 .wide {
   position: relative;
   left: 50%;
-  width: min(100rem, calc(100vw - 3rem));
+  width: calc(100vw - 3rem);
+  max-width: 84rem;
   transform: translateX(-50%);
 }
 
@@ -240,15 +241,26 @@ tbody tr:last-child td {
 }
 
 td.state-flow-cell {
-  min-width: 18rem;
   white-space: normal;
+}
+
+/* Celdas más compactas en la lista para que no haga falta scroll horizontal. */
+.table-wrap th,
+.table-wrap td {
+  padding: 0.6rem 0.5rem;
+}
+
+/* En la lista cada fila queda en una sola línea: la última columna también va sin partirse. */
+.table-wrap td:last-child,
+.table-wrap th:last-child {
+  white-space: nowrap;
 }
 
 .state-flow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.2rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -256,7 +268,7 @@ td.state-flow-cell {
 
 .state-flow li + li::before {
   content: "→";
-  margin-right: 0.25rem;
+  margin-right: 0.2rem;
   color: #6b7488;
 }
 
